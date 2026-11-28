@@ -2061,3 +2061,100 @@ export const assistantAccessResponse = z.object({
   resetsAt: z.iso.datetime(),
 });
 export type AssistantAccessResponse = z.infer<typeof assistantAccessResponse>;
+
+// AI apps connected over MCP (apps/api/src/oauth.ts and mcp.ts): a user lets their own AI app,
+// such as Claude or ChatGPT, read and add to their binders. The app signs in with OAuth 2.1
+// (authorization code with PKCE) and calls the MCP server at /mcp with its token.
+
+/** What an AI app may do: read binders, and add to them when the user allows it. */
+export const aiAppScope = z.enum(["binders:read", "binders:write"]);
+export type AiAppScope = z.infer<typeof aiAppScope>;
+
+/**
+ * The authorization request the AI app sent the browser with (/oauth/authorize?…), passed on
+ * by the consent page as it came. The API checks it again on every step.
+ */
+export const oauthAuthorizeParams = z.object({
+  response_type: z.string().max(20),
+  client_id: z.string().min(1).max(2048),
+  redirect_uri: z.string().min(1).max(2048),
+  code_challenge: z.string().min(43).max(128),
+  code_challenge_method: z.string().max(10).optional(),
+  state: z.string().max(1024).optional(),
+  scope: z.string().max(1024).optional(),
+  resource: z.string().max(2048).optional(),
+});
+export type OauthAuthorizeParams = z.infer<typeof oauthAuthorizeParams>;
+
+/** A binder the consent page lists, to pick which ones the AI app sees. */
+export const aiAppBinder = z.object({
+  id: z.string(),
+  name: z.string(),
+  /** Someone else's binder shared with the user; its owner's name. */
+  ownerName: z.string().nullable(),
+  /** The user can only read it, so the AI app can't add to it either. */
+  readOnly: z.boolean(),
+});
+export type AiAppBinder = z.infer<typeof aiAppBinder>;
+
+/** POST /api/oauth/authorize/check: what the consent page shows for a request. */
+export const oauthConsentInfo = z.object({
+  client: z.object({
+    name: z.string(),
+    uri: z.string().nullable(),
+    /** Where the browser goes back to: the host or an app's scheme; null for an app on this computer (loopback). */
+    returnsTo: z.string().nullable(),
+  }),
+  /** Whether the app asked to add to binders, not only read them. */
+  asksWrite: z.boolean(),
+  /** Connecting an AI app needs Plus or Pro. */
+  planAllows: z.boolean(),
+  binders: z.array(aiAppBinder),
+  /** What the user allowed this app before, to start the form from. */
+  current: z
+    .object({
+      write: z.boolean(),
+      allBinders: z.boolean(),
+      binderIds: z.array(z.string()),
+    })
+    .nullable(),
+});
+export type OauthConsentInfo = z.infer<typeof oauthConsentInfo>;
+
+/** POST /api/oauth/authorize: the user's answer on the consent page. */
+export const oauthConsentRequest = z.object({
+  request: oauthAuthorizeParams,
+  allow: z.boolean(),
+  write: z.boolean().default(false),
+  allBinders: z.boolean().default(true),
+  binderIds: z.array(z.string().max(100)).max(500).default([]),
+});
+export type OauthConsentRequest = z.input<typeof oauthConsentRequest>;
+
+/** POST /api/oauth/authorize: where to send the browser, with the code or the refusal. */
+export const oauthConsentResponse = z.object({ redirectTo: z.string() });
+export type OauthConsentResponse = z.infer<typeof oauthConsentResponse>;
+
+/** A connected AI app on the account page. */
+export const aiAppInfo = z.object({
+  id: z.string(),
+  name: z.string(),
+  uri: z.string().nullable(),
+  write: z.boolean(),
+  allBinders: z.boolean(),
+  /** How many binders it may see when not all of them. */
+  binders: z.number().int().nonnegative(),
+  createdAt: z.iso.datetime(),
+  lastUsedAt: z.iso.datetime().nullable(),
+});
+export type AiAppInfo = z.infer<typeof aiAppInfo>;
+
+/** GET /api/ai-apps: the account's connected AI apps and the address to connect another. */
+export const aiAppsResponse = z.object({
+  apps: z.array(aiAppInfo),
+  /** The MCP server's address, to paste into an AI app. */
+  address: z.string(),
+  /** Connecting an AI app needs Plus or Pro. */
+  planAllows: z.boolean(),
+});
+export type AiAppsResponse = z.infer<typeof aiAppsResponse>;
