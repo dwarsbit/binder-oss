@@ -1,6 +1,6 @@
 import { computePosition, flip, offset, shift } from "@floating-ui/dom";
 import type { Editor, Range } from "@tiptap/core";
-import { BookMarked, Settings, Sparkles } from "lucide-react";
+import { BookMarked, Library, Settings, Sparkles } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { exitSuggestion } from "@tiptap/suggestion";
 import {
@@ -28,6 +28,13 @@ import {
   type FoundPaper,
 } from "../references/lookup";
 import { ServerError } from "../lib/account";
+import {
+  binderReference,
+  searchBinders,
+  useBinderChoice,
+  useBinderSource,
+  type BinderWork,
+} from "../references/binders";
 import {
   activeBibFiles,
   activeSources,
@@ -62,6 +69,7 @@ type Option =
   | { kind: "zotero"; item: ZoteroItem; library: ZoteroLibrary }
   | { kind: "bib"; ref: Reference; source: BibSource }
   | { kind: "lookup"; ref: Reference }
+  | { kind: "binder"; work: BinderWork }
   | { kind: "paper"; paper: FoundPaper };
 
 /** Papers are searched for once there are this many characters, and typing pauses. */
@@ -214,6 +222,12 @@ export const bibliographyFence = (refs: Reference[]) =>
 const GROUP_HEAD = "px-2 pt-2 pb-1 text-2xs font-medium text-muted-foreground";
 const NOTE = "px-2 py-2 text-xs text-muted-foreground";
 
+/** Works in the account's binders for the words. */
+interface BinderHits {
+  query: string;
+  works: BinderWork[];
+}
+
 interface Found {
   query: string;
   zotero: Option[];
@@ -223,7 +237,8 @@ interface Found {
 
 /**
  * The works to cite under a typed `@`: the page's first, then its
- * figures, tables and equations, then Zotero's and the BibTeX files'.
+ * figures, tables and equations, then the binders', Zotero's and the
+ * BibTeX files', then papers from OpenAlex.
  * A DOI, an ISBN, an arXiv or PubMed ID is looked up on the server.
  */
 export function CiteMenu({
@@ -243,6 +258,9 @@ export function CiteMenu({
     problem: string | null;
   } | null>(null);
   const [papers, setPapers] = useState<Papers | null>(null);
+  const [binderHits, setBinderHits] = useState<BinderHits | null>(null);
+  const binderWay = useBinderSource();
+  const binderChoice = useBinderChoice();
   const [selected, setSelected] = useState(0);
   const [lastQuery, setLastQuery] = useState(query);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -258,6 +276,7 @@ export function CiteMenu({
   const hasBib = sources.some((source) => source.enabled && source.kind === "bibtex");
   const hasSources = hasZotero || hasBib;
   const lookup = lookupOf(query);
+  const hasBinders = binderWay !== null && binderChoice.on && !lookup;
   const onPage: Option[] = [...refs.values()]
     .filter((ref) => matches(ref, query))
     .slice(0, 5)
@@ -276,6 +295,24 @@ export function CiteMenu({
   const fromBib = (current?.bib ?? []).filter(
     (o) => o.kind === "bib" && !refs.has(o.ref.key),
   );
+  // Works in the binders, unless the page has them already.
+  const pageBinderItems = new Set(
+    [...refs.values()].map((ref) =>
+      ref.binder ? `${ref.binder.id}:${ref.binder.item}` : "",
+    ),
+  );
+  const pageDois = new Set(
+    [...refs.values()].map((ref) => ref.doi.toLowerCase()).filter(Boolean),
+  );
+  const currentBinders = hasBinders && binderHits?.query === query ? binderHits : null;
+  const fromBinders: Option[] = (currentBinders?.works ?? [])
+    .filter(
+      (work) =>
+        !pageBinderItems.has(`${work.binder}:${work.item}`) &&
+        (!work.doi || !pageDois.has(work.doi.toLowerCase())),
+    )
+    .slice(0, 6)
+    .map((work) => ({ kind: "binder", work }));
   const lookedUp = looked?.query === query ? looked : null;
   const fromLookup: Option[] =
     lookedUp?.ref && !refs.has(lookedUp.ref.key)
@@ -289,12 +326,19 @@ export function CiteMenu({
   const wantsPapers =
     searcher !== null && !lookup && paperWords.length >= PAPER_MIN_CHARS;
   const foundPapers = papers?.query === paperWords ? papers : null;
-  const pageDois = new Set(
-    [...refs.values()].map((ref) => ref.doi.toLowerCase()).filter(Boolean),
+  const binderDois = new Set(
+    fromBinders.map((o) => (o.kind === "binder" ? o.work.doi.toLowerCase() : "")),
   );
   const fromPapers: Option[] = wantsPapers
     ? (foundPapers?.works ?? [])
-        .filter((paper) => !paper.doi || !pageDois.has(paper.doi.toLowerCase()))
+        .filter(
+          (paper) =>
+            !paper.doi ||
+            !(
+              pageDois.has(paper.doi.toLowerCase()) ||
+              binderDois.has(paper.doi.toLowerCase())
+            ),
+        )
         .slice(0, 5)
         .map((paper) => ({ kind: "paper", paper }))
     : [];
@@ -302,11 +346,13 @@ export function CiteMenu({
     ...onPage,
     ...targets,
     ...fromLookup,
+    ...fromBinders,
     ...fromZotero,
     ...fromBib,
     ...fromPapers,
   ];
-  const searching = hasSources && !current;
+  const searching =
+    (hasSources && !current) || (hasBinders && query.trim() !== "" && !currentBinders);
   const index = Math.min(selected, Math.max(0, options.length - 1));
   // Past the first word, a search that finds nothing anywhere closes the menu:
   // the words are part of the sentence.
@@ -314,6 +360,7 @@ export function CiteMenu({
     /\s/.test(query.trim()) &&
     !options.length &&
     (!hasSources || current !== null) &&
+    (!hasBinders || currentBinders !== null) &&
     (!lookup || lookedUp !== null) &&
     (!wantsPapers || foundPapers !== null || paused !== null);
 
@@ -369,6 +416,24 @@ export function CiteMenu({
       clearTimeout(timer);
     };
   }, [query, hasSources]);
+
+  // The binders are asked on the server a moment after the typing rests.
+  useEffect(() => {
+    if (!hasBinders || !query.trim()) return;
+    let live = true;
+    const timer = setTimeout(() => {
+      searchBinders(query)
+        // Signed out or offline, the menu just shows nothing from the binders.
+        .catch(() => [])
+        .then((works) => {
+          if (live) setBinderHits({ query, works });
+        });
+    }, 250);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [query, hasBinders, binderChoice]);
 
   // A DOI, an ISBN, an arXiv or PubMed ID is looked up once the typing rests.
   const lookupKey = lookup ? `${lookup.kind}:${lookup.id}` : "";
@@ -470,6 +535,15 @@ export function CiteMenu({
       insertCitation(editor, range, option.ref, addElsewhere);
       return;
     }
+    if (option.kind === "binder") {
+      insertCitation(
+        editor,
+        range,
+        binderReference(option.work, refs.keys()),
+        addElsewhere,
+      );
+      return;
+    }
     const known = [...refs.values()].find(
       (ref) =>
         ref.zotero?.item === option.item.key &&
@@ -543,7 +617,22 @@ export function CiteMenu({
     let title: string;
     let detail: string;
     let key: string;
-    if (option.kind === "page") {
+    let tag = "";
+    if (option.kind === "binder") {
+      title = option.work.title;
+      detail = [
+        option.work.author
+          .map((name) => name.split(",")[0])
+          .slice(0, 3)
+          .join(", "),
+        option.work.year,
+        option.work.container,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      tag = option.work.binderName;
+      key = `d:${option.work.binder}:${option.work.item}`;
+    } else if (option.kind === "page") {
       title = option.ref.title;
       detail = `@${option.ref.key}`;
       key = `p:${option.ref.key}`;
@@ -613,8 +702,23 @@ export function CiteMenu({
         onMouseEnter={() => setSelected(at)}
         onClick={() => pick(option)}
       >
-        <span className="block truncate font-medium">{title || "Untitled"}</span>
-        <span className="block truncate text-xs text-muted-foreground">{detail}</span>
+        <span className="flex w-full min-w-0 items-center gap-2">
+          <span className="block min-w-0 flex-1 truncate font-medium">
+            {title || "Untitled"}
+          </span>
+          {tag && (
+            <span
+              className="inline-flex max-w-[40%] flex-none items-center gap-1 rounded-full bg-muted px-1.5 text-2xs text-muted-foreground"
+              title={t("From the binder {name}", { name: tag })}
+            >
+              <Library className="size-3 flex-none" aria-hidden />
+              <span className="truncate">{tag}</span>
+            </span>
+          )}
+        </span>
+        <span className="block w-full truncate text-xs text-muted-foreground">
+          {detail}
+        </span>
       </button>
     );
   };
@@ -673,6 +777,12 @@ export function CiteMenu({
             {lookedUp?.ref && !fromLookup.length && (
               <p className={NOTE}>{t("The page has this work already.")}</p>
             )}
+          </div>
+        )}
+        {fromBinders.length > 0 && (
+          <div role="group" aria-label={t("Binder")}>
+            <div className={GROUP_HEAD}>{t("Binder")}</div>
+            {rows(fromBinders)}
           </div>
         )}
         {hasZotero && (fromZotero.length > 0 || current) && (
@@ -747,30 +857,35 @@ export function CiteMenu({
             )}
           </div>
         )}
-        {searching && fromZotero.length === 0 && fromBib.length === 0 && (
-          <p className={NOTE}>{t("Searching…")}</p>
-        )}
-        {!hasSources && !lookup && fromPapers.length === 0 && (
-          <div className="flex flex-col items-start gap-2 px-2 py-2.5 text-xs text-muted-foreground">
-            <span className="inline-flex items-center gap-1.5">
-              <BookMarked className="size-3.5" aria-hidden />
-              {t(
-                "Connect Zotero or add a BibTeX file to cite works from your library, or type a DOI, an ISBN, or an arXiv or PubMed ID.",
-              )}
-            </span>
-            <button
-              type="button"
-              className="inline-flex h-6 items-center gap-1.5 rounded-[5px] border bg-background px-2 font-medium text-foreground hover:bg-muted"
-              onClick={() => {
-                controller.close();
-                openReferenceSettings();
-              }}
-            >
-              <Settings className="size-3.5" aria-hidden />
-              {t("Open settings")}
-            </button>
-          </div>
-        )}
+        {searching &&
+          fromZotero.length === 0 &&
+          fromBib.length === 0 &&
+          fromBinders.length === 0 && <p className={NOTE}>{t("Searching…")}</p>}
+        {!hasSources &&
+          !lookup &&
+          fromPapers.length === 0 &&
+          fromBinders.length === 0 &&
+          !(hasBinders && !currentBinders) && (
+            <div className="flex flex-col items-start gap-2 px-2 py-2.5 text-xs text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5">
+                <BookMarked className="size-3.5" aria-hidden />
+                {t(
+                  "Connect Zotero or add a BibTeX file to cite works from your library, or type a DOI, an ISBN, or an arXiv or PubMed ID.",
+                )}
+              </span>
+              <button
+                type="button"
+                className="inline-flex h-6 items-center gap-1.5 rounded-[5px] border bg-background px-2 font-medium text-foreground hover:bg-muted"
+                onClick={() => {
+                  controller.close();
+                  openReferenceSettings();
+                }}
+              >
+                <Settings className="size-3.5" aria-hidden />
+                {t("Open settings")}
+              </button>
+            </div>
+          )}
       </div>
       <div className="flex flex-none justify-between border-t px-3 py-1.5 text-2xs text-muted-foreground">
         <span>{t("↑↓ to choose, ↵ to cite")}</span>

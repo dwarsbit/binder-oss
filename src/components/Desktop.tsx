@@ -31,6 +31,10 @@ import { desktopTurn } from "@/lib/assistant/transport";
 import { t, tn } from "@scholarkit/i18n";
 import { saveBeforeSwitch } from "@/lib/languages";
 import { setPaperSearch, setWorkLookup } from "@scholarkit/editor/references/lookup";
+import {
+  accountBinderSource,
+  setBinderSource,
+} from "@scholarkit/editor/references/binders";
 
 const server = new BinderServer(desktopTransport);
 
@@ -221,6 +225,11 @@ export function Desktop() {
   }, []);
   const [folder, setFolder] = useState(loadFolder);
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  // Signed in, citing in notes searches the account's binders too.
+  useEffect(() => {
+    setBinderSource(signedIn ? accountBinderSource(server, openAccountPage) : null);
+    return () => setBinderSource(null);
+  }, [signedIn]);
   const [account, setAccount] = useState<Account | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   // Counts the changes to the folder's link: each one opens the folder anew.

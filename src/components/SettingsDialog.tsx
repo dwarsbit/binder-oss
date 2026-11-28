@@ -1,3 +1,4 @@
+import { BinderSources } from "@scholarkit/editor/components/BinderSources";
 import { open } from "@tauri-apps/plugin-dialog";
 import type { OpenAlexKeyStore } from "@/lib/store";
 import { PaperSearchSettings } from "./PaperSearchSettings";
@@ -704,6 +705,7 @@ export function SettingsDialog({
         <h2 className="mt-5 mb-2 text-xs font-medium text-muted-foreground">
           {t("Sources")}
         </h2>
+        <BinderSources />
         <ZoteroSources />
         <BibFiles />
         <p className="mt-4 text-xs text-muted-foreground">

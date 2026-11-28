@@ -3,15 +3,25 @@ import { citedKeys, pageReferences, sameContent, type Reference } from "./refere
 import { numberWorks, styleById, type CitationStyle } from "./styles";
 import { activeSources } from "./sources";
 import {
+  binderChoice,
+  binderReference,
+  binderSource,
+  useBinderSource,
+} from "./binders";
+import {
   fetchZoteroItems,
   librariesOf,
   zoteroReference,
   type ZoteroItem,
 } from "./zotero";
 
-/** What Zotero says about a reference since it was copied. */
+/** Where a reference is compared: the Zotero item or the binder item it came from. */
+export type ReferenceOrigin = "zotero" | "binder";
+
+/** What Zotero or the binder says about a reference since it was copied. */
 export type ReferenceState =
-  { state: "changed"; fresh: Reference } | { state: "missing" };
+  | { state: "changed"; fresh: Reference; origin: ReferenceOrigin }
+  | { state: "missing"; origin: ReferenceOrigin };
 
 export interface PageReferences {
   /** The page's references, by key. */
@@ -24,12 +34,12 @@ export interface PageReferences {
   numbers: Map<string, number>;
   /** Gives the page another style; missing where the page can't change. */
   setStyle?: (id: string) => void;
-  /** References whose item changed or went away in Zotero, by key. */
+  /** References whose item changed or went away in Zotero or their binder, by key. */
   states: Map<string, ReferenceState>;
   checking: boolean;
   /** Why the last check didn't finish, or null. */
   problem: string | null;
-  /** Asks Zotero again. */
+  /** Asks Zotero and the binders again. */
   check: () => void;
   /**
    * Adds a reference where the page keeps them, from outside the
@@ -66,8 +76,60 @@ export function mayHold(sourceLibrary: string, library: string): boolean {
   );
 }
 
+/** Asks the binders for the items the references came from. */
+export async function checkBinderReferences(
+  refs: Reference[],
+): Promise<Map<string, ReferenceState>> {
+  const states = new Map<string, ReferenceState>();
+  const linked = refs.filter((ref) => ref.binder);
+  const source = binderSource();
+  if (!linked.length || !source || !binderChoice().on) return states;
+  const answers = await source.check(
+    linked.map((ref) => ({
+      binder: ref.binder!.id,
+      item: ref.binder!.item,
+      path: ref.binder!.path || undefined,
+      doi: ref.doi || undefined,
+    })),
+  );
+  for (const ref of linked) {
+    const answer = answers.find(
+      (entry) => entry.binder === ref.binder!.id && entry.item === ref.binder!.item,
+    );
+    // A binder this account can't open says nothing: it may be a co-author's.
+    if (!answer) continue;
+    if (answer.state === "missing" || !answer.work) {
+      states.set(ref.key, { state: "missing", origin: "binder" });
+      continue;
+    }
+    const fresh = binderReference(answer.work, [], ref.key);
+    if (answer.work.version !== ref.binder!.version && !sameContent(fresh, ref)) {
+      states.set(ref.key, { state: "changed", fresh, origin: "binder" });
+    }
+  }
+  return states;
+}
+
 /** Asks the enabled sources for the items the references came from. */
 export async function checkReferences(
+  refs: Reference[],
+): Promise<Map<string, ReferenceState>> {
+  const states = new Map<string, ReferenceState>();
+  let binderFailure: unknown = null;
+  try {
+    for (const [key, state] of await checkBinderReferences(refs))
+      states.set(key, state);
+  } catch (error) {
+    binderFailure = error;
+  }
+  const zoteroStates = await checkZoteroReferences(refs);
+  for (const [key, state] of zoteroStates) states.set(key, state);
+  if (binderFailure && !states.size) throw binderFailure;
+  return states;
+}
+
+/** Asks Zotero for the items the references came from. */
+async function checkZoteroReferences(
   refs: Reference[],
 ): Promise<Map<string, ReferenceState>> {
   const linked = refs.filter((ref) => ref.zotero);
@@ -102,10 +164,10 @@ export async function checkReferences(
     if (item) {
       const fresh = zoteroReference(item, ref.zotero!.library, [], ref.key);
       if (item.version !== ref.zotero!.version && !sameContent(fresh, ref)) {
-        states.set(ref.key, { state: "changed", fresh });
+        states.set(ref.key, { state: "changed", fresh, origin: "zotero" });
       }
     } else if (asked.has(ref.key)) {
-      states.set(ref.key, { state: "missing" });
+      states.set(ref.key, { state: "missing", origin: "zotero" });
     }
   }
   if (failure && !found.size && !asked.size) throw failure;
@@ -131,7 +193,7 @@ export function ReferencesProvider({
   setStyle?: (id: string) => void;
   /** Names the open page: another page is checked afresh. */
   page?: string | null;
-  /** Ask Zotero: only where the page is edited. */
+  /** Ask Zotero and the binders: only where the page is edited. */
   live?: boolean;
   addElsewhere?: (ref: Reference) => void;
   children: React.ReactNode;
@@ -145,6 +207,8 @@ export function ReferencesProvider({
   const [checking, setChecking] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [asks, setAsks] = useState(0);
+  // Signing in, or out, asks the binders again.
+  const binders = useBinderSource();
   const latest = useRef(list);
   useEffect(() => {
     latest.current = list;
@@ -152,10 +216,11 @@ export function ReferencesProvider({
 
   // What a check depends on: the items and the versions the page has.
   const links = list
-    .filter((ref) => ref.zotero)
-    .map(
-      (ref) =>
-        `${ref.key}:${ref.zotero!.item}:${ref.zotero!.version}:${ref.title.length}`,
+    .filter((ref) => ref.zotero || ref.binder)
+    .map((ref) =>
+      ref.zotero
+        ? `${ref.key}:${ref.zotero.item}:${ref.zotero.version}:${ref.title.length}`
+        : `${ref.key}:${ref.binder!.item}:${ref.binder!.version}:${ref.title.length}`,
     )
     .join(" ");
 
@@ -185,7 +250,7 @@ export function ReferencesProvider({
       current = false;
       clearTimeout(timer);
     };
-  }, [live, links, page, asks]);
+  }, [live, links, page, asks, binders]);
 
   const value = useMemo<PageReferences>(
     () => ({

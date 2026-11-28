@@ -7,8 +7,9 @@ import { isSeq, parseDocument, stringify } from "yaml";
  * A citation is written the way Pandoc writes one, `[@vaswani2017]` or
  * `[@vaswani2017, p. 4; @lee2020]`. The page's references sit in a
  * `bibliography` fence with a YAML list inside. A reference that came
- * from Zotero keeps the item's key and version under `zotero`, so
- * Cursive can tell when the item changed there. The server reads the
+ * from Zotero keeps the item's key and version under `zotero`, and one
+ * from a binder keeps where it is under `binder`, so Cursive can tell
+ * when the item changed there. The server reads the
  * same fence when it publishes a site (dwarsbit/scholarkit,
  * apps/api/src/sites/references.ts).
  *
@@ -57,6 +58,20 @@ export interface ZoteroLink {
   version: number;
 }
 
+/** Where a reference came from in a binder of the Scholarkit account. */
+export interface BinderLink {
+  /** The binder's id on the server. */
+  id: string;
+  /** The binder's name when the work was cited or last updated. */
+  name: string;
+  /** The item's file id in the binder: it stays when the item is renamed. */
+  item: string;
+  /** The item's path in the binder, as `items/Screen or paper.md`. */
+  path: string;
+  /** The work's version when it was copied, or when its changes were last seen. */
+  version: string;
+}
+
 export interface Reference {
   /** What citations name it by: `[@key]`. */
   key: string;
@@ -79,6 +94,7 @@ export interface Reference {
   /** A thesis's kind ("Doctoral dissertation") or a report's number. */
   genre: string;
   zotero: ZoteroLink | null;
+  binder: BinderLink | null;
 }
 
 const TEXT_FIELDS = [
@@ -112,6 +128,7 @@ export const emptyReference = (key: string): Reference => ({
   url: "",
   genre: "",
   zotero: null,
+  binder: null,
 });
 
 const text = (value: unknown): string =>
@@ -139,6 +156,21 @@ function readLink(value: unknown): ZoteroLink | null {
   };
 }
 
+function readBinderLink(value: unknown): BinderLink | null {
+  if (typeof value !== "object" || value === null) return null;
+  const data = value as Record<string, unknown>;
+  const id = text(data.id);
+  const item = text(data.item);
+  if (!id || !item) return null;
+  return {
+    id,
+    name: text(data.name),
+    item,
+    path: text(data.path),
+    version: text(data.version),
+  };
+}
+
 /** One entry of the list; null when it has no key. */
 function readEntry(value: unknown): Reference | null {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
@@ -152,6 +184,7 @@ function readEntry(value: unknown): Reference | null {
   ref.editor = names(data.editor);
   for (const field of TEXT_FIELDS) ref[field] = text(data[field]);
   ref.zotero = readLink(data.zotero);
+  ref.binder = readBinderLink(data.binder);
   return ref;
 }
 
@@ -187,6 +220,7 @@ function entryData(ref: Reference): Record<string, unknown> {
   if (ref.editor.length) data.editor = ref.editor;
   for (const field of TEXT_FIELDS) if (ref[field]) data[field] = ref[field];
   if (ref.zotero) data.zotero = { ...ref.zotero };
+  if (ref.binder) data.binder = { ...ref.binder };
   return data;
 }
 
@@ -331,9 +365,14 @@ export function suggestKey(
   return `${base}${Date.now()}`;
 }
 
-/** Whether two references say the same, leaving their keys and Zotero versions aside. */
+/** Whether two references say the same, leaving their keys and where they came from aside. */
 export function sameContent(a: Reference, b: Reference): boolean {
   const strip = (ref: Reference) =>
-    JSON.stringify({ ...entryData(ref), key: "", zotero: ref.zotero?.item ?? null });
+    JSON.stringify({
+      ...entryData(ref),
+      key: "",
+      zotero: ref.zotero?.item ?? null,
+      binder: undefined,
+    });
   return strip(a) === strip(b);
 }

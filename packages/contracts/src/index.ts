@@ -1878,6 +1878,87 @@ export const paperSearchAccessResponse = z.object({
 });
 export type PaperSearchAccessResponse = z.infer<typeof paperSearchAccessResponse>;
 
+// Citing from binders: Cursive, Polemic and Binder's notes search the works in the binders of
+// the signed-in account (its own and those shared with it), read on the server from the binders'
+// documents (apps/api/src/binders.ts). Every plan.
+
+/** A binder the caller can cite from. GET /api/binders lists them. */
+export const citableBinder = z.object({
+  id: z.string(),
+  name: z.string(),
+  owner: z.object({ id: z.string(), name: z.string() }),
+  /** False for the caller's own binders. */
+  shared: z.boolean(),
+  /** How many sources it holds: every item but notes and thoughts. */
+  works: z.number().int().nonnegative(),
+});
+export type CitableBinder = z.infer<typeof citableBinder>;
+
+export const bindersResponse = z.object({ binders: z.array(citableBinder) });
+export type BindersResponse = z.infer<typeof bindersResponse>;
+
+/**
+ * GET /api/binders/works?q=…&binders=id,id: the works whose title, authors, year, journal or IDs
+ * hold every word, in the caller's binders or in the ones named. At most 20, best first.
+ */
+export const binderWorksQuery = z.object({
+  q: z.string().trim().min(1).max(200),
+  binders: z.string().max(4000).optional(),
+});
+export type BinderWorksQuery = z.infer<typeof binderWorksQuery>;
+
+/** A work in a binder: the work as a lookup has it, and where it is. */
+export const binderWork = lookedUpWork.extend({
+  /** The binder's project id. */
+  binder: z.string(),
+  binderName: z.string(),
+  /** The item's file id in the binder's document: it stays when the item is renamed. */
+  item: z.string(),
+  /** The item's path in the binder, as `items/Screen or paper.md`. */
+  path: z.string(),
+  /** Changes whenever the work's details change. */
+  version: z.string(),
+});
+export type BinderWork = z.infer<typeof binderWork>;
+
+export const binderWorksResponse = z.object({ works: z.array(binderWork) });
+export type BinderWorksResponse = z.infer<typeof binderWorksResponse>;
+
+/** POST /api/binders/works/check: the cited works as their binders have them now. */
+export const binderWorksCheckRequest = z.object({
+  works: z
+    .array(
+      z.object({
+        binder: z.string().min(1).max(64),
+        item: z.string().min(1).max(200),
+        /**
+         * Where the item was, and its DOI: they find it when its file id changed, as when the
+         * desktop app renamed it with its title.
+         */
+        path: z.string().max(1024).optional(),
+        doi: z.string().max(300).optional(),
+      }),
+    )
+    .max(500),
+});
+export type BinderWorksCheckRequest = z.infer<typeof binderWorksCheckRequest>;
+
+/**
+ * Each asked work the caller can still see: `found` with the work as it is now, `missing` when
+ * its binder no longer has it. Works in binders the caller can't open are left out.
+ */
+export const binderWorksCheckResponse = z.object({
+  works: z.array(
+    z.object({
+      binder: z.string(),
+      item: z.string(),
+      state: z.enum(["found", "missing"]),
+      work: binderWork.optional(),
+    }),
+  ),
+});
+export type BinderWorksCheckResponse = z.infer<typeof binderWorksCheckResponse>;
+
 /** GET /api/account/openalex-key: whether the account keeps an own key, and how it ends. */
 export const openAlexKeyResponse = z.object({
   saved: z.boolean(),

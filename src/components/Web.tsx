@@ -28,6 +28,10 @@ import { t } from "@scholarkit/i18n";
 import { rich } from "@scholarkit/i18n/react";
 import { saveBeforeSwitch } from "@/lib/languages";
 import { setPaperSearch, setWorkLookup } from "@scholarkit/editor/references/lookup";
+import {
+  accountBinderSource,
+  setBinderSource,
+} from "@scholarkit/editor/references/binders";
 
 const server = new BinderServer(browserTransport);
 
@@ -242,6 +246,21 @@ function OpenBinder({ id, account }: { id: string; account: Account }) {
     return () => window.removeEventListener("beforeunload", onLeave);
   }, [store]);
 
+  // A citation's "Open in Binder" names the item: /binder/projects/<id>?item=<path>.
+  const [openItem] = useState(
+    () => new URLSearchParams(window.location.search).get("item") ?? undefined,
+  );
+  useEffect(() => {
+    if (!openItem) return;
+    const address = new URL(window.location.href);
+    address.searchParams.delete("item");
+    window.history.replaceState(
+      null,
+      "",
+      address.pathname + address.search + address.hash,
+    );
+  }, [openItem]);
+
   // Shared with you to read: the binder shows as it is, with nothing to change it with.
   const reader = info && (info.role === "viewer" || info.role === "commenter");
   const status = reader
@@ -259,6 +278,7 @@ function OpenBinder({ id, account }: { id: string; account: Account }) {
         store={store}
         status={status}
         projectId={id}
+        openItem={openItem}
         onSwitchBinder={() => go(ADDRESS.list)}
         homeHref="/"
         account={accountMenu(account)}
@@ -304,9 +324,14 @@ export function Web() {
       (q) => server.searchPapers(q),
       () => window.location.assign("/account#plan"),
     );
+    // The browser app needs an account: the binders are there to cite from.
+    setBinderSource(
+      accountBinderSource(server, (page) => window.open(page, "_blank", "noopener")),
+    );
     return () => {
       setWorkLookup(null);
       setPaperSearch(null);
+      setBinderSource(null);
     };
   }, []);
   const path = useSyncExternalStore(subscribeToAddress, () => window.location.pathname);

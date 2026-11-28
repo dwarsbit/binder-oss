@@ -195,6 +195,13 @@ for a heading, a list, a quote, a callout, a table or an equation. Type
 `@` to cite a work and `[[` to link to another item. Your own notes are
 under **Notes** in the sidebar.
 
+`@` finds works in every binder in your Scholarkit account, and in those
+shared with you, next to Zotero and BibTeX files. Cursive cites
+from your binders the same way. A cited work keeps its link to its item:
+**Open in Binder** on the citation opens it, and when the item changes the
+reference list says so, so you update the copy or keep yours. Choose which
+binders to cite from in **Settings**, under **Your binders**.
+
 Give items tags in the **Tags** field, and find every item with a tag in
 the sidebar.
 

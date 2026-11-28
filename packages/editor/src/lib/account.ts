@@ -1,6 +1,7 @@
 import { fromBase64, toBase64 } from "./project-doc";
 import { t } from "@scholarkit/i18n";
 import type { LookedUpWork, LookupKind, PaperSearch } from "../references/lookup";
+import type { BinderCheck, BinderWork, CitableBinder } from "../references/binders";
 
 /**
  * The Scholarkit server, as the apps use it: the account, the account's
@@ -232,6 +233,35 @@ export class AccountServer {
         );
       throw error;
     }
+  }
+
+  /** The binders the account can cite from: its own, then those shared with it. */
+  async citableBinders(): Promise<CitableBinder[]> {
+    return (await this.call<{ binders: CitableBinder[] }>("GET", "/api/binders"))
+      .binders;
+  }
+
+  /** The works in the account's binders that match the words; in the binders named, or in all. */
+  async searchBinderWorks(q: string, binders?: string[]): Promise<BinderWork[]> {
+    const query = new URLSearchParams({ q });
+    if (binders) query.set("binders", binders.join(","));
+    return (
+      await this.call<{ works: BinderWork[] }>(
+        "GET",
+        `/api/binders/works?${query.toString()}`,
+      )
+    ).works;
+  }
+
+  /** The cited works as their binders have them now. */
+  async checkBinderWorks(
+    works: { binder: string; item: string; path?: string; doi?: string }[],
+  ): Promise<BinderCheck[]> {
+    return (
+      await this.call<{ works: BinderCheck[] }>("POST", "/api/binders/works/check", {
+        json: { works },
+      })
+    ).works;
   }
 
   /** Whether the account keeps an OpenAlex key, and its last four characters. */

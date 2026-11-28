@@ -10,6 +10,7 @@
   ],
   "exports": {
     "./components/AppShell": "./src/components/AppShell.tsx",
+    "./components/BinderSources": "./src/components/BinderSources.tsx",
     "./components/CiteMenu": "./src/components/CiteMenu.tsx",
     "./components/CodeBlockView": "./src/components/CodeBlockView.tsx",
     "./components/ConfirmDialog": "./src/components/ConfirmDialog.tsx",
@@ -63,6 +64,7 @@
     "./lib/workspace": "./src/lib/workspace.tsx",
     "./references/apa": "./src/references/apa.ts",
     "./references/bibtex": "./src/references/bibtex.ts",
+    "./references/binders": "./src/references/binders.ts",
     "./references/context": "./src/references/context.tsx",
     "./references/export": "./src/references/export.ts",
     "./references/lookup": "./src/references/lookup.ts",

@@ -4,7 +4,7 @@ import {
   ReactNodeViewRenderer,
   type ReactNodeViewProps,
 } from "@tiptap/react";
-import { RefreshCw, TriangleAlert, X } from "lucide-react";
+import { ExternalLink, Library, RefreshCw, TriangleAlert, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Run } from "../references/apa";
 import { entryPlain, listOrder, STYLES } from "../references/styles";
@@ -15,6 +15,7 @@ import {
   type CiteItem,
   type Reference,
 } from "../references/reference";
+import { useBinderSource } from "../references/binders";
 import { cn } from "../lib/cn";
 import { Select } from "./Select";
 import { t } from "@scholarkit/i18n";
@@ -28,6 +29,10 @@ export function Runs({ runs }: { runs: Run[] }) {
 /** What a warning says about a reference. */
 export function stateText(state: ReferenceState | undefined, missing = false): string {
   if (missing) return t("The page has no reference with this key.");
+  if (state?.origin === "binder") {
+    if (state.state === "changed") return t("This work changed in Binder.");
+    return t("This work is no longer in its binder.");
+  }
   if (state?.state === "changed") return t("This work changed in Zotero.");
   if (state?.state === "missing") return t("This work is no longer in Zotero.");
   return "";
@@ -44,6 +49,7 @@ export function CitationView({
   updateAttributes,
 }: ReactNodeViewProps) {
   const { refs, states, style, numbers } = usePageReferences();
+  const binders = useBinderSource();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLSpanElement>(null);
   const items = node.attrs.items as CiteItem[];
@@ -115,6 +121,28 @@ export function CitationView({
                     {stateText(states.get(item.key), !ref)}
                   </span>
                 )}
+                {ref?.binder && (
+                  <span className="cite-source">
+                    <Library aria-hidden />
+                    <span className="cite-source-name">
+                      {ref.binder.name
+                        ? t("From the binder {name}", { name: ref.binder.name })
+                        : t("From a binder")}
+                    </span>
+                    {binders && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOpen(false);
+                          binders.open(ref.binder!);
+                        }}
+                      >
+                        {t("Open in Binder")}
+                        <ExternalLink aria-hidden />
+                      </button>
+                    )}
+                  </span>
+                )}
                 <label className="cite-field">
                   {t("Pages")}
                   <input
@@ -157,7 +185,9 @@ export function BibliographyView({
     updateAttributes({ source: writeBibliography(next) });
   const replace = (ref: Reference) =>
     write(refs.map((other) => (other.key === ref.key ? ref : other)));
-  const linked = refs.some((ref) => ref.zotero);
+  const fromZotero = refs.some((ref) => ref.zotero);
+  const fromBinders = refs.some((ref) => ref.binder);
+  const linked = fromZotero || fromBinders;
 
   return (
     <NodeViewWrapper
@@ -184,20 +214,30 @@ export function BibliographyView({
             type="button"
             className="bib-action"
             disabled={checking}
-            title={t("Compare these works with Zotero")}
+            title={
+              fromZotero && fromBinders
+                ? t("Compare these works with Zotero and their binders")
+                : fromZotero
+                  ? t("Compare these works with Zotero")
+                  : t("Compare these works with their binders")
+            }
             onClick={check}
           >
             <RefreshCw className={cn(checking && "animate-spin")} aria-hidden />
-            {checking ? t("Checking…") : t("Check Zotero")}
+            {checking
+              ? t("Checking…")
+              : fromZotero && fromBinders
+                ? t("Check Zotero and Binder")
+                : fromZotero
+                  ? t("Check Zotero")
+                  : t("Check Binder")}
           </button>
         )}
       </div>
       {editable && problem && <p className="bib-problem">{problem}</p>}
       {refs.length === 0 ? (
         <p className="bib-empty">
-          {editable
-            ? t("No references yet. Type @ in the text to cite a work from Zotero.")
-            : ""}
+          {editable ? t("No references yet. Type @ in the text to cite a work.") : ""}
         </p>
       ) : (
         <ol className={cn("bib-list", style.numeric && "bib-numbered")}>
@@ -222,7 +262,9 @@ export function BibliographyView({
                     <span>{stateText(state)}</span>
                     {state.state === "changed" && (
                       <button type="button" onClick={() => replace(state.fresh)}>
-                        {t("Update from Zotero")}
+                        {state.origin === "binder"
+                          ? t("Update from Binder")
+                          : t("Update from Zotero")}
                       </button>
                     )}
                     <button
@@ -232,13 +274,15 @@ export function BibliographyView({
                           ? t(
                               "Keep this copy and stop the warning until the work changes again",
                             )
-                          : t("Keep this copy and no longer compare it with Zotero")
+                          : state.origin === "binder"
+                            ? t("Keep this copy and no longer compare it with Binder")
+                            : t("Keep this copy and no longer compare it with Zotero")
                       }
                       onClick={() =>
                         replace(
                           state.state === "changed"
-                            ? { ...ref, zotero: state.fresh.zotero }
-                            : { ...ref, zotero: null },
+                            ? { ...ref, [state.origin]: state.fresh[state.origin] }
+                            : { ...ref, [state.origin]: null },
                         )
                       }
                     >

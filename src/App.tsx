@@ -288,6 +288,7 @@ export default function App({
   homeHref,
   projectId,
   onPlans,
+  openItem,
 }: {
   store: BinderStore;
   /** Opens another binder, where the app can. */
@@ -312,6 +313,8 @@ export default function App({
   homeHref?: string;
   /** Opens the account's plans, where the app has an account. */
   onPlans?: () => void;
+  /** The item to show once the binder is open, by its path: a citation's "Open in Binder". */
+  openItem?: string;
 }) {
   // Read-only, nothing reaches the binder, whatever asks to change it.
   const locked = useRef(Boolean(readOnly));
@@ -962,6 +965,16 @@ export default function App({
     }
     if (path !== selected) open(path);
   };
+
+  // The item a citation asked for, once the binder is there.
+  const shownItem = useRef(false);
+  useEffect(() => {
+    if (!project || !openItem || shownItem.current) return;
+    shownItem.current = true;
+    if (openItem in project.pages) showItem(openItem);
+    // showItem reads the view as it is now: run once, when the binder is first there.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [project, openItem]);
 
   /**
    * Saves a clip from the Binder browser extension into this binder: a web
