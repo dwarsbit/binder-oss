@@ -196,7 +196,7 @@ for a heading, a list, a quote, a callout, a table or an equation. Type
 under **Notes** in the sidebar.
 
 `@` finds works in every binder in your Scholarkit account, and in those
-shared with you, next to Zotero and BibTeX files. Cursive cites
+shared with you, next to Zotero and BibTeX files. Cursive and Polemic cite
 from your binders the same way. A cited work keeps its link to its item:
 **Open in Binder** on the citation opens it, and when the item changes the
 reference list says so, so you update the copy or keep yours. Choose which
