@@ -1,7 +1,12 @@
 import { RefreshCw, RefreshCwOff, UserRound } from "lucide-react";
-import { AccountMenu as Menu, type MenuAction } from "@scholarkit/account-menu";
-import { HEADER_BUTTON } from "@scholarkit/editor/components/Dialog";
+import {
+  AccountCard,
+  AccountMenu as Menu,
+  type MenuAction,
+} from "@scholarkit/account-menu";
+import { BUTTON, HEADER_BUTTON } from "@scholarkit/editor/components/Dialog";
 import type { Account, Usage } from "@scholarkit/editor/lib/account";
+import { cn } from "@scholarkit/editor/lib/cn";
 import { t } from "@scholarkit/i18n";
 
 const ROW =
@@ -27,8 +32,8 @@ export function AccountMenu({
   onSignOut,
   place = "header",
 }: {
-  /** Where it sits: the end of the header, or a row at the foot of a list. */
-  place?: "header" | "row";
+  /** Where it sits: the end of the header, a row at the foot of a list, or the Account section of the settings. */
+  place?: "header" | "row" | "settings";
   signedIn: boolean;
   /** The signed-in account; null while its name can't be fetched. */
   account: Account | null;
@@ -47,6 +52,7 @@ export function AccountMenu({
   onSignOut: () => Promise<void>;
 }) {
   if (!signedIn) {
+    if (place === "settings") return <SignInCard onSignIn={onSignIn} />;
     if (place === "header") {
       return (
         <button type="button" className={HEADER_BUTTON} onClick={onSignIn}>
@@ -81,24 +87,39 @@ export function AccountMenu({
             run: onLink,
           },
         ];
+  const card = {
+    account: account && { ...account, photo: account.image },
+    plan: account?.plan,
+    loadUsage,
+    note: syncs
+      ? linked
+        ? t("This binder syncs with your account.")
+        : t("This binder is only on this computer.")
+      : undefined,
+    actions,
+    onManage,
+    onUpgrade,
+    external,
+    onSignOut,
+  };
+  if (place === "settings") return <AccountCard {...card} />;
+  return <Menu {...card} place={place} />;
+}
+
+/** The Account section while signed out: what an account adds, and Sign in. */
+function SignInCard({ onSignIn }: { onSignIn?: () => void }) {
   return (
-    <Menu
-      place={place}
-      account={account && { ...account, photo: account.image }}
-      plan={account?.plan}
-      loadUsage={loadUsage}
-      note={
-        syncs
-          ? linked
-            ? t("This binder syncs with your account.")
-            : t("This binder is only on this computer.")
-          : undefined
-      }
-      actions={actions}
-      onManage={onManage}
-      onUpgrade={onUpgrade}
-      external={external}
-      onSignOut={onSignOut}
-    />
+    <div className="pt-2.5 pb-3">
+      <p className="text-xs text-muted-foreground">
+        {t(
+          "Sign in to sync your binders, share them and use our assistant with Plus and Pro. Everything else works without an account.",
+        )}
+      </p>
+      {onSignIn && (
+        <button type="button" className={cn(BUTTON, "mt-3")} onClick={onSignIn}>
+          {t("Sign in")}
+        </button>
+      )}
+    </div>
   );
 }

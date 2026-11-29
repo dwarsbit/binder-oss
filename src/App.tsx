@@ -302,6 +302,7 @@ export default function App({
   onRenameBinder,
   status,
   account,
+  accountSettings,
   share,
   readOnly,
   me,
@@ -322,6 +323,8 @@ export default function App({
   status?: { text: string; warn?: boolean };
   /** The account, at the end of the header, where the app has one. */
   account?: React.ReactNode;
+  /** The Account section of the settings: the account's card, or signing in. */
+  accountSettings?: React.ReactNode;
   /** Share and the faces of the people in the binder, in the header before the account. */
   share?: React.ReactNode;
   /** The binder was shared with you to read, by its owner: nothing in it changes. */
@@ -2867,6 +2870,7 @@ export default function App({
       )}
       {settings !== null && (
         <SettingsDialog
+          accountCard={accountSettings}
           section={settings}
           theme={theme}
           onClose={() => setSettings(null)}

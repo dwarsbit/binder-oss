@@ -492,7 +492,7 @@ export function Desktop() {
     />
   );
 
-  const accountMenu = (place: "header" | "row") => (
+  const accountMenu = (place: "header" | "row" | "settings") => (
     <AccountMenu
       place={place}
       signedIn={signedIn === true}
@@ -540,6 +540,7 @@ export function Desktop() {
         onRenameBinder={renameBinder}
         status={status}
         account={accountMenu("header")}
+        accountSettings={signedIn === null ? undefined : accountMenu("settings")}
         share={<People people={others} onShare={share} />}
         readOnly={reader ? { owner: info.owner.name } : undefined}
         me={account?.name}

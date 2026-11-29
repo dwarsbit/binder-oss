@@ -1,7 +1,9 @@
 export {
+  AccountCard,
   AccountMenu,
   Avatar,
   UsageMeters,
+  type AccountCardProps,
   type AccountMenuProps,
   type MenuAccount,
   type MenuAction,

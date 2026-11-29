@@ -237,3 +237,13 @@
   flex: none;
   color: var(--muted-foreground);
 }
+
+/* In the settings, as a card's content: the same rows, laid out in the page. */
+.account-menu[data-place="settings"] {
+  flex: auto;
+  padding: 4px 0 8px;
+  margin: 0 -8px;
+}
+.account-menu[data-place="settings"] .account-menu-sep {
+  margin: 4px 8px;
+}

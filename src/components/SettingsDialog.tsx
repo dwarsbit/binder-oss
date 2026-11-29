@@ -19,9 +19,17 @@ import {
   SlidersHorizontal,
   Sparkles,
   Trash2,
+  UserRound,
   Users,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { isDesktop } from "@scholarkit/editor/lib/platform";
 import { UpdatesSettings } from "@scholarkit/updates/components/UpdatesSettings";
 import { updater } from "@/lib/updates";
@@ -686,6 +694,7 @@ export function SettingsDialog({
   account = false,
   section: start = "general",
   theme,
+  accountCard,
   assistantOn,
   onAssistantOn,
   openAlexKey,
@@ -702,6 +711,8 @@ export function SettingsDialog({
   section?: string;
   /** Light, dark or the system's, kept on this device. */
   theme: Theme;
+  /** The Account section's content: the account's card, or signing in. None in the demo. */
+  accountCard?: ReactNode;
 }) {
   const [section, setSection] = useState(start);
   const mode = useTheme(theme);
@@ -854,6 +865,29 @@ export function SettingsDialog({
             },
           ],
           content: <BibFiles />,
+        },
+      ],
+    },
+    {
+      id: "account",
+      hidden: !accountCard,
+      label: t("Account"),
+      icon: <UserRound />,
+      intro: t("Your Scholarkit account: your plan and how much of it you've used."),
+      cards: [
+        {
+          title: t("Scholarkit account"),
+          rows: [
+            {
+              id: "account",
+              label: t("Scholarkit account"),
+              keywords: t(
+                "sign in sign out login logout account avatar plan free plus pro usage storage upgrade manage",
+              ),
+              control: null,
+            },
+          ],
+          content: accountCard,
         },
       ],
     },

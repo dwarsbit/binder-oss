@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AccountMenu, type AccountMenuProps } from "./AccountMenu";
+import { AccountCard, AccountMenu, type AccountMenuProps } from "./AccountMenu";
 import {
   formatBytes,
   initialsOf,
@@ -258,6 +258,49 @@ describe("AccountMenu", () => {
     await render({ translator });
     await open();
     expect(item("Account beheren")).toBeTruthy();
+  });
+});
+
+describe("AccountCard", () => {
+  async function card(props: Partial<AccountMenuProps> = {}) {
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    const all: AccountMenuProps = {
+      account: ada,
+      onManage: vi.fn(),
+      onSignOut: vi.fn(),
+      ...props,
+    };
+    await act(async () => root!.render(<AccountCard {...all} />));
+    return all;
+  }
+  const button = (label: string) =>
+    [...host!.querySelectorAll<HTMLButtonElement>("button")].find(
+      (b) => b.textContent?.trim() === label,
+    );
+
+  it("shows the menu's card in the page, with the usage at once", async () => {
+    const loadUsage = vi.fn(async () => free);
+    const props = await card({ loadUsage, onUpgrade: vi.fn() });
+    expect(loadUsage).toHaveBeenCalledOnce();
+    expect(host!.textContent).toContain("Ada Lovelace");
+    expect(host!.textContent).toContain("42.5 KB of 100 MB");
+    expect(host!.querySelector('[role="menuitem"]')).toBeNull();
+    await act(async () => button("Upgrade to Plus")!.click());
+    expect(props.onUpgrade).toHaveBeenCalledOnce();
+    await act(async () => button("Manage account")!.click());
+    expect(props.onManage).toHaveBeenCalledOnce();
+    await act(async () => button("Sign out")!.click());
+    expect(props.onSignOut).toHaveBeenCalledOnce();
+  });
+
+  it("says why signing out failed", async () => {
+    await card({
+      onSignOut: () => Promise.reject(new Error("Offline")),
+    });
+    await act(async () => button("Sign out")!.click());
+    expect(host!.querySelector('[role="alert"]')?.textContent).toBe("Offline");
   });
 });
 

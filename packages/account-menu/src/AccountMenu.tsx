@@ -214,6 +214,135 @@ export function UsageMeters({
   );
 }
 
+interface CardBodyProps {
+  account: MenuAccount | null;
+  plan: string | null;
+  accountProblem?: string | null;
+  usage: AccountUsage | null;
+  note?: string;
+  actions: MenuAction[];
+  busy: boolean;
+  problem: string | null;
+  run: (work: () => Promise<void> | void) => Promise<void>;
+  upgrade: "plus" | "pro" | null;
+  onUpgrade: () => void;
+  onManage: () => void;
+  onSignOut: () => Promise<void> | void;
+  external: boolean;
+  translator: MenuTranslator;
+  /** "menuitem" in the avatar menu; plain buttons in the settings. */
+  itemRole?: "menuitem";
+}
+
+/** Who is signed in, the plan, its usage, the app's rows, Upgrade, the account page, Sign out. */
+function CardBody({
+  account,
+  plan,
+  accountProblem,
+  usage,
+  note,
+  actions,
+  busy,
+  problem,
+  run,
+  upgrade,
+  onUpgrade,
+  onManage,
+  onSignOut,
+  external,
+  translator,
+  itemRole,
+}: CardBodyProps) {
+  const { t } = translator;
+  return (
+    <>
+      <div className="account-menu-who">
+        <Avatar name={account?.name} photo={account?.photo} size="md" />
+        <div className="account-menu-grow">
+          <p className="account-menu-name account-menu-truncate">
+            {account?.name ?? t("Signed in")}
+          </p>
+          {account && (
+            <p className="account-menu-email account-menu-truncate">{account.email}</p>
+          )}
+        </div>
+        {plan && (
+          <span className="account-menu-plan">{planName(plan, translator)}</span>
+        )}
+      </div>
+      {accountProblem && <p className="account-menu-hint">{accountProblem}</p>}
+      {usage && (
+        <>
+          <div className="account-menu-sep" data-first="" />
+          <UsageMeters usage={usage} translator={translator} />
+        </>
+      )}
+      {(note || actions.length > 0) && (
+        <>
+          <div className="account-menu-sep" />
+          {note && <p className="account-menu-hint">{note}</p>}
+          {actions.map((action) => (
+            <button
+              key={action.label}
+              type="button"
+              role={itemRole}
+              className="account-menu-item"
+              disabled={busy}
+              onClick={() => void run(action.run)}
+            >
+              {action.icon}
+              <span className="account-menu-grow">{action.label}</span>
+            </button>
+          ))}
+        </>
+      )}
+      {problem && (
+        <p className="account-menu-problem" role="alert">
+          {problem}
+        </p>
+      )}
+      {upgrade && (
+        <>
+          <div className="account-menu-sep" />
+          <button
+            type="button"
+            role={itemRole}
+            className="account-menu-item"
+            onClick={onUpgrade}
+          >
+            <UpgradeIcon />
+            <span className="account-menu-grow">
+              {upgrade === "plus" ? t("Upgrade to Plus") : t("Upgrade to Pro")}
+            </span>
+            {external && <ExternalIcon />}
+          </button>
+        </>
+      )}
+      <div className="account-menu-sep" />
+      <button
+        type="button"
+        role={itemRole}
+        className="account-menu-item"
+        onClick={onManage}
+      >
+        <UserIcon />
+        <span className="account-menu-grow">{t("Manage account")}</span>
+        {external && <ExternalIcon />}
+      </button>
+      <button
+        type="button"
+        role={itemRole}
+        className="account-menu-item"
+        disabled={busy}
+        onClick={() => void run(onSignOut)}
+      >
+        <SignOutIcon />
+        <span className="account-menu-grow">{t("Sign out")}</span>
+      </button>
+    </>
+  );
+}
+
 /**
  * The signed-in account at the end of the header, the same in every app and on the Scholarkit
  * home page: the avatar opens who is signed in, the plan with its usage, the app's own rows
@@ -341,101 +470,106 @@ export function AccountMenu({
           aria-label={t("Scholarkit account")}
           className="account-menu-card"
         >
-          <div className="account-menu-who">
-            <Avatar name={account?.name} photo={account?.photo} size="md" />
-            <div className="account-menu-grow">
-              <p className="account-menu-name account-menu-truncate">
-                {account?.name ?? t("Signed in")}
-              </p>
-              {account && (
-                <p className="account-menu-email account-menu-truncate">
-                  {account.email}
-                </p>
-              )}
-            </div>
-            {shownPlan && (
-              <span className="account-menu-plan">
-                {planName(shownPlan, translator)}
-              </span>
-            )}
-          </div>
-          {accountProblem && <p className="account-menu-hint">{accountProblem}</p>}
-          {usage && (
-            <>
-              <div className="account-menu-sep" data-first="" />
-              <UsageMeters usage={usage} translator={translator} />
-            </>
-          )}
-          {(note || actions.length > 0) && (
-            <>
-              <div className="account-menu-sep" />
-              {note && <p className="account-menu-hint">{note}</p>}
-              {actions.map((action) => (
-                <button
-                  key={action.label}
-                  type="button"
-                  role="menuitem"
-                  className="account-menu-item"
-                  disabled={busy}
-                  onClick={() => void run(action.run)}
-                >
-                  {action.icon}
-                  <span className="account-menu-grow">{action.label}</span>
-                </button>
-              ))}
-            </>
-          )}
-          {problem && (
-            <p className="account-menu-problem" role="alert">
-              {problem}
-            </p>
-          )}
-          {upgrade && (
-            <>
-              <div className="account-menu-sep" />
-              <button
-                type="button"
-                role="menuitem"
-                className="account-menu-item"
-                onClick={() => {
-                  onUpgrade?.();
-                  setOpen(false);
-                }}
-              >
-                <UpgradeIcon />
-                <span className="account-menu-grow">
-                  {upgrade === "plus" ? t("Upgrade to Plus") : t("Upgrade to Pro")}
-                </span>
-                {external && <ExternalIcon />}
-              </button>
-            </>
-          )}
-          <div className="account-menu-sep" />
-          <button
-            type="button"
-            role="menuitem"
-            className="account-menu-item"
-            onClick={() => {
+          <CardBody
+            account={account}
+            plan={shownPlan}
+            accountProblem={accountProblem}
+            usage={usage}
+            note={note}
+            actions={actions}
+            busy={busy}
+            problem={problem}
+            run={run}
+            upgrade={upgrade}
+            onUpgrade={() => {
+              onUpgrade?.();
+              setOpen(false);
+            }}
+            onManage={() => {
               onManage();
               setOpen(false);
             }}
-          >
-            <UserIcon />
-            <span className="account-menu-grow">{t("Manage account")}</span>
-            {external && <ExternalIcon />}
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            className="account-menu-item"
-            disabled={busy}
-            onClick={() => void run(onSignOut)}
-          >
-            <SignOutIcon />
-            <span className="account-menu-grow">{t("Sign out")}</span>
-          </button>
+            onSignOut={onSignOut}
+            external={external}
+            translator={translator}
+            itemRole="menuitem"
+          />
         </div>
       )}
+    </div>
+  );
+}
+
+export type AccountCardProps = Omit<AccountMenuProps, "place">;
+
+/**
+ * The avatar menu's card, laid out in a page: the Account section of the settings in every
+ * app. The usage is fetched when it shows.
+ */
+export function AccountCard({
+  account,
+  plan,
+  loadUsage,
+  problem: accountProblem,
+  note,
+  actions = [],
+  onManage,
+  external = false,
+  onUpgrade,
+  onSignOut,
+  translator = ACTIVE,
+}: AccountCardProps) {
+  const [usage, setUsage] = useState<AccountUsage | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!loadUsage) return;
+    let live = true;
+    loadUsage()
+      .then((next) => {
+        if (live) setUsage(next);
+      })
+      .catch(() => {
+        // The card works without the meters.
+      });
+    return () => {
+      live = false;
+    };
+  }, [loadUsage]);
+
+  const shownPlan = usage?.plan ?? plan ?? null;
+  const run = async (work: () => Promise<void> | void) => {
+    setBusy(true);
+    setProblem(null);
+    try {
+      await work();
+    } catch (error) {
+      setProblem(error instanceof Error ? error.message : String(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="account-menu" data-place="settings">
+      <CardBody
+        account={account}
+        plan={shownPlan}
+        accountProblem={accountProblem}
+        usage={usage}
+        note={note}
+        actions={actions}
+        busy={busy}
+        problem={problem}
+        run={run}
+        upgrade={onUpgrade ? upgradeFrom(shownPlan) : null}
+        onUpgrade={() => onUpgrade?.()}
+        onManage={onManage}
+        onSignOut={onSignOut}
+        external={external}
+        translator={translator}
+      />
     </div>
   );
 }

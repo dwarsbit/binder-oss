@@ -42,8 +42,9 @@ const loadUsage = () => server.usage();
 const ADDRESS = webAddresses(import.meta.env.BASE_URL);
 
 /** The avatar at the end of the header, as in the desktop app, without its syncing: here the account holds every binder. */
-const accountMenu = (account: Account) => (
+const accountMenu = (account: Account, place?: "settings") => (
   <AccountMenu
+    place={place}
     signedIn
     account={account}
     loadUsage={loadUsage}
@@ -282,6 +283,7 @@ function OpenBinder({ id, account }: { id: string; account: Account }) {
         onSwitchBinder={() => go(ADDRESS.list)}
         homeHref="/"
         account={accountMenu(account)}
+        accountSettings={accountMenu(account, "settings")}
         share={info && <People people={others} onShare={() => setSharing(true)} />}
         readOnly={reader ? { owner: info.owner.name } : undefined}
         me={account.name}
