@@ -5,7 +5,7 @@ import { t } from "@scholarkit/i18n";
 import type { OpenAlexKeyStore } from "@/lib/store";
 
 /**
- * The "Paper search" settings: an own OpenAlex key, kept with the
+ * The "Paper search" section's card: an own OpenAlex key, kept with the
  * account, for searching papers on any plan.
  */
 export function PaperSearchSettings({ keys }: { keys: OpenAlexKeyStore }) {
@@ -50,20 +50,9 @@ export function PaperSearchSettings({ keys }: { keys: OpenAlexKeyStore }) {
   };
 
   return (
-    <section className="mt-5" aria-labelledby="paper-search-settings-title">
-      <h2
-        id="paper-search-settings-title"
-        className="mb-2 text-xs font-medium text-muted-foreground"
-      >
-        {t("Paper search")}
-      </h2>
-      <p className="text-xs text-muted-foreground">
-        {t(
-          "Find papers by their title or authors in Add to binder. Plus finds their titles and authors; Pro also shows each paper's year, journal and free PDF. On any plan you can use your own OpenAlex key instead: it's free at openalex.org and shows every detail.",
-        )}
-      </p>
+    <div className="pt-2.5 pb-3">
       {ending === undefined ? null : ending !== null ? (
-        <div className="mt-2 flex items-center gap-2 text-[13px]">
+        <div className="flex items-center gap-2 text-[13px]">
           <span className="flex-1">
             {t("Your OpenAlex key ends in {ending}.", { ending })}
           </span>
@@ -78,7 +67,7 @@ export function PaperSearchSettings({ keys }: { keys: OpenAlexKeyStore }) {
         </div>
       ) : (
         <form
-          className="mt-2 flex gap-2"
+          className="flex gap-2"
           onSubmit={(event) => {
             event.preventDefault();
             if (draft.trim()) void run(() => keys.save(draft.trim()));
@@ -109,11 +98,11 @@ export function PaperSearchSettings({ keys }: { keys: OpenAlexKeyStore }) {
           {note.text}
         </p>
       )}
-      <p className="mt-1 text-xs text-muted-foreground">
+      <p className="mt-2 text-xs text-muted-foreground">
         {t(
           "The key is kept with your Scholarkit account, encrypted. Searches go through the Scholarkit server, which passes the key on to OpenAlex.",
         )}
       </p>
-    </section>
+    </div>
   );
 }

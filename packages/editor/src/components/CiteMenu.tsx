@@ -104,7 +104,7 @@ interface Papers {
 
 /** Asks the app to open its settings at the references. */
 export const openReferenceSettings = () =>
-  window.dispatchEvent(new CustomEvent("cursive:settings", { detail: "references" }));
+  window.dispatchEvent(new CustomEvent("cursive:settings", { detail: "sources" }));
 
 function matches(ref: Reference, query: string): boolean {
   return matchesWords(

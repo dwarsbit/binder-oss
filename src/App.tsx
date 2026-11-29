@@ -84,6 +84,7 @@ import {
   type FoundPaper,
 } from "@scholarkit/editor/references/lookup";
 import { firstPdf } from "@/lib/free-pdf";
+import { theme } from "@/lib/theme";
 import {
   zoteroReference,
   type ZoteroItem,
@@ -360,7 +361,8 @@ export default function App({
   // The tab Add to binder is open on; null while it is closed.
   const [adding, setAdding] = useState<AddTab | null>(null);
   const [exporting, setExporting] = useState(false);
-  const [settings, setSettings] = useState(false);
+  /** The settings section on show, or null while the settings are closed. */
+  const [settings, setSettings] = useState<string | null>(null);
   const [searching, setSearching] = useState<string | null>(null);
   const [finding, setFinding] = useState<{ text: string; replace: boolean } | null>(
     null,
@@ -1925,7 +1927,7 @@ export default function App({
 
   // The citation menu asks for the settings when Zotero isn't set up.
   useEffect(() => {
-    const show = () => setSettings(true);
+    const show = () => setSettings("sources");
     window.addEventListener("cursive:settings", show);
     return () => window.removeEventListener("cursive:settings", show);
   }, []);
@@ -2292,7 +2294,7 @@ export default function App({
         passage: quoteWords(card.quote),
       }),
     onOpenItem: showItem,
-    onSettings: () => setSettings(true),
+    onSettings: () => setSettings("assistant"),
     onLayout: (next) => saveAssistant({ ...assistantSnapshot(), layout: next }),
     reading: {
       state: runs.state,
@@ -2534,7 +2536,7 @@ export default function App({
         }}
         onSettings={() => {
           setNavOpen(false);
-          setSettings(true);
+          setSettings("general");
         }}
         onRenameBinder={
           onRenameBinder &&
@@ -2802,9 +2804,9 @@ export default function App({
           onAddPaper={addPaper}
           zoteroInBinder={inBinder}
           onAddFromZotero={addFromZotero}
-          onSettings={() => {
+          onSettings={(section) => {
             setAdding(null);
-            setSettings(true);
+            setSettings(section);
           }}
           onPlans={onPlans}
           onClose={() => setAdding(null)}
@@ -2863,9 +2865,11 @@ export default function App({
           }}
         />
       )}
-      {settings && (
+      {settings !== null && (
         <SettingsDialog
-          onClose={() => setSettings(false)}
+          section={settings}
+          theme={theme}
+          onClose={() => setSettings(null)}
           openAlexKey={store.openAlexKey}
           account={signedIn}
           assistantOn={info.assistant}

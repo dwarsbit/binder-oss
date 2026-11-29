@@ -1,15 +1,23 @@
+import { languageCodes } from "@/lib/languages";
+import { Mark } from "./Mark";
+import { assistantIntro } from "./AssistantSettings";
 import { BinderSources } from "@scholarkit/editor/components/BinderSources";
 import { open } from "@tauri-apps/plugin-dialog";
 import type { OpenAlexKeyStore } from "@/lib/store";
 import { PaperSearchSettings } from "./PaperSearchSettings";
 import {
+  BookOpen,
   Boxes,
   Cloud,
   FileText,
   Loader2,
+  Palette,
   Pencil,
   Plus,
   RefreshCw,
+  Search,
+  SlidersHorizontal,
+  Sparkles,
   Trash2,
   Users,
 } from "lucide-react";
@@ -36,11 +44,19 @@ import {
 import { AssistantSettings } from "./AssistantSettings";
 import {
   BUTTON,
-  Dialog,
   PRIMARY_BUTTON,
   QUIET_BUTTON,
 } from "@scholarkit/editor/components/Dialog";
 import { t, tn } from "@scholarkit/i18n";
+import {
+  Settings,
+  SettingsModal,
+  Switch,
+  ThemeTiles,
+  useTheme,
+  type SectionDef,
+  type Theme,
+} from "@scholarkit/settings";
 import { LanguageSettings } from "./LanguageSettings";
 import { ErrorReportSettings } from "./ErrorReportSettings";
 import { reportsBuiltIn } from "@/lib/monitoring";
@@ -161,15 +177,14 @@ function ZoteroSources() {
   const hasApp = sources.some((source) => source.kind === "app");
 
   return (
-    <section>
-      <h3 className="text-[13px] font-medium">{t("Zotero")}</h3>
-      <p className="mt-0.5 text-xs text-muted-foreground">
+    <div className="pt-2.5 pb-3">
+      <p className="text-xs text-muted-foreground">
         {t(
           "Add works and whole collections from these libraries to your binder, and type @ in a note to cite a work from them.",
         )}
       </p>
       {sources.length > 0 && (
-        <ul className="mt-2 divide-y border-y">
+        <ul className="mt-2.5 divide-y border-y">
           {sources.map((source) => {
             const status: Status = source.enabled
               ? (statuses[source.id] ?? "checking")
@@ -235,17 +250,13 @@ function ZoteroSources() {
                   >
                     <Trash2 aria-hidden />
                   </button>
-                  <input
-                    type="checkbox"
-                    className="size-3.5 accent-[var(--tint)]"
+                  <Switch
                     checked={source.enabled}
                     title={t("Search this library when citing")}
-                    aria-label={t("Search {source} when citing", {
+                    label={t("Search {source} when citing", {
                       source: sourceName(source),
                     })}
-                    onChange={(event) =>
-                      void saveSource({ ...source, enabled: event.target.checked })
-                    }
+                    onChange={(on) => void saveSource({ ...source, enabled: on })}
                   />
                 </div>
                 {groupsOf?.id === source.id && groupsOf.note && (
@@ -264,20 +275,18 @@ function ZoteroSources() {
                         <span className="min-w-0 flex-1 truncate">
                           {group.name || t("Group {id}", { id: group.id })}
                         </span>
-                        <input
-                          type="checkbox"
-                          className="size-3.5 accent-[var(--tint)]"
+                        <Switch
                           checked={group.enabled}
                           title={t("Search this group library when citing")}
-                          aria-label={t("Search {source} when citing", {
+                          label={t("Search {source} when citing", {
                             source: group.name || t("group {id}", { id: group.id }),
                           })}
-                          onChange={(event) =>
+                          onChange={(on) =>
                             void saveSource({
                               ...source,
                               groups: (source.groups ?? []).map((other) =>
                                 other.id === group.id
-                                  ? { ...other, enabled: event.target.checked }
+                                  ? { ...other, enabled: on }
                                   : other,
                               ),
                             })
@@ -351,7 +360,7 @@ function ZoteroSources() {
           onDone={() => setEditing(null)}
         />
       )}
-    </section>
+    </div>
   );
 }
 
@@ -575,9 +584,8 @@ function BibFiles() {
   };
 
   return (
-    <section className="mt-5">
-      <h3 className="text-[13px] font-medium">{t("BibTeX files")}</h3>
-      <p className="mt-0.5 text-xs text-muted-foreground">
+    <div className="pt-2.5 pb-3">
+      <p className="text-xs text-muted-foreground">
         {t(
           "Type @ in a note to cite a work from these files by its key, as LaTeX and Pandoc do.",
         )}{" "}
@@ -590,7 +598,7 @@ function BibFiles() {
             )}
       </p>
       {files.length > 0 && (
-        <ul className="mt-2 divide-y border-y">
+        <ul className="mt-2.5 divide-y border-y">
           {files.map((file) => (
             <li key={file.id} className="flex items-center gap-2.5 py-2">
               <span className="grid size-7 flex-none place-items-center rounded-md bg-accent">
@@ -637,17 +645,13 @@ function BibFiles() {
               >
                 <Trash2 aria-hidden />
               </button>
-              <input
-                type="checkbox"
-                className="size-3.5 accent-[var(--tint)]"
+              <Switch
                 checked={file.enabled}
                 title={t("Search this file when citing")}
-                aria-label={t("Search {source} when citing", {
+                label={t("Search {source} when citing", {
                   source: sourceName(file),
                 })}
-                onChange={(event) =>
-                  void saveSource({ ...file, enabled: event.target.checked })
-                }
+                onChange={(on) => void saveSource({ ...file, enabled: on })}
               />
             </li>
           ))}
@@ -672,56 +676,253 @@ function BibFiles() {
           event.target.value = "";
         }}
       />
-    </section>
+    </div>
   );
 }
 
-/** The app's settings: the assistant, and where works come from. */
+/** The app's settings: one dialog with a list of sections, as in Polemic and Binder. */
 export function SettingsDialog({
   onClose,
+  account = false,
+  section: start = "general",
+  theme,
   assistantOn,
   onAssistantOn,
   openAlexKey,
-  account = false,
 }: {
   onClose: () => void;
-  /** Whether a Scholarkit account is signed in, for our model. */
+  /** Whether a Scholarkit account is signed in: the assistant's own model needs one. */
   account?: boolean;
   /** Whether this binder lets the assistant in. */
   assistantOn: boolean;
   onAssistantOn: (on: boolean) => void;
   /** The OpenAlex key kept with the account; absent without one. */
   openAlexKey?: OpenAlexKeyStore;
+  /** The section to open on, such as "paper-search" from Add to binder. */
+  section?: string;
+  /** Light, dark or the system's, kept on this device. */
+  theme: Theme;
 }) {
+  const [section, setSection] = useState(start);
+  const mode = useTheme(theme);
+  const sections: SectionDef[] = [
+    {
+      id: "general",
+      label: t("General"),
+      icon: <SlidersHorizontal />,
+      intro: t("The language of the interface, and what Binder sends when it fails."),
+      cards: [
+        {
+          title: t("Language"),
+          hidden: languageCodes.length < 2,
+          rows: [
+            {
+              id: "language",
+              label: t("Interface language"),
+              keywords: t("language translation locale menus"),
+              control: null,
+            },
+          ],
+          content: <LanguageSettings />,
+        },
+        {
+          title: t("Error reports"),
+          hidden: !(isDesktop && reportsBuiltIn),
+          rows: [
+            {
+              id: "error-reports",
+              label: t("Send error reports"),
+              keywords: t("crash error report sentry privacy"),
+              control: null,
+            },
+          ],
+          content: <ErrorReportSettings />,
+        },
+      ],
+    },
+    {
+      id: "appearance",
+      label: t("Appearance"),
+      icon: <Palette />,
+      intro: t("How Binder looks on this device."),
+      cards: [
+        {
+          title: t("Theme"),
+          rows: [
+            {
+              id: "theme",
+              label: t("Mode"),
+              badge: t("New"),
+              description: t("Light, dark, or the same as your system."),
+              keywords: t("theme light dark system night colors appearance"),
+              control: null,
+              after: <ThemeTiles value={mode} onChange={theme.set} />,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      id: "assistant",
+      label: t("Assistant"),
+      icon: <Sparkles />,
+      intro: assistantIntro(account),
+      cards: [
+        {
+          title: t("Answers"),
+          rows: [
+            {
+              id: "assistant-source",
+              label: t("Answers from"),
+              keywords: t(
+                "ai model scholarkit mistral plus pro own key provider local",
+              ),
+              control: null,
+            },
+            {
+              id: "assistant-layout",
+              label: t("Show it as"),
+              keywords: t("assistant floating bar docked side panel layout"),
+              control: null,
+            },
+            {
+              id: "assistant-binder",
+              label: t("Use the assistant in this binder"),
+              keywords: t("assistant binder on off read new sources"),
+              control: null,
+            },
+            {
+              id: "assistant-provider",
+              label: t("Provider"),
+              keywords: t(
+                "ai llm provider mistral openai anthropic claude ollama lm studio local custom endpoint api key model",
+              ),
+              control: null,
+            },
+          ],
+          content: (
+            <AssistantSettings
+              binderOn={assistantOn}
+              onBinderOn={onAssistantOn}
+              account={account}
+            />
+          ),
+          bare: true,
+        },
+      ],
+    },
+    {
+      id: "sources",
+      label: t("Sources"),
+      icon: <BookOpen />,
+      intro: t(
+        "Where works come from: your binders, Zotero and BibTeX files. To add a work by its DOI or ISBN, paste it in Add to binder. In a note, type a DOI or an ISBN after @ to cite it.",
+      ),
+      cards: [
+        {
+          title: t("Your binders"),
+          rows: [
+            {
+              id: "binders",
+              label: t("Binders in your account"),
+              keywords: t("binder binders account shared cite"),
+              control: null,
+            },
+          ],
+          content: <BinderSources />,
+        },
+        {
+          title: t("Zotero"),
+          rows: [
+            {
+              id: "zotero",
+              label: t("Zotero"),
+              keywords: t("zotero library group cloud api key references citations"),
+              control: null,
+            },
+          ],
+          content: <ZoteroSources />,
+        },
+        {
+          title: t("BibTeX files"),
+          rows: [
+            {
+              id: "bibtex",
+              label: t("BibTeX files"),
+              keywords: t("bibtex bib file references citations"),
+              control: null,
+            },
+          ],
+          content: <BibFiles />,
+        },
+      ],
+    },
+    {
+      id: "updates",
+      hidden: !updater,
+      label: t("Updates"),
+      icon: <RefreshCw />,
+      intro: t("New versions of Binder, and when it looks for them."),
+      cards: [
+        {
+          title: t("Updates"),
+          rows: [
+            {
+              id: "updates-auto",
+              label: t("Check for updates automatically"),
+              keywords: t(
+                "update upgrade new version release download install restart",
+              ),
+              control: null,
+            },
+            {
+              id: "updates-version",
+              label: t("Version"),
+              keywords: t("version about check now latest"),
+              control: null,
+            },
+          ],
+          content: updater ? <UpdatesSettings updater={updater} app="Binder" /> : null,
+          bare: true,
+        },
+      ],
+    },
+    {
+      id: "paper-search",
+      own: true,
+      hidden: !openAlexKey,
+      label: t("Paper search"),
+      icon: <Search />,
+      intro: t(
+        "Find papers by their title or authors in Add to binder. Plus finds their titles and authors; Pro also shows each paper's year, journal and free PDF. On any plan you can use your own OpenAlex key instead: it's free at openalex.org and shows every detail.",
+      ),
+      cards: [
+        {
+          title: t("Your OpenAlex key"),
+          rows: [
+            {
+              id: "openalex-key",
+              label: t("Your OpenAlex key"),
+              keywords: t("openalex api key paper search find papers"),
+              control: null,
+            },
+          ],
+          content: openAlexKey ? <PaperSearchSettings keys={openAlexKey} /> : null,
+        },
+      ],
+    },
+  ];
   return (
-    <Dialog title={t("Settings")} onClose={onClose}>
-      <div className="settings mt-3">
-        <LanguageSettings />
-        <AssistantSettings
-          binderOn={assistantOn}
-          onBinderOn={onAssistantOn}
-          account={account}
-        />
-        <h2 className="mt-5 mb-2 text-xs font-medium text-muted-foreground">
-          {t("Sources")}
-        </h2>
-        <BinderSources />
-        <ZoteroSources />
-        <BibFiles />
-        <p className="mt-4 text-xs text-muted-foreground">
-          {t(
-            "To add a work by its DOI or ISBN, paste it in Add to binder. In a note, type a DOI or an ISBN after @ to cite it.",
-          )}
-        </p>
-        {openAlexKey && <PaperSearchSettings keys={openAlexKey} />}
-        {isDesktop && reportsBuiltIn && <ErrorReportSettings />}
-        {updater && <UpdatesSettings updater={updater} app="Binder" />}
-      </div>
-      <div className="mt-4 flex justify-end">
-        <button type="button" className={BUTTON} onClick={onClose}>
-          {t("Done")}
-        </button>
-      </div>
-    </Dialog>
+    <SettingsModal label={t("Settings")} onClose={onClose}>
+      <Settings
+        sections={sections}
+        section={section}
+        onSectionChange={setSection}
+        app={{ name: "Binder", icon: <Mark /> }}
+        footer={`Binder ${__APP_VERSION__}`}
+        onClose={onClose}
+        startOnSection={start !== "general"}
+      />
+    </SettingsModal>
   );
 }

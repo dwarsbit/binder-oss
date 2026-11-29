@@ -19,6 +19,7 @@ COPY packages/contracts/package.json packages/contracts/
 COPY packages/editor/package.json packages/editor/
 COPY packages/i18n/package.json packages/i18n/
 COPY packages/updates/package.json packages/updates/
+COPY packages/settings/package.json packages/settings/
 COPY packages/account-menu/package.json packages/account-menu/
 COPY packages/monitoring/package.json packages/monitoring/
 COPY packages/collab/package.json packages/collab/
@@ -29,6 +30,7 @@ COPY packages/contracts packages/contracts
 COPY packages/editor packages/editor
 COPY packages/i18n packages/i18n
 COPY packages/updates packages/updates
+COPY packages/settings packages/settings
 COPY packages/account-menu packages/account-menu
 COPY packages/monitoring packages/monitoring
 COPY packages/collab packages/collab

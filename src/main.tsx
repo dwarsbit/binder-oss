@@ -6,6 +6,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { catalogs, saveBeforeReload } from "./lib/languages";
 import { startMonitoring } from "./lib/monitoring";
 import "./index.css";
+// Light, Dark or the system's, from Settings, before the first paint.
+import "./lib/theme";
 
 // After a deploy, an open page can ask for a code file that only the other version has. Reload
 // once to get the version now served, instead of leaving part of the page blank. Not again
@@ -22,13 +24,6 @@ window.addEventListener("vite:preloadError", (event) => {
   event.preventDefault();
   location.reload();
 });
-
-// The theme follows the system until the app has its own setting.
-const dark = window.matchMedia("(prefers-color-scheme: dark)");
-const applyTheme = () =>
-  document.documentElement.classList.toggle("dark", dark.matches);
-applyTheme();
-dark.addEventListener("change", applyTheme);
 
 // The desktop app has its own menus: the webview's (Reload, Inspect
 // Element) shows only in fields, for spelling and copy and paste, and

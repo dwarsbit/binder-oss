@@ -20,10 +20,32 @@ import {
 import { hasKey, listModels, setKey } from "@/lib/assistant/transport";
 import { t, tn } from "@scholarkit/i18n";
 import { Select } from "@scholarkit/editor/components/Select";
+import { cn } from "@scholarkit/editor/lib/cn";
+import { SettingsCard, SettingsRow, Switch } from "@scholarkit/settings";
 
 const FIELD =
   "h-7 w-full rounded-md border bg-background px-2 text-[13px] outline-none focus:border-ring";
 const OTHER = "__other__";
+
+/** The Assistant section's line under its title: what it does, and where it answers from. */
+export function assistantIntro(account: boolean): string {
+  return [
+    t(
+      "Ask the assistant about all your sources: it answers with quotes it checked against them, finds papers and proposes notes, properties and highlights for you to keep. It also reads new sources in the background.",
+    ),
+    account
+      ? t(
+          "It runs on our model with Plus and Pro, or on your own provider or a model on this computer.",
+        )
+      : isDesktop
+        ? t(
+            "Without a Scholarkit account, it runs on your own provider or a model on this computer.",
+          )
+        : t(
+            "In the browser it works with a model on this computer; for a provider, use the desktop app.",
+          ),
+  ].join(" ");
+}
 
 type Loaded =
   | { state: "idle" }
@@ -135,92 +157,99 @@ export function AssistantSettings({
   const receiver = receiverOf(settings, account);
   const local = provider !== null && !provider.needsKey && provider.id !== "custom";
 
-  return (
-    <section>
-      <h3 className="text-[13px] font-medium">{t("Assistant")}</h3>
-      <p className="mt-0.5 text-xs text-muted-foreground">
-        {t(
-          "Ask the assistant about all your sources: it answers with quotes it checked against them, finds papers and proposes notes, properties and highlights for you to keep. It also reads new sources in the background.",
-        )}{" "}
-        {account
-          ? t(
-              "It runs on our model with Plus and Pro, or on your own provider or a model on this computer.",
-            )
-          : isDesktop
-            ? t(
-                "Without a Scholarkit account, it runs on your own provider or a model on this computer.",
-              )
-            : t(
-                "In the browser it works with a model on this computer; for a provider, use the desktop app.",
-              )}
-      </p>
-      <div className="settings-grid mt-2">
-        {account && (
-          <>
-            <label htmlFor="assistant-source">{t("Answers from")}</label>
-            <Select
-              id="assistant-source"
-              className={FIELD}
-              value={source}
-              options={[
-                { value: "scholarkit", label: t("Scholarkit AI (Plus and Pro)") },
-                {
-                  value: "own",
-                  label: isDesktop
-                    ? t("Your provider or a model on this computer")
-                    : t("A model on this computer"),
-                },
-              ]}
-              onChange={(next) => save({ source: next as AssistantSource })}
-            />
-          </>
-        )}
-        <label htmlFor="assistant-layout">{t("Show it as")}</label>
-        <Select
-          id="assistant-layout"
-          className={FIELD}
-          value={settings.layout}
-          options={[
-            { value: "floating", label: t("A bar over the binder") },
-            { value: "docked", label: t("A panel on the right") },
-          ]}
-          onChange={(next) => save({ layout: next as AssistantLayout })}
-        />
-      </div>
-      {ours ? (
-        <p className="mt-2 text-xs text-muted-foreground">
-          {t(
-            "What the assistant reads for your question goes to our model, hosted by Mistral in the EU. It isn't used for training.",
-          )}
-        </p>
-      ) : (
-        <>
-          <div className="settings-grid mt-2">
-            <label htmlFor="assistant-provider">{t("Provider")}</label>
-            <Select
-              id="assistant-provider"
-              className={FIELD}
-              value={provider?.id ?? ""}
-              options={[
-                { value: "", label: t("Off") },
-                ...choosable().map((p) => ({
-                  value: p.id as string,
-                  label:
-                    !p.needsKey && p.id !== "custom"
-                      ? `${p.name} ${t("(on this computer)")}`
-                      : p.name,
-                })),
-              ]}
-              onChange={choose}
-            />
+  const control = cn(FIELD, "w-48");
 
-            {provider?.id === "custom" && (
-              <>
-                <label htmlFor="assistant-url">{t("Address")}</label>
+  return (
+    <>
+      <SettingsCard title={t("Answers")}>
+        {account && (
+          <SettingsRow
+            label={t("Answers from")}
+            description={t(
+              "Our model comes with Plus and Pro and isn't trained on what you send. Your own provider works on every plan.",
+            )}
+            control={
+              <Select
+                id="assistant-source"
+                aria-label={t("Answers from")}
+                className={control}
+                value={source}
+                options={[
+                  { value: "scholarkit", label: t("Scholarkit AI (Plus and Pro)") },
+                  {
+                    value: "own",
+                    label: isDesktop
+                      ? t("Your provider or a model on this computer")
+                      : t("A model on this computer"),
+                  },
+                ]}
+                onChange={(next) => save({ source: next as AssistantSource })}
+              />
+            }
+          />
+        )}
+        <SettingsRow
+          label={t("Show it as")}
+          description={t(
+            "A floating bar, or a panel on the right with the whole conversation.",
+          )}
+          control={
+            <Select
+              id="assistant-layout"
+              aria-label={t("Show it as")}
+              className={control}
+              value={settings.layout}
+              options={[
+                { value: "floating", label: t("A bar over the binder") },
+                { value: "docked", label: t("A panel on the right") },
+              ]}
+              onChange={(next) => save({ layout: next as AssistantLayout })}
+            />
+          }
+        />
+        {ours && (
+          <SettingsRow
+            label={t("Where your text goes")}
+            description={t(
+              "What the assistant reads for your question goes to our model, hosted by Mistral in the EU. It isn't used for training.",
+            )}
+          />
+        )}
+      </SettingsCard>
+      {!ours && (
+        <SettingsCard title={t("Provider and model")}>
+          <SettingsRow
+            label={t("Provider")}
+            control={
+              <Select
+                id="assistant-provider"
+                aria-label={t("Provider")}
+                className={control}
+                value={provider?.id ?? ""}
+                options={[
+                  { value: "", label: t("Off") },
+                  ...choosable().map((p) => ({
+                    value: p.id as string,
+                    label:
+                      !p.needsKey && p.id !== "custom"
+                        ? `${p.name} ${t("(on this computer)")}`
+                        : p.name,
+                  })),
+                ]}
+                onChange={choose}
+              />
+            }
+          />
+          {provider?.id === "custom" && (
+            <SettingsRow
+              label={t("Address")}
+              description={t("Up to /v1. Remote servers need https.")}
+              control={
                 <input
                   id="assistant-url"
+                  aria-label={t("Address")}
                   key={`url:${settings.baseUrl}`}
-                  className={FIELD}
+                  className={control}
                   placeholder="https://example.com/v1"
                   defaultValue={settings.baseUrl}
                   onBlur={(event) => {
@@ -231,53 +260,56 @@ export function AssistantSettings({
                     if (event.key === "Enter") event.currentTarget.blur();
                   }}
                 />
-              </>
-            )}
-
-            {provider &&
-              isDesktop &&
-              (provider.needsKey || provider.id === "custom") && (
+              }
+            />
+          )}
+          {provider && isDesktop && (provider.needsKey || provider.id === "custom") && (
+            <SettingsRow
+              label={t("API key")}
+              control={
                 <>
-                  <label htmlFor="assistant-key">{t("API key")}</label>
-                  <div className="flex items-center gap-2">
-                    <input
-                      id="assistant-key"
-                      key={`key:${provider.id}:${keyKept}`}
-                      type="password"
-                      autoComplete="off"
-                      className={FIELD}
-                      placeholder={
-                        keyKept
-                          ? t("A key is kept")
-                          : provider.needsKey
-                            ? t("Paste your key")
-                            : t("None")
-                      }
-                      onBlur={(event) => void keepKey(event.target.value)}
-                      onKeyDown={(event) => {
-                        if (event.key === "Enter") event.currentTarget.blur();
-                      }}
-                    />
-                    {keyKept && (
-                      <button
-                        type="button"
-                        className="h-7 flex-none text-xs text-muted-foreground hover:text-foreground"
-                        onClick={() => void forgetKey()}
-                      >
-                        {t("Forget")}
-                      </button>
-                    )}
-                  </div>
+                  <input
+                    id="assistant-key"
+                    aria-label={t("API key")}
+                    key={`key:${provider.id}:${keyKept}`}
+                    type="password"
+                    autoComplete="off"
+                    className={cn(FIELD, "w-40")}
+                    placeholder={
+                      keyKept
+                        ? t("A key is kept")
+                        : provider.needsKey
+                          ? t("Paste your key")
+                          : t("None")
+                    }
+                    onBlur={(event) => void keepKey(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") event.currentTarget.blur();
+                    }}
+                  />
+                  {keyKept && (
+                    <button
+                      type="button"
+                      className="h-7 flex-none text-xs text-muted-foreground hover:text-foreground"
+                      onClick={() => void forgetKey()}
+                    >
+                      {t("Forget")}
+                    </button>
+                  )}
                 </>
-              )}
-
-            {provider && (
-              <>
-                <label htmlFor="assistant-model">{t("Model")}</label>
-                <div className="flex flex-col gap-1.5">
+              }
+            />
+          )}
+          {provider && (
+            <SettingsRow
+              label={t("Model")}
+              description={t("Pick one that supports tool calls.")}
+              control={
+                <div className="flex flex-col items-end gap-1.5">
                   <Select
                     id="assistant-model"
-                    className={FIELD}
+                    aria-label={t("Model")}
+                    className={control}
                     value={other ? OTHER : listed ? settings.model : ""}
                     placeholder={t("Choose a model")}
                     options={[
@@ -296,7 +328,7 @@ export function AssistantSettings({
                   {other && (
                     <input
                       key={`model:${settings.model}`}
-                      className={FIELD}
+                      className={control}
                       aria-label={t("Model name")}
                       placeholder={t("Model name")}
                       autoFocus={typing}
@@ -311,102 +343,111 @@ export function AssistantSettings({
                     />
                   )}
                 </div>
-              </>
-            )}
-          </div>
-
+              }
+            />
+          )}
           {provider && (
-            <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-              <button
-                type="button"
-                className={BUTTON}
-                disabled={loaded.state === "loading" || !settings.baseUrl.trim()}
-                onClick={() => void load(settings)}
-              >
-                {loaded.state === "loading" ? (
-                  <span className="inline-flex items-center gap-1.5">
-                    <Loader2 className="size-3 animate-spin" aria-hidden />
-                    {t("Checking…")}
+            <SettingsRow
+              label={
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <button
+                    type="button"
+                    className={BUTTON}
+                    disabled={loaded.state === "loading" || !settings.baseUrl.trim()}
+                    onClick={() => void load(settings)}
+                  >
+                    {loaded.state === "loading" ? (
+                      <span className="inline-flex items-center gap-1.5">
+                        <Loader2 className="size-3 animate-spin" aria-hidden />
+                        {t("Checking…")}
+                      </span>
+                    ) : (
+                      t("Check the connection")
+                    )}
+                  </button>
+                  <span
+                    role="status"
+                    className={cn(
+                      "text-xs font-normal",
+                      loaded.state === "error"
+                        ? "text-destructive"
+                        : "text-muted-foreground",
+                    )}
+                  >
+                    {loaded.state === "ok"
+                      ? tn(
+                          loaded.models.length,
+                          "Connected. {count} model to choose from.",
+                          "Connected. {count} models to choose from.",
+                        )
+                      : loaded.state === "error"
+                        ? local
+                          ? t("{name} didn't answer. Is it running?", {
+                              name: provider.name,
+                            })
+                          : loaded.message
+                        : ""}
                   </span>
-                ) : (
-                  t("Check the connection")
-                )}
-              </button>
-              <span
-                role="status"
-                className={
-                  loaded.state === "error"
-                    ? "text-destructive"
-                    : "text-muted-foreground"
-                }
-              >
-                {loaded.state === "ok"
-                  ? tn(
-                      loaded.models.length,
-                      "Connected. {count} model to choose from.",
-                      "Connected. {count} models to choose from.",
-                    )
-                  : loaded.state === "error"
-                    ? local
-                      ? t("{name} didn't answer. Is it running?", {
-                          name: provider.name,
-                        })
-                      : loaded.message
-                    : ""}
-              </span>
-              {provider.keyUrl && (
-                <button
-                  type="button"
-                  className="text-tint-foreground underline-offset-2 hover:underline"
-                  onClick={() => openExternal(provider.keyUrl!)}
-                >
-                  {t("Get a key")}
-                </button>
-              )}
-            </div>
+                  {provider.keyUrl && (
+                    <button
+                      type="button"
+                      className="text-xs text-tint-foreground underline-offset-2 hover:underline"
+                      onClick={() => openExternal(provider.keyUrl!)}
+                    >
+                      {t("Get a key")}
+                    </button>
+                  )}
+                </span>
+              }
+              description={
+                <>
+                  {!isDesktop && !isLocalUrl(settings.baseUrl)
+                    ? t(
+                        "In the browser, the assistant needs an address on this computer, such as http://localhost:11434/v1.",
+                      )
+                    : receiver
+                      ? t(
+                          "The text of the sources the assistant reads goes to {receiver}. Your key is kept in your system's credential store and sent only there.",
+                          { receiver },
+                        )
+                      : t("The model runs on this computer. Nothing leaves it.")}
+                  {problem && (
+                    <span className="mt-1 block text-destructive" role="alert">
+                      {problem}
+                    </span>
+                  )}
+                </>
+              }
+            />
           )}
-
-          {provider && (
-            <p className="mt-2 text-xs text-muted-foreground">
-              {!isDesktop && !isLocalUrl(settings.baseUrl)
-                ? t(
-                    "In the browser, the assistant needs an address on this computer, such as http://localhost:11434/v1.",
-                  )
-                : receiver
-                  ? t(
-                      "The text of the sources the assistant reads goes to {receiver}. Your key is kept in your system's credential store and sent only there.",
-                      { receiver },
-                    )
-                  : t("The model runs on this computer. Nothing leaves it.")}
-            </p>
-          )}
-          {problem && (
-            <p className="mt-2 text-xs text-destructive" role="alert">
-              {problem}
-            </p>
-          )}
-        </>
+        </SettingsCard>
       )}
-
-      <label className="mt-3 flex items-center gap-2 text-[13px]">
-        <input
-          type="checkbox"
-          className="size-3.5 accent-[var(--tint)]"
-          checked={settings.auto}
-          disabled={!canRun(settings, account)}
-          onChange={(event) => save({ auto: event.target.checked })}
+      <SettingsCard title={t("In this binder")}>
+        <SettingsRow
+          label={t("Use the assistant in this binder")}
+          control={
+            <Switch
+              checked={binderOn}
+              onChange={onBinderOn}
+              label={t("Use the assistant in this binder")}
+            />
+          }
         />
-        {t("Read new sources as they come in")}
-      </label>
-      <label className="mt-1 flex items-center gap-2 text-[13px]">
-        <input
-          type="checkbox"
-          className="size-3.5 accent-[var(--tint)]"
-          checked={binderOn}
-          onChange={(event) => onBinderOn(event.target.checked)}
+        <SettingsRow
+          label={t("Read new sources as they come in")}
+          description={t(
+            "The assistant reads a new source in the background and proposes notes, properties and highlights.",
+          )}
+          control={
+            <Switch
+              checked={settings.auto}
+              disabled={!canRun(settings, account)}
+              onChange={(auto) => save({ auto })}
+              label={t("Read new sources as they come in")}
+            />
+          }
         />
-        {t("Use the assistant in this binder")}
-      </label>
-    </section>
+      </SettingsCard>
+    </>
   );
 }

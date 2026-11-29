@@ -28,6 +28,7 @@
   },
   "dependencies": {
     "@scholarkit/i18n": "workspace:*",
+    "@scholarkit/settings": "workspace:*",
     "@tauri-apps/plugin-process": "^2.4.0",
     "@tauri-apps/plugin-updater": "^2.14.1"
   },

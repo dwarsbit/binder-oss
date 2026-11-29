@@ -75,8 +75,9 @@ item, so the binder holds everything.
 
 ## Add from Zotero
 
-Turn on Zotero in **Settings**, at the bottom of the sidebar: the Zotero
-app on your computer, or your library at zotero.org with an API key.
+Turn on Zotero in **Settings**, at the bottom of the sidebar, under
+**Sources**: the Zotero app on your computer, or your library at
+zotero.org with an API key.
 Then choose **Add from Zotero…** in the inbox. Pick a collection and add
 all of its works at once, or search for one work. Works that are in the
 binder already are left out, so you can add a collection again after it
@@ -200,7 +201,7 @@ shared with you, next to Zotero and BibTeX files. Cursive and Polemic cite
 from your binders the same way. A cited work keeps its link to its item:
 **Open in Binder** on the citation opens it, and when the item changes the
 reference list says so, so you update the copy or keep yours. Choose which
-binders to cite from in **Settings**, under **Your binders**.
+binders to cite from in **Settings**, in **Sources**, under **Your binders**.
 
 Give items tags in the **Tags** field, and find every item with a tag in
 the sidebar.

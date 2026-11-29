@@ -116,7 +116,8 @@ export function AddDialog({
   onAddPaper: (paper: FoundPaper) => Promise<void>;
   zoteroInBinder: (library: string, key: string) => boolean;
   onAddFromZotero: (library: ZoteroLibrary, items: ZoteroItem[]) => Promise<number>;
-  onSettings: () => void;
+  /** Opens the settings on a section: Paper search or Sources. */
+  onSettings: (section: string) => void;
   /** Opens the account's plans, where the app has an account. */
   onPlans?: () => void;
   onClose: () => void;
@@ -176,7 +177,7 @@ export function AddDialog({
               searchPapers={searchPapers}
               paperSearchAccess={paperSearchAccess}
               onAddPaper={onAddPaper}
-              onSettings={onSettings}
+              onSettings={() => onSettings("paper-search")}
               onPlans={onPlans}
               onClose={onClose}
             />
@@ -185,7 +186,7 @@ export function AddDialog({
             <ZoteroPanel
               inBinder={zoteroInBinder}
               onAdd={onAddFromZotero}
-              onSettings={onSettings}
+              onSettings={() => onSettings("sources")}
               onClose={onClose}
             />
           )}

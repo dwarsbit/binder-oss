@@ -135,7 +135,7 @@ describe("UpdatesSettings", () => {
   it("turns the automatic check off", () => {
     const updater = updaterWith(null);
     const view = render(<UpdatesSettings updater={updater} app="Cursive" />);
-    act(() => view.querySelector<HTMLInputElement>("input[type=checkbox]")!.click());
+    act(() => view.querySelector<HTMLButtonElement>("[role=switch]")!.click());
     expect(updater.state().auto).toBe(false);
   });
 });

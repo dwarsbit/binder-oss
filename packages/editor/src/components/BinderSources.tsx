@@ -10,8 +10,8 @@ import {
 import { cn } from "../lib/cn";
 import { messageOf } from "./Dialog";
 import { t, tn } from "@scholarkit/i18n";
+import { Switch } from "@scholarkit/settings";
 
-const CHECK = "size-3.5 accent-[var(--tint)]";
 const ICON =
   "grid size-6 flex-none place-items-center rounded-[5px] text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50 [&>svg]:size-3.5";
 
@@ -43,9 +43,8 @@ export function BinderSources() {
   }, [source, asks]);
 
   return (
-    <section className="mb-5">
-      <h3 className="text-[13px] font-medium">{t("Your binders")}</h3>
-      <p className="mt-0.5 text-xs text-muted-foreground">
+    <div className="pt-2.5 pb-3">
+      <p className="text-xs text-muted-foreground">
         {t(
           "Type @ to cite a work from the binders in your Scholarkit account, and those shared with you. The page keeps its own copy of each work and says when it changed in Binder.",
         )}
@@ -55,7 +54,7 @@ export function BinderSources() {
           {t("Sign in to your Scholarkit account to cite from your binders.")}
         </p>
       ) : (
-        <ul className="mt-2 divide-y border-y">
+        <ul className="mt-2.5 divide-y border-t">
           <li className="flex items-center gap-2.5 py-2">
             <span className="grid size-7 flex-none place-items-center rounded-md bg-accent">
               <Library className="size-3.5" aria-hidden />
@@ -82,15 +81,11 @@ export function BinderSources() {
             >
               <RefreshCw aria-hidden />
             </button>
-            <input
-              type="checkbox"
-              className={CHECK}
+            <Switch
               checked={choice.on}
               title={t("Search your binders when citing")}
-              aria-label={t("Search your binders when citing")}
-              onChange={(event) =>
-                setBinderChoice({ ...choice, on: event.target.checked })
-              }
+              label={t("Search your binders when citing")}
+              onChange={(on) => setBinderChoice({ ...choice, on })}
             />
           </li>
           {binders?.map((binder) => (
@@ -116,19 +111,17 @@ export function BinderSources() {
                   aria-label={t("Shared with you")}
                 />
               )}
-              <input
-                type="checkbox"
-                className={CHECK}
-                disabled={!choice.on}
+              <Switch
                 checked={!choice.off.includes(binder.id)}
+                disabled={!choice.on}
                 title={t("Search this binder when citing")}
-                aria-label={t("Search {source} when citing", { source: binder.name })}
-                onChange={(event) => setBinderOn(binder.id, event.target.checked)}
+                label={t("Search {source} when citing", { source: binder.name })}
+                onChange={(on) => setBinderOn(binder.id, on)}
               />
             </li>
           ))}
         </ul>
       )}
-    </section>
+    </div>
   );
 }

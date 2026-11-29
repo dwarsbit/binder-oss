@@ -3,6 +3,8 @@
 ## 0.10.0 (unreleased)
 
 - **Topics** gather what your sources say on each theme of your research question. Make one with **+** next to **Topics** in the sidebar, then put highlights on it with **+ Topic** on their cards, and whole sources, notes and thoughts in their **Topics** field. A topic's page holds your notes on it, its highlights by source with **Add to notes** on each, and your notes and thoughts on it. **Export…** saves a topic as one Markdown file with the works it quotes. Lists can filter on topics. The grid button next to **Topics** shows every source against every topic, with a count of highlights in each cell. **Ask about** a topic asks the assistant what your sources say on it, from the topic's highlights first, and the assistant can propose topics for highlights and sources as a card. A binder with topics opens read-only in older versions of Binder; see [the binder format](docs/format.md).
+- **Settings** is one window with a list of sections, the same as in Polemic and Cursive: General, Appearance, Assistant, Sources and Updates, then **Paper search** under Binder. Search at the top finds a setting in any section. Switches replace the checkboxes, and the window closes with × or Escape. **Settings** in Add to binder opens on the section you need. On a phone or a narrow window, the list of sections comes first and a section opens over it.
+- Choose **Light**, **Dark** or **System** in **Settings**, under **Appearance**. Binder follows your system until you pick one, and remembers your choice on each device.
 
 ## 0.9.0 (2026-11-29)
 
