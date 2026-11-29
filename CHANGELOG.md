@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.9.0 (unreleased)
+## 0.9.0 (2026-11-29)
 
 - **Share** a binder in your account, at the top right: invite people by email to edit it or to read it, change their role, or remove them. Inviting comes with Pro; the people you invite can be on any plan, and what they add counts toward your storage. In the desktop app, a binder syncs with your account first. Someone who can read a binder sees its items, sources, highlights and notes, and changes nothing. In a shared binder, an item someone else added says who did, under **Added by**. See [the binder format](docs/format.md).
 - In your notes, `@` cites works from every binder in your Scholarkit account, and from those shared with you. A cited work keeps its link: **Check Binder** under the references says when it changed, and **Open in Binder** on a citation opens its item. Choose the binders in **Settings**, under **Your binders**. Cursive and Polemic cite from your binders the same way.
