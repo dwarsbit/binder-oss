@@ -18,7 +18,7 @@ import { t } from "@scholarkit/i18n";
 
 /**
  * What the main pane shows: the inbox, the reading list, the notes, a
- * saved list, the items with a tag, or a topic's page.
+ * saved list, the items with a tag, a topic's page, or all topics side by side.
  */
 export type View =
   | { kind: "inbox" }
@@ -26,7 +26,8 @@ export type View =
   | { kind: "notes" }
   | { kind: "list"; name: string }
   | { kind: "tag"; tag: string }
-  | { kind: "topic"; name: string };
+  | { kind: "topic"; name: string }
+  | { kind: "topics" };
 
 /** The statuses on the reading list, in the order of its board's columns. */
 export const READING: Status[] = ["to-read", "reading", "processed", "set-aside"];
@@ -44,7 +45,7 @@ export function viewOfKey(key: string | null): View {
   if (key?.startsWith("tag:")) return { kind: "tag", tag: key.slice(4) };
   if (key?.startsWith("list:")) return { kind: "list", name: key.slice(5) };
   if (key?.startsWith("topic:")) return { kind: "topic", name: key.slice(6) };
-  if (key === "reading" || key === "notes") return { kind: key };
+  if (key === "reading" || key === "notes" || key === "topics") return { kind: key };
   return { kind: "inbox" };
 }
 
@@ -55,9 +56,11 @@ export const viewTitle = (view: View) =>
       ? t("Reading list")
       : view.kind === "notes"
         ? t("Notes")
-        : view.kind === "list" || view.kind === "topic"
-          ? view.name
-          : view.tag;
+        : view.kind === "topics"
+          ? t("Topics")
+          : view.kind === "list" || view.kind === "topic"
+            ? view.name
+            : view.tag;
 
 /** Whether an item shows in a view. A saved list's filters come from `lists`. */
 export function inView(item: Item, view: View, lists: SavedList[] = []): boolean {
@@ -79,6 +82,7 @@ export function inView(item: Item, view: View, lists: SavedList[] = []): boolean
       return item.tags.includes(view.tag);
     // A topic shows as a page, not a list: an item opens where it lives.
     case "topic":
+    case "topics":
       return false;
   }
 }

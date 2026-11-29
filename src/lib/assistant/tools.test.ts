@@ -51,6 +51,7 @@ function host(overrides: Partial<BinderHost> = {}): BinderHost {
     allowed: (entry) => entry.assistant,
     question: () => "How much do green roofs cool a city?",
     highlights: (path) => highlights[path] ?? [],
+    topics: () => [],
     pagesOf: async (entry) => (entry.file ? (TEXTS[entry.file] ?? null) : null),
     canRead: (entry) => entry.assistant && Boolean(entry.file),
     ...overrides,
@@ -166,6 +167,72 @@ describe("Binder's tools", () => {
       type: "highlights",
       highlights: [{ category: "finding", page: 2 }],
     });
+  });
+
+  it("read a topic, and propose topics for highlights and items", async () => {
+    const marks: Highlight[] = [
+      {
+        id: "h1",
+        category: "finding",
+        page: 2,
+        text: "the roofs lost most of their cooling advantage within a week",
+        topics: ["Cooling"],
+      },
+      {
+        id: "h2",
+        category: "claim",
+        page: 1,
+        text: "Field studies in Athens show large effects.",
+      },
+    ];
+    const kit = binderKit(
+      host({
+        highlights: (path) => (path === ROOFS.path ? marks : []),
+        topics: () => [
+          { name: "Cooling", about: "How much roofs cool", notes: "My notes" },
+        ],
+      }),
+      newNumbering(),
+    );
+    const read = await run(kit, "read_topic", { name: "cooling" });
+    expect(read.result).toContain("Covers: How much roofs cool");
+    expect(read.result).toContain("My notes");
+    expect(read.result).toContain("[h1] (finding, page 2)");
+    expect(read.result).not.toContain("[h2]");
+    expect((await run(kit, "list_topics", {})).result).toContain(
+      "Cooling (How much roofs cool): 1 items, 1 highlights",
+    );
+    const { attachment } = await run(kit, "propose_topics", {
+      entries: [
+        { path: ROOFS.path, highlight: "h1", topics: ["Cooling"] },
+        { path: ROOFS.path, highlight: "h2", topics: ["Cooling", "[[Field work]]"] },
+        { path: STREETS.path, topics: ["Cooling"] },
+        { path: PRIVATE.path, topics: ["Cooling"] },
+      ],
+    });
+    expect(attachment).toMatchObject({
+      type: "topics",
+      entries: [
+        {
+          path: ROOFS.path,
+          highlight: { id: "h2" },
+          topics: ["Cooling", "Field work"],
+        },
+        { path: STREETS.path, highlight: null, topics: ["Cooling"] },
+      ],
+    });
+  });
+
+  it("say which topic a question is about", () => {
+    expect(
+      userMessage("What do they say?", {
+        item: null,
+        selection: null,
+        topic: "Cooling",
+      }),
+    ).toBe(
+      'The question is about the topic "Cooling": read it with read_topic first.\n\nWhat do they say?',
+    );
   });
 
   it("offer the account's tools only with an account, and look up through it", async () => {

@@ -228,6 +228,18 @@ it as one Markdown file: your notes, the highlights by source and the
 works they come from. Rename or delete a topic with **⋯** on its page:
 deleting it takes it off every highlight and item, and keeps them.
 
+The grid button next to **Topics** shows all topics side by side: a row
+for each source, a column for each topic, and how many of the source's
+highlights are on it. Click a count to see those highlights on the
+topic's page, or a topic to open it. **Export…** saves the table as
+Markdown.
+
+**Ask about** a topic, at the top of its page, asks the assistant what
+your sources say on it. It answers from the topic's highlights first,
+with every quote checked against its source. The assistant can also
+propose topics for highlights and sources, as a card: **Add topics**
+puts them on.
+
 Topics are new in Binder 0.10. A binder with topics opens in older
 versions of Binder to read, not to change: update Binder on each
 computer you use.

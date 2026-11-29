@@ -20,6 +20,7 @@ import {
   type BinderCard,
   type BinderHost,
   type PropertyChange,
+  type TopicProposal,
 } from "./tools";
 
 /**
@@ -45,6 +46,8 @@ export interface ChatHost extends BinderHost {
   /** Saves a new note; resolves with its path. */
   saveNote(title: string, markdown: string): Promise<string | null>;
   keepHighlights(path: string, highlights: Array<Omit<Highlight, "id">>): void;
+  /** Adds the topics a card proposes to its items and highlights. */
+  applyTopics(entries: TopicProposal[]): void;
   addPaper(paper: FoundPaper): Promise<void>;
   savePdf(path: string, doi: string): Promise<void>;
   readInBackground(paths: string[]): void;
@@ -73,6 +76,8 @@ export interface ChatState {
   dockShown: boolean;
   /** Whether the next question is about the open item; the chip's ×. */
   aboutItem: boolean;
+  /** The topic the next question is about, from its page's Ask button. */
+  topic: string | null;
   selection: Selection | null;
   /** The Ask menu on a selection in the reader, while open. */
   menu: MenuAnchor | null;
@@ -86,6 +91,7 @@ const INITIAL: ChatState = {
   sheetOpen: false,
   dockShown: false,
   aboutItem: true,
+  topic: null,
   selection: null,
   menu: null,
   usage: null,
@@ -140,6 +146,7 @@ export class BinderChat {
       allowed: (item) => latest().allowed(item),
       question: () => latest().question(),
       highlights: (path) => latest().highlights(path),
+      topics: () => latest().topics(),
       pagesOf: (item) => latest().pagesOf(item),
       canRead: (item) => latest().canRead(item),
       searchPapers: papers ? (q) => latest().searchPapers!(q) : undefined,
@@ -171,7 +178,8 @@ export class BinderChat {
   /** The chips above the question: the open item, a selection. */
   chips(item: Item | null): ContextChipData[] {
     const chips: ContextChipData[] = [];
-    const { selection, aboutItem } = this.state;
+    const { selection, aboutItem, topic } = this.state;
+    if (topic) chips.push({ id: "topic", label: topic, icon: "layers" });
     if (selection)
       chips.push({
         id: "selection",
@@ -188,6 +196,7 @@ export class BinderChat {
 
   removeChip(id: string) {
     if (id === "selection") this.set({ selection: null });
+    else if (id === "topic") this.set({ topic: null });
     else this.set({ aboutItem: false });
   }
 
@@ -206,9 +215,10 @@ export class BinderChat {
       userMessage(question, {
         item: selected ?? item,
         selection: selection && { text: selection.text, page: selection.page },
+        topic: this.state.topic,
       });
     this.notes = [];
-    this.set({ selection: null, menu: null, sheetOpen: true });
+    this.set({ selection: null, topic: null, menu: null, sheetOpen: true });
     const outcome = await this.conversation.ask({ text: question, forModel, chips });
     if (outcome !== "failed" && host.ours()) void this.refreshUsage();
   }
@@ -217,13 +227,21 @@ export class BinderChat {
     this.conversation.stop();
   }
 
+  /** Asks what the sources say on a topic: the Ask button on its page. */
+  async askAboutTopic(topic: string, docked: boolean) {
+    if (this.conversation.working) return;
+    this.show(docked);
+    this.set({ topic });
+    await this.ask(t("What do my sources say about {topic}?", { topic }));
+  }
+
   /** Starts over: a new conversation, the cursor in the bar. */
   clear() {
     this.conversation.reset();
     this.numbers.quotes = [];
     this.numbers.cards = 0;
     this.notes = [];
-    this.set({ sheetOpen: false, selection: null, aboutItem: true });
+    this.set({ sheetOpen: false, selection: null, topic: null, aboutItem: true });
     this.focus();
   }
 
@@ -298,6 +316,10 @@ export class BinderChat {
         case "highlights":
           host.keepHighlights(card.path, card.highlights);
           this.notes.push(`The user kept the highlights of card ${card.id}.`);
+          break;
+        case "topics":
+          host.applyTopics(card.entries);
+          this.notes.push(`The user added the topics of card ${card.id}.`);
           break;
         case "pdf":
           await host.savePdf(card.path, card.doi);

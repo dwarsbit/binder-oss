@@ -23,13 +23,14 @@ import {
 } from "../binder";
 import { CATEGORIES, type Category, type Highlight } from "../highlights";
 import { itemOfReference } from "../items";
+import { topicName } from "../topics";
 import { isPaged, isReadable } from "../text";
 import { findQuote, PassageIndex, passagesOf, type Passage } from "./passages";
 
 /**
  * The assistant's tools in Binder: it lists and reads the items, searches
  * and reads the sources' text, checks every quote it gives, and proposes
- * properties, notes, highlights, papers, free PDFs and background reading
+ * properties, notes, highlights, topics, papers, free PDFs and background reading
  * as cards that change nothing until you accept them. Lookups go through
  * our server, never straight to the source. Items the assistant is kept
  * away from don't exist for it.
@@ -48,6 +49,16 @@ export interface PropertyChange {
     | "tags";
   before: string;
   after: string;
+}
+
+/** Topics a card proposes for an item as a whole, or for one of its highlights. */
+export interface TopicProposal {
+  path: string;
+  title: string;
+  /** The highlight, when the topics are for one; null for the whole item. */
+  highlight: { id: string; text: string } | null;
+  /** The topics to add: the binder's, or new ones. */
+  topics: string[];
 }
 
 /** What a card shows, and what accepting it does. */
@@ -87,6 +98,7 @@ export type BinderCard = { state?: CardState; note?: string | null } & (
     }
   | { type: "pdf"; id: number; path: string; title: string; doi: string }
   | { type: "reading"; id: number; paths: string[]; titles: string[] }
+  | { type: "topics"; id: number; entries: TopicProposal[] }
 );
 
 /** What the tools reach in the binder. */
@@ -98,6 +110,8 @@ export interface BinderHost {
   /** The binder's research question; may be empty. */
   question(): string;
   highlights(path: string): Highlight[];
+  /** The binder's topics, in their order: what each covers and your notes on it. */
+  topics(): Array<{ name: string; about: string; notes: string }>;
   /** The text of an item's source, by page (an EPUB's by chapter); null without one. */
   pagesOf(item: Item): Promise<string[] | null>;
   /** Papers by their title or authors, through our server. Absent without an account. */
@@ -145,6 +159,7 @@ function line(item: Item): string {
     [authorsShort(item.authors), item.year].filter(Boolean).join(" "),
     item.status ? statusLabel(item.status) : "",
     item.tags.length ? `tags: ${item.tags.join(", ")}` : "",
+    item.topics.length ? `topics: ${item.topics.join(", ")}` : "",
     item.file && isReadable(item.file) ? "has text" : "no text",
   ];
   return parts.filter(Boolean).join(" | ");
@@ -300,13 +315,14 @@ export function binderKit(host: BinderHost, numbers: Numbering): Toolkit<BinderC
           item.url ? `URL: ${item.url}` : "",
           item.status ? `Status: ${statusLabel(item.status)}` : "",
           item.tags.length ? `Tags: ${item.tags.join(", ")}` : "",
+          item.topics.length ? `Topics: ${item.topics.join(", ")}` : "",
           `Source text: ${item.file && isReadable(item.file) ? "yes" : "none"}`,
         ].filter(Boolean);
         const highlights = host
           .highlights(item.path)
           .map(
             (h) =>
-              `- (${h.category}${h.page !== null ? `, ${unitOf(item)} ${h.page}` : ""}) ${h.text}`,
+              `- [${h.id}] (${h.category}${h.page !== null ? `, ${unitOf(item)} ${h.page}` : ""}) ${h.text}${h.topics?.length ? ` {topics: ${h.topics.join(", ")}}` : ""}`,
           );
         const notes = item.markdown.trim();
         let out = `${properties.join("\n")}\n\nNotes:\n${notes || "(none)"}`;
@@ -630,6 +646,157 @@ export function binderKit(host: BinderHost, numbers: Numbering): Toolkit<BinderC
         t("Proposed highlights in “{title}”", { title: titleOf(args) }),
     },
     {
+      name: "list_topics",
+      description:
+        "Lists the binder's topics, the themes of the research question: each with what it covers and how many sources and highlights are on it.",
+      parameters: objectOf({}),
+      kind: "read",
+      run: async () => {
+        const topics = host.topics();
+        if (!topics.length) return "The binder has no topics yet.";
+        const items = host.items().filter(host.allowed);
+        return topics
+          .map(({ name, about }) => {
+            const on = items.filter(
+              (item) =>
+                item.topics.includes(name) ||
+                host.highlights(item.path).some((h) => h.topics?.includes(name)),
+            ).length;
+            const marks = items.reduce(
+              (sum, item) =>
+                sum +
+                host.highlights(item.path).filter((h) => h.topics?.includes(name))
+                  .length,
+              0,
+            );
+            return `${name}${about ? ` (${about})` : ""}: ${on} items, ${marks} highlights`;
+          })
+          .join("\n");
+      },
+      describe: () => t("Listed the topics"),
+    },
+    {
+      name: "read_topic",
+      description:
+        "Reads a topic: what it covers, the user's notes on it, and every highlight on it by source, with the sources and notes on it as a whole. Start here for a question about a topic. The highlights are the sources' own words: check one with the quote tool before you cite it.",
+      parameters: objectOf({ name: str("The topic's name, from list_topics.") }, [
+        "name",
+      ]),
+      kind: "read",
+      run: async (args) => {
+        const wanted = (stringArg(args, "name") ?? "").trim().toLowerCase();
+        const topic = host
+          .topics()
+          .find((entry) => entry.name.toLowerCase() === wanted);
+        if (!topic)
+          return `No topic "${stringArg(args, "name") ?? ""}". Use list_topics.`;
+        const { name } = topic;
+        const parts: string[] = [`Topic: ${name}`];
+        if (topic.about) parts.push(`Covers: ${topic.about}`);
+        parts.push(`The user's notes on it:\n${topic.notes.trim() || "(none)"}`);
+        const sources: string[] = [];
+        const notes: string[] = [];
+        for (const item of host.items().filter(host.allowed)) {
+          const marks = host
+            .highlights(item.path)
+            .filter((h) => h.topics?.includes(name));
+          const whole = item.topics.includes(name);
+          if (isOwnWriting(item.kind)) {
+            if (whole) notes.push(`- ${item.path} | "${item.title}"`);
+            continue;
+          }
+          if (!marks.length && !whole) continue;
+          const head = `${item.path} | "${item.title}" | ${[authorsShort(item.authors), item.year].filter(Boolean).join(" ")}${whole ? " | on the topic as a whole" : ""}`;
+          const lines = marks.map(
+            (h) =>
+              `  - [${h.id}] (${h.category}${h.page !== null ? `, ${unitOf(item)} ${h.page}` : ""}) ${h.text}`,
+          );
+          sources.push(
+            [head, ...(lines.length ? lines : ["  (no highlights on it yet)"])].join(
+              "\n",
+            ),
+          );
+        }
+        parts.push(
+          sources.length ? `Sources:\n${sources.join("\n")}` : "Sources: none yet.",
+        );
+        if (notes.length)
+          parts.push(`The user's notes and thoughts on it:\n${notes.join("\n")}`);
+        const out = parts.join("\n\n");
+        return out.length > ROOM ? `${out.slice(0, ROOM)}\n[cut]` : out;
+      },
+      describe: (args) =>
+        t("Read the topic “{name}”", { name: stringArg(args, "name") ?? "" }),
+    },
+    {
+      name: "propose_topics",
+      description:
+        "Proposes topics for highlights and items, as a card the user accepts or dismisses. Use the binder's topics where they fit; a new name makes a new topic. Give a highlight by its id from read_item or read_topic, or leave it out for the item as a whole.",
+      parameters: objectOf(
+        {
+          entries: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                path: str("The item's path."),
+                highlight: str("The highlight's id; leave it out for the whole item."),
+                topics: { type: "array", items: { type: "string" } },
+              },
+              required: ["path", "topics"],
+            },
+          },
+        },
+        ["entries"],
+      ),
+      kind: "propose",
+      run: async (args) => {
+        const asked = Array.isArray(args.entries)
+          ? (args.entries as Array<Record<string, unknown>>)
+          : [];
+        const entries: TopicProposal[] = [];
+        let skipped = 0;
+        for (const entry of asked.slice(0, 40)) {
+          const path = typeof entry.path === "string" ? entry.path.trim() : "";
+          const item = host.items().find((other) => other.path === path);
+          if (!item || !host.allowed(item)) {
+            skipped++;
+            continue;
+          }
+          const id = typeof entry.highlight === "string" ? entry.highlight.trim() : "";
+          const mark = id ? host.highlights(path).find((h) => h.id === id) : undefined;
+          if (id && !mark) {
+            skipped++;
+            continue;
+          }
+          const has = mark ? (mark.topics ?? []) : item.topics;
+          const names = (listArg(entry, "topics") ?? [])
+            .map(topicName)
+            .filter((name) => name && !has.includes(name));
+          const topics = [...new Set(names)];
+          if (!topics.length) continue;
+          entries.push({
+            path,
+            title: item.title,
+            highlight: mark ? { id: mark.id, text: mark.text } : null,
+            topics,
+          });
+        }
+        if (!entries.length)
+          return skipped
+            ? "None of these could be proposed: check the paths with list_items and the highlight ids with read_item."
+            : "These are on those topics already.";
+        const id = card();
+        return {
+          result:
+            `Proposed topics for ${entries.length} highlights and items as card ${id}.` +
+            (skipped ? ` ${skipped} were left out: unknown path or highlight.` : ""),
+          attachment: { type: "topics", id, entries },
+        };
+      },
+      describe: () => t("Proposed topics"),
+    },
+    {
       name: "read_in_background",
       description:
         "Proposes to read sources in the background, as a card the user starts: for each it proposes properties, a summary for the research question, what to read closely and highlights, next to the item. For many sources at once, such as the inbox.",
@@ -785,6 +952,9 @@ export function describeStart(tool: string): string {
       return t("Searching your sources…");
     case "read_source":
       return t("Reading a source…");
+    case "list_topics":
+    case "read_topic":
+      return t("Reading the topics…");
     case "quote":
       return t("Checking a quote…");
     case "find_papers":
@@ -805,20 +975,26 @@ export function systemPrompt(question: string, papers: boolean): string {
 How you work:
 - Answer from the user's sources. Find passages with search_sources or read_source, then check each quote with the quote tool before you use it, and cite it as [n] right after the statement it backs, with the number the tool gave. Never make up a number, and never cite a quote the tool didn't check.
 - When the sources don't say something, say so. Don't fill in from what you know elsewhere, unless the user asks; then say that it isn't from their sources.
-- You change nothing yourself. Properties, notes, highlights, papers, free PDFs and background reading are cards the user accepts. Propose them when they help, and say in one sentence what the card does.${papers ? "\n- To find new papers use find_papers; to fill an item's properties, look_up_work then propose_properties." : ""}
+- Topics are the themes of the research question. For a question about a topic, read it with read_topic first and answer from its highlights; search the sources for more when they don't cover it.
+- You change nothing yourself. Properties, notes, highlights, topics, papers, free PDFs and background reading are cards the user accepts. Propose them when they help, and say in one sentence what the card does.${papers ? "\n- To find new papers use find_papers; to fill an item's properties, look_up_work then propose_properties." : ""}
 - Item paths come from list_items. Some items are kept away from you; they don't show.
 - Write plainly, in short sentences, in the user's language. Keep answers short: a few sentences or a short list.`;
 }
 
-/** What the next question carries: the open item, a selection in its source. */
+/** What the next question carries: the open item, a selection in its source, the open topic. */
 export interface AskContext {
   item: Item | null;
   selection: { text: string; page: number | null } | null;
+  topic?: string | null;
 }
 
 /** The user's question as the model reads it, with what it is about. */
 export function userMessage(question: string, context: AskContext): string {
   const about: string[] = [];
+  if (context.topic)
+    about.push(
+      `The question is about the topic "${context.topic}": read it with read_topic first.`,
+    );
   if (context.item)
     about.push(
       `The user has "${context.item.title}" open (path: ${context.item.path}).`,

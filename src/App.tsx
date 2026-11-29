@@ -29,12 +29,15 @@ import { AppLoading } from "@scholarkit/editor/components/AppShell";
 import { clampWidth, Sidebar } from "@/components/Sidebar";
 import { FilterBar, ListName } from "@/components/FilterBar";
 import { TopicPage } from "@/components/TopicPage";
+import { TopicsOverview } from "@/components/TopicsOverview";
 import {
   topicContents,
   topicFiles,
   topicMarkdown,
+  overviewMarkdown,
   topicName,
   topicOrder,
+  topicOverview,
   topicPathFor,
   topicsIn,
   topicWrites,
@@ -370,6 +373,8 @@ export default function App({
   /** The topic waiting on a yes before it goes. */
   const [deletingTopic, setDeletingTopic] = useState<string | null>(null);
   const topicEditor = useRef<TiptapEditor | null>(null);
+  /** The source a topic page opens at: a count in the overview. */
+  const [topicFocus, setTopicFocus] = useState<string | null>(null);
   const [dropping, setDropping] = useState(false);
   const [sidebarWidth, setSidebarWidth] = useState(() =>
     clampWidth(loadSidebarWidth()),
@@ -654,6 +659,7 @@ export default function App({
 
   const showView = (next: View) => {
     syncFileName();
+    setTopicFocus(null);
     setRenamingList(false);
     setReading(null);
     setView(next);
@@ -1303,6 +1309,15 @@ export default function App({
       question: () => (fresh.current ? readBinderInfo(fresh.current).question : ""),
       highlights: (path) =>
         readHighlights(fresh.current?.pages[highlightsPathOf(path)]).highlights,
+      topics: () => {
+        const current = fresh.current;
+        if (!current) return [];
+        const files = topicFiles(current);
+        return topicsIn(current, itemsOf(current)).map(({ name }) => {
+          const file = files.find((entry) => entry.name === name);
+          return { name, about: file?.about ?? "", notes: file?.markdown ?? "" };
+        });
+      },
       pagesOf: async (entry) => {
         const file = entry.file;
         if (!file || !isReadable(file) || !fileSet.has(file)) return null;
@@ -1339,6 +1354,27 @@ export default function App({
           });
           return [...list, ...added];
         }),
+      applyTopics: (entries) => {
+        markTopicsFormat();
+        for (const entry of entries) {
+          const current = fresh.current;
+          const source = current?.pages[entry.path];
+          if (!current || source === undefined) continue;
+          if (entry.highlight) {
+            const id = entry.highlight.id;
+            const mark = readHighlights(
+              current.pages[highlightsPathOf(entry.path)],
+            ).highlights.find((h) => h.id === id);
+            if (!mark) continue;
+            setHighlightTopics(entry.path, id, [
+              ...new Set([...(mark.topics ?? []), ...entry.topics]),
+            ]);
+          } else {
+            const now = readItem(entry.path, source).topics;
+            changeItem(entry.path, { topics: [...new Set([...now, ...entry.topics])] });
+          }
+        }
+      },
       addPaper: (paper) => addPaper(paper, false),
       savePdf: async (path, doi) => {
         if (!(await findFreePdf(path, doi)))
@@ -1771,6 +1807,23 @@ export default function App({
         void _before;
         return names.length ? { ...rest, topics: names } : rest;
       }),
+    );
+  };
+
+  /** Saves the overview as a Markdown table. */
+  const exportOverview = () => {
+    const current = fresh.current;
+    if (!current) return;
+    const text = overviewMarkdown(
+      topicNames,
+      topicOverview(current, items, topicNames),
+      {
+        source: t("Source"),
+        onTopic: t("On topic"),
+      },
+    );
+    saveTextFile(`${current.name} topics.md`, MARKDOWN, text).catch((error: unknown) =>
+      setProblem(messageOf(error)),
     );
   };
 
@@ -2345,6 +2398,7 @@ export default function App({
     <TopicPage
       key={topic.name}
       name={topic.name}
+      focus={topicFocus}
       file={topicFile}
       contents={topicContents(project, items, topic.name)}
       topics={topicNames}
@@ -2362,7 +2416,15 @@ export default function App({
       }
       end={
         <>
-          {askButton}
+          <button
+            type="button"
+            className={HEADER_BUTTON}
+            disabled={chatState.topic === topic.name && chat.working}
+            onClick={() => void chat.askAboutTopic(topic.name, docked)}
+          >
+            <Sparkles className="size-3.5 text-tint" aria-hidden />
+            {t("Ask about {topic}", { topic: topic.name })}
+          </button>
           {share}
           {account}
         </>
@@ -2395,6 +2457,37 @@ export default function App({
       onClickCapture={(event) =>
         followPlace(event, topic.path ?? topicPathFor(topic.name))
       }
+    />
+  );
+
+  const menuButton = (
+    <button
+      type="button"
+      className="menu-button"
+      aria-label={t("Show the sidebar")}
+      onClick={() => setNavOpen(true)}
+    >
+      <PanelLeft className="size-4" aria-hidden />
+    </button>
+  );
+  const overview = view.kind === "topics" && (
+    <TopicsOverview
+      topics={topicNames}
+      rows={topicOverview(project, items, topicNames)}
+      start={menuButton}
+      end={
+        <>
+          {askButton}
+          {share}
+          {account}
+        </>
+      }
+      onOpenTopic={(name, source) => {
+        showView({ kind: "topic", name });
+        if (source) setTopicFocus(source);
+      }}
+      onOpenItem={showItem}
+      onExport={exportOverview}
     />
   );
 
@@ -2496,7 +2589,7 @@ export default function App({
       <div className="scrim" onClick={() => setNavOpen(false)} />
 
       <main className="relative flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[10px] bg-card shadow-[0_1px_2px_oklch(14.5%_0.008_326/5%),0_0_0_1px_var(--border)]">
-        {reader || topicPage || (
+        {reader || topicPage || overview || (
           <>
             <header
               className="flex h-11 flex-none items-center gap-2 border-b px-3 text-xs"

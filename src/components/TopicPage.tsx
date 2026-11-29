@@ -6,7 +6,7 @@ import {
   TextQuote,
   Upload,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Editor as TiptapEditor } from "@tiptap/core";
 import { ContextMenu, type MenuAt } from "@scholarkit/editor/components/ContextMenu";
 import { Editor } from "@scholarkit/editor/components/Editor";
@@ -197,6 +197,8 @@ export interface TopicPageProps {
   onDelete: () => void;
   /** Counts the times the topic was opened or changed elsewhere: a fresh editor each time. */
   opened: number;
+  /** A source to scroll to when the page opens, by its path: the overview's count. */
+  focus?: string | null;
   /** Follows a link to a place in a source, from the notes on the topic. */
   onClickCapture: (event: React.MouseEvent) => void;
 }
@@ -207,6 +209,16 @@ export function TopicPage(props: TopicPageProps) {
   const [grouping, setGrouping] = useState<Grouping>("source");
   const [renaming, setRenaming] = useState(false);
   const [menu, setMenu] = useState<MenuAt | null>(null);
+  const page = useRef<HTMLElement>(null);
+  const { focus } = props;
+  useEffect(() => {
+    if (!focus) return;
+    const found = [...(page.current?.querySelectorAll("[data-source]") ?? [])].find(
+      (element) => element.getAttribute("data-source") === focus,
+    );
+    found?.scrollIntoView({ block: "start" });
+    found?.classList.add("topic-source-focus");
+  }, [focus]);
 
   const sources = contents.sources.length;
   const summary = [
@@ -316,7 +328,11 @@ export function TopicPage(props: TopicPageProps) {
       {menu && <ContextMenu menu={menu} onClose={() => setMenu(null)} />}
 
       <div className="min-h-0 flex-1 overflow-y-auto" id="page-scroll">
-        <article className="page topic-page" key={`${props.name}:${props.opened}`}>
+        <article
+          ref={page}
+          className="page topic-page"
+          key={`${props.name}:${props.opened}`}
+        >
           <p className="text-2xs text-muted-foreground">{t("Topic")}</p>
           <h2 className="topic-title">{props.name}</h2>
           <About
@@ -361,7 +377,7 @@ export function TopicPage(props: TopicPageProps) {
           )}
           {grouping === "source" ? (
             contents.sources.map(({ item, highlights }) => (
-              <section key={item.path} className="mt-4">
+              <section key={item.path} className="mt-4" data-source={item.path}>
                 <div className="flex items-center gap-2 text-[13px]">
                   <KindIcon
                     kind={item.kind}
@@ -408,7 +424,7 @@ export function TopicPage(props: TopicPageProps) {
                 </section>
               ))}
               {withoutHighlights.map(({ item }) => (
-                <section key={item.path} className="mt-4">
+                <section key={item.path} className="mt-4" data-source={item.path}>
                   <div className="flex items-center gap-2 text-[13px]">
                     <KindIcon
                       kind={item.kind}

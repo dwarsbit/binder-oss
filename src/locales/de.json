@@ -30,6 +30,8 @@
   "Another list has this name.": "Eine andere Liste hat diesen Namen.",
   "{name} copy": "{name} Kopie",
   "Another topic has this name.": "Ein anderes Thema hat diesen Namen.",
+  "Source": "Quelle",
+  "On topic": "Zum Thema",
   "Your notes on this topic": "Deine Notizen zu diesem Thema",
   "What your sources say": "Was deine Quellen sagen",
   "Notes and thoughts": "Notizen und Gedanken",
@@ -53,6 +55,7 @@
   "a source": "eine Quelle",
   "Back to the item": "Zurück zum Eintrag",
   "Show the sidebar": "Seitenleiste anzeigen",
+  "Ask about {topic}": "Zu {topic} fragen",
   "Reading {title}": "{title} lesen",
   "· {count} more": {
     "one": "· {count} weiterer",
@@ -161,6 +164,12 @@
   "A free PDF of “{title}”": "Ein freies PDF von „{title}“",
   "Saved to the item.": "Beim Eintrag gespeichert.",
   "Save to the item": "Beim Eintrag speichern",
+  "Topics for {count} highlights and items": {
+    "one": "Themen für {count} Markierung oder Eintrag",
+    "other": "Themen für {count} Markierungen und Einträge"
+  },
+  "Topics added.": "Themen hinzugefügt.",
+  "Add topics": "Themen hinzufügen",
   "Read {count} sources in the background": {
     "one": "{count} Quelle im Hintergrund lesen",
     "other": "{count} Quellen im Hintergrund lesen"
@@ -533,6 +542,7 @@
   "Sidebar width": "Breite der Seitenleiste",
   "Drag to resize": "Ziehen, um die Größe zu ändern",
   "Topic name": "Name des Themas",
+  "All topics side by side": "Alle Themen nebeneinander",
   "New topic": "Neues Thema",
   "Gather what your sources say on each theme of your question.": "Sammle, was deine Quellen zu jedem Thema deiner Frage sagen.",
   "Binder": "Binder",
@@ -572,6 +582,13 @@
   "Take off the topic {name}": "Das Thema {name} entfernen",
   "Take off topic": "Thema entfernen",
   "Add a topic": "Thema hinzufügen",
+  "{count} topics": {
+    "one": "{count} Thema",
+    "other": "{count} Themen"
+  },
+  "No source is on a topic yet. Put highlights on topics in the reader, and they show here side by side.": "Noch keine Quelle zu einem Thema. Ordne im Leser Markierungen Themen zu, dann stehen sie hier nebeneinander.",
+  "No topics in this binder yet. Add one with + next to Topics.": "Noch keine Themen in diesem Binder. Füge eines mit + neben Themen hinzu.",
+  "Click a count to see those highlights, or a topic to open it.": "Klicke auf eine Zahl, um diese Markierungen zu sehen, oder auf ein Thema, um es zu öffnen.",
   "The binder couldn't be saved. Try again.": "Der Binder konnte nicht gespeichert werden. Versuch es noch einmal.",
   "New binder · Binder": "Neuer Binder · Binder",
   "Your binders are on <0>the Scholarkit home</0>.": "Deine Binder findest du auf der <0>Scholarkit-Startseite</0>.",
@@ -607,6 +624,7 @@
   "Set up the assistant in Settings to ask.": "Richte den Assistenten in den Einstellungen ein, um zu fragen.",
   "Selection": "Auswahl",
   "Selection, page {page}": "Auswahl, Seite {page}",
+  "What do my sources say about {topic}?": "Was sagen meine Quellen zu {topic}?",
   "You can read this binder, but not change it.": "Du kannst diesen Binder lesen, aber nicht ändern.",
   "Summary": "Zusammenfassung",
   "Read closely": "Genau lesen",
@@ -634,6 +652,9 @@
   "Proposed properties for “{title}”": "Hat Eigenschaften für „{title}“ vorgeschlagen",
   "Proposed a note: {title}": "Hat eine Notiz vorgeschlagen: {title}",
   "Proposed highlights in “{title}”": "Hat Markierungen in „{title}“ vorgeschlagen",
+  "Listed the topics": "Hat die Themen aufgelistet",
+  "Read the topic “{name}”": "Hat das Thema „{name}“ gelesen",
+  "Proposed topics": "Hat Themen vorgeschlagen",
   "Proposed reading in the background": "Hat Lesen im Hintergrund vorgeschlagen",
   "Searched papers for “{query}”": "Hat Artikel zu „{query}“ gesucht",
   "Looked up “{title}”": "Hat „{title}“ nachgeschlagen",
@@ -642,6 +663,7 @@
   "Reading an item…": "Liest einen Eintrag…",
   "Searching your sources…": "Durchsucht deine Quellen…",
   "Reading a source…": "Liest eine Quelle…",
+  "Reading the topics…": "Die Themen lesen…",
   "Checking a quote…": "Prüft ein Zitat…",
   "Searching papers…": "Sucht Artikel…",
   "Looking it up…": "Schlägt es nach…",

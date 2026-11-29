@@ -345,6 +345,70 @@ button.chip:hover {
   width: auto;
   font-weight: 400;
 }
+.topics-overview {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+}
+.topics-overview th,
+.topics-overview td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: middle;
+}
+.topics-overview th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--card);
+  font-size: 12px;
+  font-weight: 600;
+}
+.topics-overview th:not(:first-child),
+.topics-overview td:not(:first-child) {
+  width: 150px;
+  max-width: 150px;
+}
+.topics-overview tbody tr:hover td {
+  background: var(--muted);
+}
+.overview-count,
+.overview-on {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.overview-count {
+  background: var(--tint-soft);
+  color: var(--tint-foreground);
+  font-weight: 500;
+}
+.overview-on {
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+.overview-count:hover,
+.overview-on:hover {
+  box-shadow: 0 0 0 1px var(--tint-edge);
+}
+.topic-source-focus {
+  animation: topic-focus 1.6s ease-out;
+  border-radius: 8px;
+}
+@keyframes topic-focus {
+  from {
+    background: var(--tint-soft);
+  }
+  to {
+    background: transparent;
+  }
+}
 .topic-chip-small {
   height: 18px;
   padding: 0 6px;

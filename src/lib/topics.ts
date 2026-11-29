@@ -349,3 +349,58 @@ export function topicMarkdown(
     );
   return `${out.join("\n\n")}\n`;
 }
+
+/** What a source has on one topic: its highlights on it, and whether it is on it as a whole. */
+export interface OverviewCell {
+  highlights: number;
+  onItem: boolean;
+}
+
+/** A source in the overview: what it has on each topic, in the topics' order. */
+export interface OverviewRow {
+  item: Item;
+  cells: OverviewCell[];
+}
+
+/** The sources on any of these topics, each with what it has on each: the overview's rows. */
+export function topicOverview(
+  project: Project,
+  items: Item[],
+  names: string[],
+): OverviewRow[] {
+  const marks = highlightsBy(project, items);
+  const rows: OverviewRow[] = [];
+  for (const item of items) {
+    if (isOwnWriting(item.kind)) continue;
+    const highlights = marks.get(item.path) ?? [];
+    const cells = names.map((name) => ({
+      highlights: highlights.filter((h) => h.topics?.includes(name)).length,
+      onItem: item.topics.includes(name),
+    }));
+    if (cells.some((cell) => cell.highlights > 0 || cell.onItem))
+      rows.push({ item, cells });
+  }
+  return rows.sort((a, b) => sourceOrder(a.item, b.item));
+}
+
+/** The overview as a Markdown table: a row for each source, a column for each topic. */
+export function overviewMarkdown(
+  names: string[],
+  rows: OverviewRow[],
+  words: { source: string; onTopic: string },
+): string {
+  const cell = (text: string) => text.replace(/\|/g, "\\|").replace(/\s+/g, " ");
+  const head = `| ${[words.source, ...names].map(cell).join(" | ")} |`;
+  const rule = `| ${["---", ...names.map(() => "---")].join(" | ")} |`;
+  const body = rows.map(({ item, cells }) => {
+    const who = [authorsShort(item.authors), item.year].filter(Boolean).join(" ");
+    const source = who ? `${item.title} (${who})` : item.title;
+    return `| ${[
+      cell(source),
+      ...cells.map((c) =>
+        c.highlights ? String(c.highlights) : c.onItem ? cell(words.onTopic) : "",
+      ),
+    ].join(" | ")} |`;
+  });
+  return `${[head, rule, ...body].join("\n")}\n`;
+}

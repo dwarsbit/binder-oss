@@ -355,6 +355,55 @@ function CardView({
           />
         </div>
       );
+    case "topics":
+      return (
+        <div className="assistant-card" data-state={state}>
+          <div className="assistant-card-head">
+            <span className="assistant-card-title">
+              {tn(
+                card.entries.length,
+                "Topics for {count} highlight or item",
+                "Topics for {count} highlights and items",
+              )}
+            </span>
+          </div>
+          <ul className="assistant-highlights">
+            {card.entries.map((entry, i) => (
+              <li key={i}>
+                <button
+                  type="button"
+                  className="assistant-link text-left"
+                  onClick={() => props.onOpenItem(entry.path)}
+                >
+                  {entry.title}
+                </button>
+                {entry.highlight && <span>“{entry.highlight.text}”</span>}
+                <span className="flex flex-wrap gap-1">
+                  {entry.topics.map((name) => (
+                    <span key={name} className="topic-chip topic-chip-small">
+                      {name}
+                    </span>
+                  ))}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <Foot
+            state={state}
+            note={card.note}
+            done={t("Topics added.")}
+            actions={[
+              dismiss,
+              {
+                label: t("Add topics"),
+                icon: "check",
+                primary: true,
+                onClick: () => void chat.accept(card),
+              },
+            ]}
+          />
+        </div>
+      );
     case "reading":
       return (
         <div className="assistant-card" data-state={state}>

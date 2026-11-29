@@ -2,6 +2,7 @@ import {
   FolderOpen,
   Inbox,
   Layers,
+  LayoutGrid,
   ListChecks,
   ListFilter,
   NotebookPen,
@@ -335,6 +336,21 @@ function Topics({
     <nav aria-label={t("Topics")} className="mt-3 flex flex-col gap-px">
       <h2 className="flex h-7 items-center pr-1 pl-2 text-2xs font-normal text-muted-foreground">
         <span className="flex-1">{t("Topics")}</span>
+        {topics.length > 0 && (
+          <button
+            type="button"
+            aria-label={t("All topics side by side")}
+            title={t("All topics side by side")}
+            aria-current={active === "topics" ? "page" : undefined}
+            onClick={() => onView({ kind: "topics" })}
+            className={cn(
+              "grid size-6 place-items-center rounded-md hover:bg-accent hover:text-foreground",
+              active === "topics" && "bg-accent text-tint-foreground",
+            )}
+          >
+            <LayoutGrid className={ICON} aria-hidden />
+          </button>
+        )}
         {onNewTopic && (
           <button
             type="button"

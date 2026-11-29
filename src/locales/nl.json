@@ -30,6 +30,8 @@
   "Another list has this name.": "Een andere lijst heeft deze naam.",
   "{name} copy": "{name} kopie",
   "Another topic has this name.": "Een ander thema heeft deze naam.",
+  "Source": "Bron",
+  "On topic": "Over het thema",
   "Your notes on this topic": "Je notities over dit thema",
   "What your sources say": "Wat je bronnen zeggen",
   "Notes and thoughts": "Notities en gedachten",
@@ -53,6 +55,7 @@
   "a source": "een bron",
   "Back to the item": "Terug naar het item",
   "Show the sidebar": "Zijbalk tonen",
+  "Ask about {topic}": "Vragen over {topic}",
   "Reading {title}": "{title} lezen",
   "· {count} more": {
     "one": "· nog {count}",
@@ -161,6 +164,12 @@
   "A free PDF of “{title}”": "Een gratis pdf van “{title}”",
   "Saved to the item.": "Bewaard bij het item.",
   "Save to the item": "Bewaar bij het item",
+  "Topics for {count} highlights and items": {
+    "one": "Thema’s voor {count} markering of item",
+    "other": "Thema’s voor {count} markeringen en items"
+  },
+  "Topics added.": "Thema’s toegevoegd.",
+  "Add topics": "Thema’s toevoegen",
   "Read {count} sources in the background": {
     "one": "Lees {count} bron op de achtergrond",
     "other": "Lees {count} bronnen op de achtergrond"
@@ -533,6 +542,7 @@
   "Sidebar width": "Breedte van de zijbalk",
   "Drag to resize": "Sleep om de grootte te wijzigen",
   "Topic name": "Naam van het thema",
+  "All topics side by side": "Alle thema’s naast elkaar",
   "New topic": "Nieuw thema",
   "Gather what your sources say on each theme of your question.": "Verzamel wat je bronnen zeggen over elk thema van je vraag.",
   "Binder": "Binder",
@@ -572,6 +582,13 @@
   "Take off the topic {name}": "Het thema {name} eraf halen",
   "Take off topic": "Thema eraf halen",
   "Add a topic": "Thema toevoegen",
+  "{count} topics": {
+    "one": "{count} thema",
+    "other": "{count} thema’s"
+  },
+  "No source is on a topic yet. Put highlights on topics in the reader, and they show here side by side.": "Nog geen bron over een thema. Zet in de lezer markeringen op thema’s, dan staan ze hier naast elkaar.",
+  "No topics in this binder yet. Add one with + next to Topics.": "Nog geen thema’s in deze binder. Voeg er een toe met + naast Thema’s.",
+  "Click a count to see those highlights, or a topic to open it.": "Klik op een aantal om die markeringen te zien, of op een thema om het te openen.",
   "The binder couldn't be saved. Try again.": "De binder kon niet worden opgeslagen. Probeer het opnieuw.",
   "New binder · Binder": "Nieuwe binder · Binder",
   "Your binders are on <0>the Scholarkit home</0>.": "Je binders staan op <0>de Scholarkit-startpagina</0>.",
@@ -607,6 +624,7 @@
   "Set up the assistant in Settings to ask.": "Stel de assistent in bij Instellingen om iets te vragen.",
   "Selection": "Selectie",
   "Selection, page {page}": "Selectie, pagina {page}",
+  "What do my sources say about {topic}?": "Wat zeggen mijn bronnen over {topic}?",
   "You can read this binder, but not change it.": "Je kunt deze binder lezen, maar niet wijzigen.",
   "Summary": "Samenvatting",
   "Read closely": "Aandachtig lezen",
@@ -634,6 +652,9 @@
   "Proposed properties for “{title}”": "Stelde eigenschappen voor “{title}” voor",
   "Proposed a note: {title}": "Stelde een notitie voor: {title}",
   "Proposed highlights in “{title}”": "Stelde markeringen in “{title}” voor",
+  "Listed the topics": "Somde de thema’s op",
+  "Read the topic “{name}”": "Las het thema “{name}”",
+  "Proposed topics": "Stelde thema’s voor",
   "Proposed reading in the background": "Stelde lezen op de achtergrond voor",
   "Searched papers for “{query}”": "Zocht artikelen voor “{query}”",
   "Looked up “{title}”": "Zocht “{title}” op",
@@ -642,6 +663,7 @@
   "Reading an item…": "Leest een item…",
   "Searching your sources…": "Doorzoekt je bronnen…",
   "Reading a source…": "Leest een bron…",
+  "Reading the topics…": "De thema’s lezen…",
   "Checking a quote…": "Controleert een citaat…",
   "Searching papers…": "Zoekt artikelen…",
   "Looking it up…": "Zoekt het op…",

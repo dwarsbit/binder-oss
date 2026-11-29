@@ -30,6 +30,8 @@
   "Another list has this name.": "Another list has this name.",
   "{name} copy": "{name} copy",
   "Another topic has this name.": "Another topic has this name.",
+  "Source": "Source",
+  "On topic": "On topic",
   "Your notes on this topic": "Your notes on this topic",
   "What your sources say": "What your sources say",
   "Notes and thoughts": "Notes and thoughts",
@@ -53,6 +55,7 @@
   "a source": "a source",
   "Back to the item": "Back to the item",
   "Show the sidebar": "Show the sidebar",
+  "Ask about {topic}": "Ask about {topic}",
   "Reading {title}": "Reading {title}",
   "· {count} more": {
     "one": "· {count} more",
@@ -161,6 +164,12 @@
   "A free PDF of “{title}”": "A free PDF of “{title}”",
   "Saved to the item.": "Saved to the item.",
   "Save to the item": "Save to the item",
+  "Topics for {count} highlights and items": {
+    "one": "Topics for {count} highlight or item",
+    "other": "Topics for {count} highlights and items"
+  },
+  "Topics added.": "Topics added.",
+  "Add topics": "Add topics",
   "Read {count} sources in the background": {
     "one": "Read {count} source in the background",
     "other": "Read {count} sources in the background"
@@ -533,6 +542,7 @@
   "Sidebar width": "Sidebar width",
   "Drag to resize": "Drag to resize",
   "Topic name": "Topic name",
+  "All topics side by side": "All topics side by side",
   "New topic": "New topic",
   "Gather what your sources say on each theme of your question.": "Gather what your sources say on each theme of your question.",
   "Binder": "Binder",
@@ -572,6 +582,13 @@
   "Take off the topic {name}": "Take off the topic {name}",
   "Take off topic": "Take off topic",
   "Add a topic": "Add a topic",
+  "{count} topics": {
+    "one": "{count} topic",
+    "other": "{count} topics"
+  },
+  "No source is on a topic yet. Put highlights on topics in the reader, and they show here side by side.": "No source is on a topic yet. Put highlights on topics in the reader, and they show here side by side.",
+  "No topics in this binder yet. Add one with + next to Topics.": "No topics in this binder yet. Add one with + next to Topics.",
+  "Click a count to see those highlights, or a topic to open it.": "Click a count to see those highlights, or a topic to open it.",
   "The binder couldn't be saved. Try again.": "The binder couldn't be saved. Try again.",
   "New binder · Binder": "New binder · Binder",
   "Your binders are on <0>the Scholarkit home</0>.": "Your binders are on <0>the Scholarkit home</0>.",
@@ -607,6 +624,7 @@
   "Set up the assistant in Settings to ask.": "Set up the assistant in Settings to ask.",
   "Selection": "Selection",
   "Selection, page {page}": "Selection, page {page}",
+  "What do my sources say about {topic}?": "What do my sources say about {topic}?",
   "You can read this binder, but not change it.": "You can read this binder, but not change it.",
   "Summary": "Summary",
   "Read closely": "Read closely",
@@ -634,6 +652,9 @@
   "Proposed properties for “{title}”": "Proposed properties for “{title}”",
   "Proposed a note: {title}": "Proposed a note: {title}",
   "Proposed highlights in “{title}”": "Proposed highlights in “{title}”",
+  "Listed the topics": "Listed the topics",
+  "Read the topic “{name}”": "Read the topic “{name}”",
+  "Proposed topics": "Proposed topics",
   "Proposed reading in the background": "Proposed reading in the background",
   "Searched papers for “{query}”": "Searched papers for “{query}”",
   "Looked up “{title}”": "Looked up “{title}”",
@@ -642,6 +663,7 @@
   "Reading an item…": "Reading an item…",
   "Searching your sources…": "Searching your sources…",
   "Reading a source…": "Reading a source…",
+  "Reading the topics…": "Reading the topics…",
   "Checking a quote…": "Checking a quote…",
   "Searching papers…": "Searching papers…",
   "Looking it up…": "Looking it up…",
