@@ -2144,6 +2144,12 @@ export const aiAppInfo = z.object({
   allBinders: z.boolean(),
   /** How many binders it may see when not all of them. */
   binders: z.number().int().nonnegative(),
+  /** The binders it may see when not all of them. */
+  binderIds: z.array(z.string()),
+  /** The app asked to add to binders, so the user may let it. */
+  askedWrite: z.boolean(),
+  /** Requests it made this UTC month. */
+  callsThisMonth: z.number().int().nonnegative(),
   createdAt: z.iso.datetime(),
   lastUsedAt: z.iso.datetime().nullable(),
 });
@@ -2156,5 +2162,20 @@ export const aiAppsResponse = z.object({
   address: z.string(),
   /** Connecting an AI app needs Plus or Pro. */
   planAllows: z.boolean(),
+  /** The binders the user can open, to choose from in Edit access. */
+  binders: z.array(aiAppBinder),
+  /** Requests today from all the account's AI apps, and how many the plan allows a UTC day. */
+  today: z.object({
+    calls: z.number().int().nonnegative(),
+    perDay: z.number().int().nonnegative(),
+  }),
 });
 export type AiAppsResponse = z.infer<typeof aiAppsResponse>;
+
+/** PATCH /api/ai-apps/:id: what a connected AI app may do from now on. */
+export const aiAppAccessRequest = z.object({
+  write: z.boolean(),
+  allBinders: z.boolean(),
+  binderIds: z.array(z.string().max(100)).max(500).default([]),
+});
+export type AiAppAccessRequest = z.input<typeof aiAppAccessRequest>;

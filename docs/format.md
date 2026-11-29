@@ -133,30 +133,30 @@ The front matter holds the item's properties, one line each. Binder
 writes them in this order and leaves out the ones without a value. Lines
 it doesn't know, such as your own properties, are kept as written.
 
-| Property         | Value                                                                                                                                            |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `title`          | The title. Without it, the file name is the title.                                                                                               |
-| `kind`           | What the item is: `article`, `book`, `chapter`, `webpage`, `lecture`, `slides`, `note`, `thought` or `file`. Without it, the item is a `note`.   |
-| `status`         | How far you are with it: `inbox`, `to-read`, `reading`, `processed` or `set-aside`. Notes have none.                                             |
-| `authors`        | The authors, each as “Family, Given”, or an organization by its name.                                                                            |
-| `year`           | The year it was published.                                                                                                                       |
-| `published-in`   | The journal, the book a chapter is in, the proceedings or the website.                                                                           |
-| `volume`         | The volume of the journal or series.                                                                                                             |
-| `issue`          | The issue of the journal.                                                                                                                        |
-| `pages`          | The pages of an article or chapter, as `45-67`.                                                                                                  |
-| `publisher`      | The publisher of a book or report.                                                                                                               |
-| `doi`            | The DOI, without `https://doi.org/`.                                                                                                             |
-| `isbn`           | The ISBN of a book.                                                                                                                              |
-| `arxiv`          | The arXiv ID of a preprint, as `1706.03762`, without its version.                                                                                |
-| `pmid`           | The PubMed ID of an article.                                                                                                                     |
-| `url`            | The address of a web page, or where the work is online.                                                                                          |
-| `file`           | The original file, as a path from the item's own folder. Binder names it after the item and keeps it next to it.                                 |
-| `zotero`         | The item in Zotero, as a `zotero://select/…` link that opens it there. `library` is the Zotero app's own library, `groups/<id>` a group library. |
-| `zotero-version` | The version of the Zotero item when Binder last read it, so Binder can tell when it changed.                                                     |
-| `tags`           | Tags, as a list.                                                                                                                                 |
-| `added`          | The date the item was added, as `YYYY-MM-DD`.                                                                                                    |
-| `added-by`       | Who added the item, by their name, in a binder shared with others. Binder writes it from 0.9 on, and shows it to the others.                     |
-| `assistant`      | `false` keeps the assistant away from this item: it doesn't read it or write about it.                                                           |
+| Property         | Value                                                                                                                                                                                                              |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `title`          | The title. Without it, the file name is the title.                                                                                                                                                                 |
+| `kind`           | What the item is: `article`, `book`, `chapter`, `webpage`, `lecture`, `slides`, `note`, `thought` or `file`. Without it, the item is a `note`.                                                                     |
+| `status`         | How far you are with it: `inbox`, `to-read`, `reading`, `processed` or `set-aside`. Notes have none.                                                                                                               |
+| `authors`        | The authors, each as “Family, Given”, or an organization by its name.                                                                                                                                              |
+| `year`           | The year it was published.                                                                                                                                                                                         |
+| `published-in`   | The journal, the book a chapter is in, the proceedings or the website.                                                                                                                                             |
+| `volume`         | The volume of the journal or series.                                                                                                                                                                               |
+| `issue`          | The issue of the journal.                                                                                                                                                                                          |
+| `pages`          | The pages of an article or chapter, as `45-67`.                                                                                                                                                                    |
+| `publisher`      | The publisher of a book or report.                                                                                                                                                                                 |
+| `doi`            | The DOI, without `https://doi.org/`.                                                                                                                                                                               |
+| `isbn`           | The ISBN of a book.                                                                                                                                                                                                |
+| `arxiv`          | The arXiv ID of a preprint, as `1706.03762`, without its version.                                                                                                                                                  |
+| `pmid`           | The PubMed ID of an article.                                                                                                                                                                                       |
+| `url`            | The address of a web page, or where the work is online.                                                                                                                                                            |
+| `file`           | The original file, as a path from the item's own folder. Binder names it after the item and keeps it next to it.                                                                                                   |
+| `zotero`         | The item in Zotero, as a `zotero://select/…` link that opens it there. `library` is the Zotero app's own library, `groups/<id>` a group library.                                                                   |
+| `zotero-version` | The version of the Zotero item when Binder last read it, so Binder can tell when it changed.                                                                                                                       |
+| `tags`           | Tags, as a list.                                                                                                                                                                                                   |
+| `added`          | The date the item was added, as `YYYY-MM-DD`.                                                                                                                                                                      |
+| `added-by`       | Who added the item, by their name, in a binder shared with others. Binder writes it from 0.9 on, and shows it to the others. An AI app that adds an item through Scholarkit writes its own name, such as `Claude`. |
+| `assistant`      | `false` keeps the assistant away from this item: it doesn't read it or write about it.                                                                                                                             |
 
 The body is your notes on the item, in Markdown, written in Binder's
 blocks. A note or a thought has no source: its body is the note.
