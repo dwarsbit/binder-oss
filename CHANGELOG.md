@@ -6,6 +6,7 @@
 - **Settings** is one window with a list of sections, the same as in Polemic and Cursive: General, Appearance, Assistant, Sources and Updates, then **Paper search** under Binder. Search at the top finds a setting in any section. Switches replace the checkboxes, and the window closes with × or Escape. **Settings** in Add to binder opens on the section you need. On a phone or a narrow window, the list of sections comes first and a section opens over it.
 - Choose **Light**, **Dark** or **System** in **Settings**, under **Appearance**. Binder follows your system until you pick one, and remembers your choice on each device.
 - **Settings** has an **Account** section, with the same card as the avatar menu: who is signed in, your plan and its usage, syncing the open binder, **Upgrade**, **Manage account** and **Sign out**. Signed out in the desktop app, it signs you in.
+- **Related** on a paper opens a panel at the right with the research around it, from OpenAlex: **Similar** papers closest to it in meaning, the **References** it cites and the papers it's **Cited by**, most cited or newest first. **Add** puts a paper in your inbox, and **Open in Connected Papers** shows its graph there. Related research comes with Plus and Pro.
 
 ## 0.9.0 (2026-11-29)
 

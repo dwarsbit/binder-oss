@@ -6,6 +6,7 @@ import {
   ChevronUp,
   ExternalLink,
   FileDown,
+  Network,
   Trash2,
   X,
 } from "lucide-react";
@@ -89,6 +90,9 @@ const READ_BUTTON =
 
 const LINK_BUTTON =
   "inline-flex h-6 flex-none items-center gap-1 rounded-[5px] px-1.5 text-xs font-medium text-tint-foreground hover:bg-tint-soft";
+
+const RELATED_BUTTON =
+  "inline-flex h-6 flex-none items-center gap-1.5 rounded-[5px] border bg-card px-2 text-xs font-medium text-foreground hover:bg-muted";
 
 /** Tags as chips, with a field that adds one. */
 function Tags({
@@ -322,6 +326,9 @@ export interface ItemViewProps {
   onOpenLink: (url: string) => void;
   /** Opens the item's file in the reader; absent when it can't be read there. */
   onRead?: () => void;
+  /** Shows or hides related research for the item; absent when it has no ID to look up. */
+  onRelated?: () => void;
+  relatedOpen?: boolean;
   /** Keeps the text of the item's web page; absent where the app can't fetch it. */
   onKeep?: () => void;
   keeping?: boolean;
@@ -406,6 +413,20 @@ export function ItemView({ focusRef, focusEndRef, titleRef, ...props }: ItemView
           </button>
         )}
         <span className="flex-1" />
+        {props.onRelated && (
+          <button
+            type="button"
+            className={cn(
+              RELATED_BUTTON,
+              props.relatedOpen && "border-tint-edge bg-tint-soft text-tint-foreground",
+            )}
+            aria-pressed={Boolean(props.relatedOpen)}
+            onClick={props.onRelated}
+          >
+            <Network className="size-3.5" aria-hidden />
+            {t("Related")}
+          </button>
+        )}
         {props.onRead && (
           <button type="button" className={READ_BUTTON} onClick={props.onRead}>
             <BookOpen className="size-3.5" aria-hidden />

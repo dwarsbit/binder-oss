@@ -1,5 +1,9 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { OpenAccessResponse } from "@scholarkit/contracts";
+import type {
+  OpenAccessResponse,
+  RelatedQuery,
+  RelatedResponse,
+} from "@scholarkit/contracts";
 import {
   AccountServer,
   ServerError,
@@ -73,6 +77,24 @@ export class BinderServer extends AccountServer {
       if (error instanceof ServerError && error.status === 404) return [];
       throw error;
     }
+  }
+
+  /**
+   * Related research for one paper (Plus and Pro): the papers like it, the papers it cites or
+   * the papers that cite it, as the server finds them at OpenAlex.
+   */
+  related(query: RelatedQuery): Promise<RelatedResponse> {
+    const params = new URLSearchParams({
+      kind: query.kind,
+      idKind: query.idKind,
+      id: query.id,
+      page: String(query.page),
+      sort: query.sort,
+    });
+    return this.call<RelatedResponse>(
+      "GET",
+      `/api/lookup/related?${params.toString()}`,
+    );
   }
 
   /** Fetches a web address on the server. Same origin only, signed in by the session cookie. */

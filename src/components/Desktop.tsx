@@ -142,6 +142,7 @@ async function openSession(dir: string, signedIn: boolean): Promise<Session> {
       ...store,
       openAccessPdfs: (doi) => server.openAccessPdfs(doi),
       searchPapers: (q) => server.searchPapers(q),
+      related: (query) => server.related(query),
       paperSearchAccess: () => server.paperSearchAccess(),
       openAlexKey: openAlexKeyOf(server),
       assistantTurn: desktopTurn,

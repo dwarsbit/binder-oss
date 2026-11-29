@@ -208,6 +208,12 @@ import {
   type AssistantProps,
 } from "@/components/Assistant";
 import { keepPage } from "@/lib/webpage";
+import { RelatedPanel } from "@/components/RelatedPanel";
+import {
+  connectedPapersUrl,
+  inBinder as paperInBinder,
+  relatedIdOf,
+} from "@/lib/related";
 import { authorsOf, openEpub } from "@/lib/epub";
 import { clipHighlights, sameUrl, subscribeClips } from "@/lib/clipper";
 import type { ClipPayload } from "@scholarkit/contracts";
@@ -367,6 +373,8 @@ export default function App({
   /** The settings section on show, or null while the settings are closed. */
   const [settings, setSettings] = useState<string | null>(null);
   const [searching, setSearching] = useState<string | null>(null);
+  /** Related research shows beside the open item, in the dock's place. */
+  const [related, setRelated] = useState(false);
   const [finding, setFinding] = useState<{ text: string; replace: boolean } | null>(
     null,
   );
@@ -1303,6 +1311,10 @@ export default function App({
       }),
   );
   const chatState = useChat(chat);
+  // The assistant's dock and related research share the third column: the newer one shows.
+  useEffect(() => {
+    if (chatState.dockShown) setRelated(false);
+  }, [chatState.dockShown]);
   // The text of sources the search index hasn't read yet, read once.
   const readTexts = useRef(new Map<string, Promise<string[]>>());
   useEffect(() => {
@@ -2222,6 +2234,8 @@ export default function App({
   );
 
   const itemLookup = item ? lookupOf(item.doi) : null;
+  const relatedId = item && store.related ? relatedIdOf(item) : null;
+  const relatedShown = related && relatedId !== null && item !== null;
   const itemDoi = itemLookup?.kind === "doi" ? itemLookup.id : null;
   const itemView = item && source !== null && (
     <div className="contents" onClickCapture={(event) => followPlace(event, item.path)}>
@@ -2248,6 +2262,15 @@ export default function App({
         }}
         onOpenFile={openFile}
         onOpenLink={openExternal}
+        onRelated={
+          relatedId
+            ? () => {
+                if (!related) chat.hide();
+                setRelated(!related);
+              }
+            : undefined
+        }
+        relatedOpen={relatedShown}
         onRead={
           item.file && isReadable(item.file) && fileSet.has(item.file)
             ? () => readSource(item.path)
@@ -2501,7 +2524,7 @@ export default function App({
       className={cn(
         "app",
         navOpen && "nav-open",
-        docked && chatState.dockShown && "has-dock",
+        ((docked && chatState.dockShown) || relatedShown) && "has-dock",
       )}
       style={{ "--sidebar-width": `${sidebarWidth}px` } as React.CSSProperties}
     >
@@ -2782,6 +2805,25 @@ export default function App({
         {!docked && <AssistantFloatingLayer {...assistantProps} />}
       </main>
       {docked && <AssistantDock {...assistantProps} />}
+      {relatedShown && item && relatedId && store.related && (
+        <aside className="assistant-dock">
+          <RelatedPanel
+            key={`${relatedId.idKind}:${relatedId.id}`}
+            paper={{
+              ...relatedId,
+              title: item.title,
+              connectedPapers: connectedPapersUrl({ doi: item.doi, title: item.title }),
+            }}
+            load={(query) => store.related!({ ...relatedId, ...query })}
+            inBinder={(paper) => paperInBinder(items, paper)}
+            onAdd={(paper) => addPaper(paper, false)}
+            onOpenLink={openExternal}
+            onPlans={onPlans}
+            onClose={() => setRelated(false)}
+            readOnly={Boolean(readOnly)}
+          />
+        </aside>
+      )}
       <AssistantMenuLayer
         chat={chat}
         docked={docked}

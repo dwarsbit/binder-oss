@@ -1878,6 +1878,37 @@ export const paperSearchAccessResponse = z.object({
 });
 export type PaperSearchAccessResponse = z.infer<typeof paperSearchAccessResponse>;
 
+// Related research (Binder, Plus and Pro): for one paper, the papers like it, the papers it
+// cites and the papers that cite it, from OpenAlex through our API (apps/api/src/related.ts).
+
+export const relatedKind = z.enum(["similar", "references", "cited-by"]);
+export type RelatedKind = z.infer<typeof relatedKind>;
+
+/** GET /api/lookup/related: the paper by its DOI, PubMed ID or OpenAlex ID. */
+export const relatedQuery = z.object({
+  kind: relatedKind,
+  idKind: z.enum(["doi", "pubmed", "openalex"]),
+  id: z.string().trim().min(1).max(300),
+  /** From 1. References and Cited by come 25 at a time. */
+  page: z.coerce.number().int().min(1).max(40).default(1),
+  /** Cited by only: most cited first, or newest first. */
+  sort: z.enum(["cited", "newest"]).default("cited"),
+});
+export type RelatedQuery = z.infer<typeof relatedQuery>;
+
+export const relatedResponse = z.object({
+  works: z.array(foundPaper),
+  /** How many each tab holds, from the paper's OpenAlex record. */
+  counts: z.object({
+    similar: z.number().int().nonnegative(),
+    references: z.number().int().nonnegative(),
+    citedBy: z.number().int().nonnegative(),
+  }),
+  /** Another page follows. */
+  more: z.boolean(),
+});
+export type RelatedResponse = z.infer<typeof relatedResponse>;
+
 // Citing from binders: Cursive, Polemic and Binder's notes search the works in the binders of
 // the signed-in account (its own and those shared with it), read on the server from the binders'
 // documents (apps/api/src/binders.ts). Every plan.
