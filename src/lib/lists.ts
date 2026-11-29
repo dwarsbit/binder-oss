@@ -4,7 +4,7 @@ import {
   parseProperties,
   type Property,
 } from "@scholarkit/editor/lib/properties";
-import { FORMAT, type Item, type Kind, type Status } from "./binder";
+import { FIRST_FORMAT, type Item, type Kind, type Status } from "./binder";
 import { t } from "@scholarkit/i18n";
 
 /**
@@ -15,6 +15,8 @@ export interface Filters {
   status?: Status[];
   kind?: Kind[];
   tags?: string[];
+  /** On one of these topics: the item, or one of its highlights. */
+  topics?: string[];
   yearFrom?: number;
   yearTo?: number;
   /** Added in the last so many days, counting today. */
@@ -34,6 +36,7 @@ export const FILTERS: Filter[] = [
   "status",
   "kind",
   "tags",
+  "topics",
   "yearFrom",
   "yearTo",
   "addedWithin",
@@ -47,6 +50,7 @@ const KEYS: Record<Filter, string> = {
   status: "status",
   kind: "kind",
   tags: "tags",
+  topics: "topics",
   yearFrom: "year-from",
   yearTo: "year-to",
   addedWithin: "added-within",
@@ -130,6 +134,7 @@ function readList(lines: string[]): SavedList | null {
     status: words(get(KEYS.status)) as Status[] | undefined,
     kind: words(get(KEYS.kind)) as Kind[] | undefined,
     tags: words(get(KEYS.tags)),
+    topics: words(get(KEYS.topics)),
     yearFrom: number(get(KEYS.yearFrom)),
     yearTo: number(get(KEYS.yearTo)),
     addedWithin: number(get(KEYS.addedWithin)),
@@ -202,7 +207,7 @@ export function writeLists(source: string | undefined, lists: SavedList[]): stri
   const page = readPage(source ?? "");
   let lines = page.properties ? page.properties.split(/\r?\n/) : [];
   if (!lines.some((line) => /^binder:/.test(line)))
-    lines = [`binder: ${FORMAT}`, ...lines];
+    lines = [`binder: ${FIRST_FORMAT}`, ...lines];
   const block = lists.length ? ["lists:", ...lists.flatMap(writeList)] : ["lists: []"];
   const found = findLists(lines);
   if (found) {
@@ -231,6 +236,13 @@ export function inList(item: Item, list: SavedList, today = new Date()): boolean
     return false;
   if (f.kind?.length && !f.kind.includes(item.kind)) return false;
   if (f.tags?.length && !f.tags.some((tag) => item.tags.includes(tag))) return false;
+  if (
+    f.topics?.length &&
+    !f.topics.some(
+      (topic) => item.topics.includes(topic) || item.highlightTopics.includes(topic),
+    )
+  )
+    return false;
   if (f.yearFrom !== undefined || f.yearTo !== undefined) {
     const year = Number.parseInt(item.year, 10);
     if (!Number.isFinite(year)) return false;

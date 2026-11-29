@@ -1,9 +1,9 @@
 use tauri_plugin_dialog::DialogExt;
 
-/// The extensions an export may be saved with.
-const EXTENSIONS: [&str; 3] = ["bib", "ris", "json"];
+/// The extensions an export may be saved with: references, and a topic as Markdown.
+const EXTENSIONS: [&str; 4] = ["bib", "ris", "json", "md"];
 
-/// Saves exported references where the reader picks, in the system's
+/// Saves exported references, or a topic, where the reader picks, in the system's
 /// save dialog. The page names the file and its text; only the dialog
 /// chooses where it goes, so the window can't write anywhere else.
 /// Gives false when the reader cancels.
@@ -21,7 +21,7 @@ pub async fn export_save(
     let picked = app
         .dialog()
         .file()
-        .set_title("Export references")
+        .set_title("Export")
         .set_file_name(&name)
         .add_filter(&format, &[extension.as_str()])
         .blocking_save_file();

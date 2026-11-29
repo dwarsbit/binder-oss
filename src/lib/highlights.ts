@@ -33,6 +33,8 @@ export interface Highlight {
   page: number | null;
   /** The highlighted text, on one line. */
   text: string;
+  /** The topics it is on, by name; absent or empty when none. */
+  topics?: string[];
 }
 
 /** The highlights file next to an item, and whether a path is one. */
@@ -44,7 +46,11 @@ export const itemPathOfHighlights = (path: string) =>
   path.replace(/\.highlights\.md$/i, ".md");
 
 const LINE =
-  /^[-*] \*\*([A-Za-z]+)\*\*(?: · (?:p|ch)\. (\d+))? · “(.*)” \^([A-Za-z0-9]+)\s*$/;
+  /^[-*] \*\*([A-Za-z]+)\*\*(?: · (?:p|ch)\. (\d+))? · “(.*)”(?: · ((?:\[\[[^\]]+\]\][ \t]*)+))? \^([A-Za-z0-9]+)\s*$/;
+
+/** The topics at the end of a highlight's line: `[[Recall]] [[Reading on screen]]`. */
+const topicsOfLinks = (links: string | undefined) =>
+  links ? [...links.matchAll(/\[\[([^\]]+)\]\]/g)].map((link) => link[1].trim()) : [];
 
 /** How a source counts its places: pages in a PDF, chapters in an EPUB. */
 export type Unit = "page" | "chapter";
@@ -77,11 +83,13 @@ export function readHighlightLines(markdown: string): {
     const found = LINE.exec(line);
     const category = found?.[1].toLowerCase() as Category | undefined;
     if (found && category && CATEGORIES.some((entry) => entry.id === category)) {
+      const topics = topicsOfLinks(found[4]);
       highlights.push({
-        id: found[4],
+        id: found[5],
         category,
         page: found[2] ? Number(found[2]) : null,
         text: found[3],
+        ...(topics.length ? { topics } : {}),
       });
     } else if (line.trim()) {
       other.push(line);
@@ -92,7 +100,9 @@ export function readHighlightLines(markdown: string): {
 
 /** A highlight as a line of its file. */
 export const highlightLine = (h: Highlight, unit: Unit = "page") =>
-  `- **${fileLabel(h.category)}**${h.page ? ` · ${placeMark(unit, h.page)}` : ""} · “${oneLine(h.text)}” ^${h.id}`;
+  `- **${fileLabel(h.category)}**${h.page ? ` · ${placeMark(unit, h.page)}` : ""} · “${oneLine(h.text)}”${
+    h.topics?.length ? ` · ${h.topics.map((topic) => `[[${topic}]]`).join(" ")}` : ""
+  } ^${h.id}`;
 
 /** The highlights file for an item, keeping the lines Binder doesn't read. */
 export function writeHighlights(

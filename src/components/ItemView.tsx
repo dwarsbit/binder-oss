@@ -29,6 +29,7 @@ import {
 import { READING } from "@/lib/items";
 import { KindIcon } from "./KindIcon";
 import { StatusDot } from "./StatusDot";
+import { TopicField } from "./TopicPicker";
 import { t } from "@scholarkit/i18n";
 
 /** A text property, changed when the field is left or Enter is pressed. */
@@ -337,6 +338,9 @@ export interface ItemViewProps {
   readOnly?: boolean;
   /** Who added the item, when it was someone else in a shared binder. */
   addedBy?: string;
+  /** Every topic in the binder, for the item's own. */
+  topics: string[];
+  onOpenTopic: (topic: string) => void;
   /** What the assistant wrote about the item, between its details and the notes. */
   assistant?: React.ReactNode;
   backlinks: Backlink[];
@@ -592,6 +596,23 @@ export function ItemView({ focusRef, focusEndRef, titleRef, ...props }: ItemView
                     <ExternalLink className="size-3" aria-hidden />
                     {t("Open")}
                   </button>
+                </dd>
+              </>
+            )}
+            {(!props.readOnly || item.topics.length > 0) && (
+              <>
+                <dt>{t("Topics")}</dt>
+                <dd>
+                  <TopicField
+                    chosen={item.topics}
+                    topics={props.topics}
+                    onChange={
+                      props.readOnly
+                        ? undefined
+                        : (topics) => props.onChange({ topics })
+                    }
+                    onOpen={props.onOpenTopic}
+                  />
                 </dd>
               </>
             )}

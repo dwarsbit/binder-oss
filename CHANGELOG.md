@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.0 (unreleased)
+
+- **Topics** gather what your sources say on each theme of your research question. Make one with **+** next to **Topics** in the sidebar, then put highlights on it with **+ Topic** on their cards, and whole sources, notes and thoughts in their **Topics** field. A topic's page holds your notes on it, its highlights by source with **Add to notes** on each, and your notes and thoughts on it. **Export…** saves a topic as one Markdown file with the works it quotes. Lists can filter on topics. A binder with topics opens read-only in older versions of Binder; see [the binder format](docs/format.md).
+
 ## 0.9.0 (2026-11-29)
 
 - **Share** a binder in your account, at the top right: invite people by email to edit it or to read it, change their role, or remove them. Inviting comes with Pro; the people you invite can be on any plan, and what they add counts toward your storage. In the desktop app, a binder syncs with your account first. Someone who can read a binder sees its items, sources, highlights and notes, and changes nothing. In a shared binder, an item someone else added says who did, under **Added by**. See [the binder format](docs/format.md).

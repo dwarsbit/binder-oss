@@ -9,12 +9,21 @@ import { t, tn } from "@scholarkit/i18n";
 
 /** A chip in the filter bar: one filter, or the year's two. */
 type Group =
-  "status" | "kind" | "tags" | "year" | "added" | "file" | "author" | "publishedIn";
+  | "status"
+  | "kind"
+  | "tags"
+  | "topics"
+  | "year"
+  | "added"
+  | "file"
+  | "author"
+  | "publishedIn";
 
 const GROUPS: Group[] = [
   "status",
   "kind",
   "tags",
+  "topics",
   "year",
   "added",
   "file",
@@ -27,6 +36,7 @@ const groupLabel = (group: Group) =>
     status: t("Status"),
     kind: t("Kind"),
     tags: t("Tag"),
+    topics: t("Topic"),
     year: t("Year"),
     added: t("Added"),
     file: t("File"),
@@ -39,6 +49,7 @@ const KEYS_OF: Record<Group, Array<keyof Filters>> = {
   status: ["status"],
   kind: ["kind"],
   tags: ["tags"],
+  topics: ["topics"],
   year: ["yearFrom", "yearTo"],
   added: ["addedWithin"],
   file: ["hasFile"],
@@ -74,6 +85,8 @@ function valueOf(group: Group, filters: Filters): string {
       return names(KINDS, filters.kind);
     case "tags":
       return (filters.tags ?? []).join(", ");
+    case "topics":
+      return (filters.topics ?? []).join(", ");
     case "year": {
       const { yearFrom: from, yearTo: to } = filters;
       if (from !== undefined && to !== undefined)
@@ -241,11 +254,13 @@ function Editor({
   group,
   filters,
   tags,
+  topics,
   onChange,
 }: {
   group: Group;
   filters: Filters;
   tags: string[];
+  topics: string[];
   onChange: (filters: Filters) => void;
 }) {
   const toggle = <T extends string>(list: T[] | undefined, value: T): T[] =>
@@ -292,6 +307,26 @@ function Editor({
       ) : (
         <p className="px-2 py-1.5 text-xs text-muted-foreground">
           {t("No tags in this binder yet.")}
+        </p>
+      );
+    case "topics":
+      return topics.length ? (
+        <div className="max-h-72 overflow-y-auto">
+          {topics.map((topic) => (
+            <Option
+              key={topic}
+              on={filters.topics?.includes(topic) ?? false}
+              onClick={() =>
+                onChange({ ...filters, topics: toggle(filters.topics, topic) })
+              }
+            >
+              {topic}
+            </Option>
+          ))}
+        </div>
+      ) : (
+        <p className="px-2 py-1.5 text-xs text-muted-foreground">
+          {t("No topics in this binder yet.")}
         </p>
       );
     case "year":
@@ -343,6 +378,7 @@ function Editor({
 export function FilterBar({
   list,
   tags,
+  topics,
   onChange,
   onRename,
   onDuplicate,
@@ -351,6 +387,8 @@ export function FilterBar({
   list: SavedList;
   /** Every tag in the binder. */
   tags: string[];
+  /** Every topic in the binder. */
+  topics: string[];
   onChange: (filters: Filters) => void;
   onRename: () => void;
   onDuplicate: () => void;
@@ -409,7 +447,13 @@ export function FilterBar({
           </span>
           {open === group && (
             <Popover onClose={close}>
-              <Editor group={group} filters={filters} tags={tags} onChange={onChange} />
+              <Editor
+                group={group}
+                filters={filters}
+                tags={tags}
+                topics={topics}
+                onChange={onChange}
+              />
             </Popover>
           )}
         </span>
@@ -476,23 +520,27 @@ export function FilterBar({
   );
 }
 
-/** The list's name over its items, which a click renames. Rejects with why not. */
+/** The list's name over its items, which a click renames. Rejects with why not. A topic's name too. */
 export function ListName({
   name,
   renaming,
   onRenaming,
   onRename,
+  renameLabel = t("Rename list"),
+  fieldLabel = t("List name"),
 }: {
   name: string;
   renaming: boolean;
   onRenaming: (renaming: boolean) => void;
   onRename: (name: string) => void;
+  renameLabel?: string;
+  fieldLabel?: string;
 }) {
   if (!renaming) {
     return (
       <button
         type="button"
-        title={t("Rename list")}
+        title={renameLabel}
         onClick={() => onRenaming(true)}
         className="-mx-1 h-7 min-w-0 truncate rounded-md px-1 text-sm font-semibold hover:bg-accent"
       >
@@ -500,16 +548,25 @@ export function ListName({
       </button>
     );
   }
-  return <NameField name={name} onRenaming={onRenaming} onRename={onRename} />;
+  return (
+    <NameField
+      name={name}
+      label={fieldLabel}
+      onRenaming={onRenaming}
+      onRename={onRename}
+    />
+  );
 }
 
 /** The field a list's name is typed in, with what is wrong with it. */
 function NameField({
   name,
+  label,
   onRenaming,
   onRename,
 }: {
   name: string;
+  label: string;
   onRenaming: (renaming: boolean) => void;
   onRename: (name: string) => void;
 }) {
@@ -530,7 +587,7 @@ function NameField({
       <input
         autoFocus
         value={draft}
-        aria-label={t("List name")}
+        aria-label={label}
         aria-invalid={problem !== null}
         maxLength={80}
         onFocus={(event) => event.target.select()}

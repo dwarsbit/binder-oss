@@ -270,6 +270,87 @@ button.chip:hover {
   color: var(--tint-foreground);
 }
 
+/* ---------- Topics ---------- */
+.topic-chip,
+.topic-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.topic-chip {
+  background: var(--tint-soft);
+  color: var(--tint-foreground);
+}
+.topic-chip button:enabled:first-child:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.topic-add {
+  color: var(--muted-foreground);
+}
+.topic-add:hover {
+  background: var(--muted);
+  color: var(--foreground);
+}
+.topic-title {
+  margin: 2px 0 0;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+.topic-about {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 1.45;
+  outline: none;
+  resize: none;
+  overflow: hidden;
+  field-sizing: content;
+}
+.topic-about::placeholder {
+  color: var(--muted-foreground);
+  opacity: 0.6;
+}
+.topic-heading {
+  margin: 28px 0 6px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 600;
+}
+.topic-section {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 32px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 600;
+}
+.topic-grouping {
+  width: auto;
+  font-weight: 400;
+}
+.topic-chip-small {
+  height: 18px;
+  padding: 0 6px;
+  font-size: 11px;
+}
+
 /* ---------- The reading list as a board ---------- */
 .board {
   display: grid;

@@ -1,13 +1,19 @@
 import type { Project } from "@scholarkit/editor/lib/paths";
-import { newItemSource, writeBinderInfo, type NewItem } from "./binder";
+import {
+  newItemSource,
+  writeBinderFormat,
+  writeBinderInfo,
+  type NewItem,
+} from "./binder";
 import { highlightLine, placeHref, writeHighlights } from "./highlights";
 import { writeAssistant } from "./assistant/file";
+import { writeTopicFile } from "./topics";
 import { SAMPLE_FILES } from "./sample-files";
 
 /**
  * The demo binder that `pnpm dev` opens in a browser: a student's thesis
  * on how first-year students read, with sources in every status, a
- * thought and a note.
+ * thought and a note, and two topics.
  */
 const ITEMS: Array<NewItem & { path: string; added: string }> = [
   {
@@ -53,6 +59,7 @@ const ITEMS: Array<NewItem & { path: string; added: string }> = [
   },
   {
     path: "items/Does an e-reader count as a screen.md",
+    topics: ["Reading on screen"],
     added: "2026-11-12",
     title: "Does an e-reader count as a screen?",
     kind: "thought",
@@ -61,6 +68,7 @@ const ITEMS: Array<NewItem & { path: string; added: string }> = [
   },
   {
     path: "items/Time on text a diary study of course reading.md",
+    topics: ["Recall"],
     added: "2026-11-10",
     title: "Time on text: a diary study of course reading",
     kind: "article",
@@ -153,6 +161,7 @@ const ITEMS: Array<NewItem & { path: string; added: string }> = [
   },
   {
     path: "items/Questions for my supervisor.md",
+    topics: ["Recall"],
     added: "2026-11-11",
     title: "Questions for my supervisor",
     kind: "note",
@@ -220,12 +229,24 @@ const SURVEY_NOTE = writeAssistant(SURVEY, {
 
 export const SAMPLE_BINDER: Project = {
   name: "Thesis",
-  folders: ["items"],
+  folders: ["items", "topics"],
   pages: {
-    "binder.md": writeBinderInfo(
-      undefined,
-      "How do first-year students read for their courses, and do they read less on screen than on paper?",
+    "binder.md": writeBinderFormat(
+      writeBinderInfo(
+        undefined,
+        "How do first-year students read for their courses, and do they read less on screen than on paper?",
+      ),
+      2,
     ),
+    "topics/Recall.md": writeTopicFile(undefined, {
+      about:
+        "How much of a course text students remember, and whether paper or screen makes a difference.",
+      markdown:
+        "Paper readers remember more of the argument, screen readers as many facts. Nobody measured recall after more than a week: a gap for chapter 3.\n",
+    }),
+    "topics/Reading on screen.md": writeTopicFile(undefined, {
+      about: "When, where and why students read on a screen.",
+    }),
     ...Object.fromEntries(
       ITEMS.map(({ path, added, ...item }) => [path, newItemSource(item, added)]),
     ),
@@ -238,6 +259,7 @@ export const SAMPLE_BINDER: Project = {
           category: "claim",
           page: 4,
           text: "Reading for a course is reading to be ready, not reading to understand.",
+          topics: ["Recall"],
         },
       ],
       undefined,
@@ -252,6 +274,7 @@ export const SAMPLE_BINDER: Project = {
             category: "finding",
             page: 1,
             text: "Students who read on paper remembered more of the argument, while students who read on screen remembered as many facts.",
+            topics: ["Recall", "Reading on screen"],
           },
           {
             id: "b71zdm",

@@ -16,13 +16,17 @@ import {
 import { inList, type SavedList } from "./lists";
 import { t } from "@scholarkit/i18n";
 
-/** What the lists show: the inbox, the reading list, the notes, a saved list, or the items with a tag. */
+/**
+ * What the main pane shows: the inbox, the reading list, the notes, a
+ * saved list, the items with a tag, or a topic's page.
+ */
 export type View =
   | { kind: "inbox" }
   | { kind: "reading" }
   | { kind: "notes" }
   | { kind: "list"; name: string }
-  | { kind: "tag"; tag: string };
+  | { kind: "tag"; tag: string }
+  | { kind: "topic"; name: string };
 
 /** The statuses on the reading list, in the order of its board's columns. */
 export const READING: Status[] = ["to-read", "reading", "processed", "set-aside"];
@@ -32,11 +36,14 @@ export const viewKey = (view: View) =>
     ? `tag:${view.tag}`
     : view.kind === "list"
       ? `list:${view.name}`
-      : view.kind;
+      : view.kind === "topic"
+        ? `topic:${view.name}`
+        : view.kind;
 
 export function viewOfKey(key: string | null): View {
   if (key?.startsWith("tag:")) return { kind: "tag", tag: key.slice(4) };
   if (key?.startsWith("list:")) return { kind: "list", name: key.slice(5) };
+  if (key?.startsWith("topic:")) return { kind: "topic", name: key.slice(6) };
   if (key === "reading" || key === "notes") return { kind: key };
   return { kind: "inbox" };
 }
@@ -48,7 +55,7 @@ export const viewTitle = (view: View) =>
       ? t("Reading list")
       : view.kind === "notes"
         ? t("Notes")
-        : view.kind === "list"
+        : view.kind === "list" || view.kind === "topic"
           ? view.name
           : view.tag;
 
@@ -70,6 +77,9 @@ export function inView(item: Item, view: View, lists: SavedList[] = []): boolean
     }
     case "tag":
       return item.tags.includes(view.tag);
+    // A topic shows as a page, not a list: an item opens where it lives.
+    case "topic":
+      return false;
   }
 }
 
@@ -188,6 +198,7 @@ export function searchablePages(project: Project): Record<string, string> {
       kindLabel(item.kind),
       item.status ? statusLabel(item.status) : "",
       item.tags.join(", "),
+      item.topics.join(", "),
     ]
       .filter(Boolean)
       .join(" · ");

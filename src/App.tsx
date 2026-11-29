@@ -28,6 +28,21 @@ import { Mark } from "@/components/Mark";
 import { AppLoading } from "@scholarkit/editor/components/AppShell";
 import { clampWidth, Sidebar } from "@/components/Sidebar";
 import { FilterBar, ListName } from "@/components/FilterBar";
+import { TopicPage } from "@/components/TopicPage";
+import {
+  topicContents,
+  topicFiles,
+  topicMarkdown,
+  topicName,
+  topicOrder,
+  topicPathFor,
+  topicsIn,
+  topicWrites,
+  TOPICS,
+  writeTopicFile,
+  writeTopicOrder,
+} from "@/lib/topics";
+import { MARKDOWN, saveTextFile } from "@/lib/save-export";
 import {
   freeListName,
   inList,
@@ -90,7 +105,9 @@ import {
   thoughtTitle,
   titleOfFile,
   today,
+  TOPICS_FORMAT,
   writeBinderAssistant,
+  writeBinderFormat,
   writeBinderInfo,
   zoteroKeyOf,
   zoteroLink,
@@ -350,6 +367,9 @@ export default function App({
   const [deletingList, setDeletingList] = useState<string | null>(null);
   /** Whether the shown list's name is being typed. */
   const [renamingList, setRenamingList] = useState(false);
+  /** The topic waiting on a yes before it goes. */
+  const [deletingTopic, setDeletingTopic] = useState<string | null>(null);
+  const topicEditor = useRef<TiptapEditor | null>(null);
   const [dropping, setDropping] = useState(false);
   const [sidebarWidth, setSidebarWidth] = useState(() =>
     clampWidth(loadSidebarWidth()),
@@ -457,6 +477,15 @@ export default function App({
   );
   const counts = useMemo(() => viewCounts(items), [items]);
   const tags = useMemo(() => tagCounts(items), [items]);
+  const topics = useMemo(
+    () => (project ? topicsIn(project, items) : []),
+    [project, items],
+  );
+  const topicNames = useMemo(() => topics.map((topic) => topic.name), [topics]);
+  const topic =
+    view.kind === "topic"
+      ? (topics.find((entry) => entry.name === view.name) ?? null)
+      : null;
   const source = project && selected ? (project.pages[selected] ?? null) : null;
   const item = useMemo(
     () => (selected && source !== null ? readItem(selected, source) : null),
@@ -464,13 +493,16 @@ export default function App({
   );
   const board = view.kind === "reading" && layout === "board";
 
-  // A list that is gone, deleted or renamed elsewhere, makes way for the inbox.
+  // A list or topic that is gone, deleted or renamed elsewhere, makes way for the inbox.
   useEffect(() => {
-    if (project && view.kind === "list" && !list) {
+    if (
+      project &&
+      ((view.kind === "list" && !list) || (view.kind === "topic" && !topic))
+    ) {
       setView({ kind: "inbox" });
       saveView("inbox");
     }
-  }, [project, view, list]);
+  }, [project, view, list, topic]);
 
   // Links name the open item by its title as it was when it was opened.
   useEffect(() => {
@@ -633,6 +665,7 @@ export default function App({
 
   /** Changes an item's properties. An item that leaves the open list makes way for the next. */
   const changeItem = (path: string, changes: ItemChanges) => {
+    if (Array.isArray(changes.topics) && changes.topics.length) markTopicsFormat();
     const latest = fresh.current;
     const current = latest?.pages[path];
     if (current === undefined) return;
@@ -1117,13 +1150,13 @@ export default function App({
   };
 
   /** A highlight as a quote in notes, with a link back to its place. */
-  const quoteOf = (entry: Item, highlight: Highlight) => {
+  const quoteOf = (entry: Item, highlight: Highlight, from = parentOf(entry.path)) => {
     const label =
       [authorsShort(entry.authors) || entry.title, entry.year]
         .filter(Boolean)
         .join(" ") +
       (highlight.page ? `, ${placeMark(unitOf(entry.file), highlight.page)}` : "");
-    const href = placeHref(parentOf(entry.path), {
+    const href = placeHref(from, {
       file: entry.file ?? "",
       page: highlight.page,
       highlight: highlight.id,
@@ -1623,6 +1656,141 @@ export default function App({
     if (view.kind === "list" && view.name === name) showView({ kind: "inbox" });
   };
 
+  /**
+   * A binder with topics is a version 2 binder: `binder.md` says so before
+   * the first topic is written, so an older Binder opens it read-only.
+   */
+  const markTopicsFormat = () => {
+    const latest = fresh.current;
+    if (!latest) return;
+    const before = latest.pages[BINDER_FILE];
+    const next = writeBinderFormat(before, TOPICS_FORMAT);
+    if (next !== before) writeSource(BINDER_FILE, next);
+  };
+
+  /** Writes a topic's file, with the topics folder in the binder. */
+  const writeTopic = (name: string, changes: { about?: string; markdown?: string }) => {
+    const latest = fresh.current;
+    if (!latest) return;
+    markTopicsFormat();
+    const current = fresh.current ?? latest;
+    const path =
+      topicFiles(current).find((file) => file.name === name)?.path ??
+      topicPathFor(name);
+    const next = writeTopicFile(current.pages[path], changes);
+    if (current.pages[path] === next) return;
+    commit({
+      ...current,
+      folders: current.folders.includes(TOPICS)
+        ? current.folders
+        : [...current.folders, TOPICS],
+      pages: { ...current.pages, [path]: next },
+    });
+    void persist(store.writePage(path, next));
+  };
+
+  /** Makes a topic and opens its page; a topic by that name opens as it is. */
+  const newTopic = (wanted: string) => {
+    const name = topicName(wanted);
+    if (!name) return;
+    const there = topicNames.find(
+      (other) => other.toLowerCase() === name.toLowerCase(),
+    );
+    if (!there) {
+      writeTopic(name, {});
+      const binder = fresh.current?.pages[BINDER_FILE];
+      const order = topicOrder(binder);
+      if (order.length)
+        writeSource(BINDER_FILE, writeTopicOrder(binder, [...order, name]));
+    }
+    showView({ kind: "topic", name: there ?? name });
+  };
+
+  /** Puts the topics in the sidebar in this order. */
+  const orderTopics = (names: string[]) => {
+    markTopicsFormat();
+    const latest = fresh.current;
+    if (!latest) return;
+    writeSource(BINDER_FILE, writeTopicOrder(latest.pages[BINDER_FILE], names));
+  };
+
+  /** Gives a topic another name: its file, and every item and highlight on it. */
+  const renameTopic = (from: string, wanted: string) => {
+    const to = topicName(wanted);
+    if (!to || to === from) return;
+    if (
+      topicNames.some(
+        (other) => other !== from && other.toLowerCase() === to.toLowerCase(),
+      )
+    )
+      throw new Error(t("Another topic has this name."));
+    const current = fresh.current;
+    if (!current) return;
+    let next = current;
+    for (const [path, text] of topicWrites(current, items, from, to)) {
+      next = { ...next, pages: { ...next.pages, [path]: text } };
+      void persist(store.writePage(path, text));
+    }
+    const file = topicFiles(current).find((entry) => entry.name === from);
+    if (file) {
+      const moved = join(parentOf(file.path), `${to}.md`);
+      next = renameIn(next, file.path, moved);
+      void persist(store.rename(file.path, moved));
+      commit(next);
+      relink(next, current.pages, file.path, moved);
+    } else commit(next);
+    setView({ kind: "topic", name: to });
+    saveView(viewKey({ kind: "topic", name: to }));
+  };
+
+  /** Takes a topic off every item and highlight; its file goes to the trash. */
+  const deleteTopic = (name: string) => {
+    const current = fresh.current;
+    if (!current) return;
+    let next = current;
+    for (const [path, text] of topicWrites(current, items, name, null)) {
+      next = { ...next, pages: { ...next.pages, [path]: text } };
+      void persist(store.writePage(path, text));
+    }
+    const file = topicFiles(current).find((entry) => entry.name === name);
+    if (file) {
+      next = removeFrom(next, file.path);
+      void persist(store.remove(file.path));
+    }
+    commit(next);
+    if (view.kind === "topic" && view.name === name) showView({ kind: "inbox" });
+  };
+
+  /** Puts a highlight on these topics. */
+  const setHighlightTopics = (itemPath: string, id: string, names: string[]) => {
+    if (names.length) markTopicsFormat();
+    changeHighlights(itemPath, (list) =>
+      list.map((h) => {
+        if (h.id !== id) return h;
+        const { topics: _before, ...rest } = h;
+        void _before;
+        return names.length ? { ...rest, topics: names } : rest;
+      }),
+    );
+  };
+
+  /** Saves the open topic's page as one Markdown file. */
+  const exportTopic = (name: string) => {
+    const current = fresh.current;
+    if (!current) return;
+    const file = topicFiles(current).find((entry) => entry.name === name) ?? null;
+    const text = topicMarkdown(name, file, topicContents(current, items, name), {
+      notes: t("Your notes on this topic"),
+      sources: t("What your sources say"),
+      notesAndThoughts: t("Notes and thoughts"),
+      works: t("Works"),
+      noHighlights: t("On this topic, without highlights yet."),
+    });
+    saveTextFile(`${name}.md`, MARKDOWN, text).catch((error: unknown) =>
+      setProblem(messageOf(error)),
+    );
+  };
+
   /** Adds files pasted or dropped into notes to the binder's attachments folder. */
   const addAttachments = async (files: File[]): Promise<string[]> => {
     const paths: string[] = [];
@@ -2048,6 +2216,8 @@ export default function App({
         readOnly={Boolean(readOnly)}
         addedBy={item.addedBy && item.addedBy !== me ? item.addedBy : undefined}
         assistant={assistantPanel}
+        topics={topicNames}
+        onOpenTopic={(name) => showView({ kind: "topic", name })}
         backlinks={linkedFrom}
         focusRef={focusEditor}
         focusEndRef={focusEditorEnd}
@@ -2107,6 +2277,9 @@ export default function App({
       onRemoveHighlight={(id) =>
         changeHighlights(readingItem.path, (list) => list.filter((h) => h.id !== id))
       }
+      topics={topicNames}
+      onHighlightTopics={(id, names) => setHighlightTopics(readingItem.path, id, names)}
+      onOpenTopic={(name) => showView({ kind: "topic", name })}
       proposed={readingProposed}
       onKeepProposed={(ids) => keepProposed(readingItem, ids)}
       onDismissProposed={(id) => dismissProposed(readingItem, id)}
@@ -2161,6 +2334,70 @@ export default function App({
     />
   );
 
+  const topicFile =
+    topic?.path && project.pages[topic.path] !== undefined
+      ? (topicFiles({
+          ...project,
+          pages: { [topic.path]: project.pages[topic.path] },
+        })[0] ?? null)
+      : null;
+  const topicPage = topic && (
+    <TopicPage
+      key={topic.name}
+      name={topic.name}
+      file={topicFile}
+      contents={topicContents(project, items, topic.name)}
+      topics={topicNames}
+      readOnly={Boolean(readOnly)}
+      opened={opened}
+      start={
+        <button
+          type="button"
+          className="menu-button"
+          aria-label={t("Show the sidebar")}
+          onClick={() => setNavOpen(true)}
+        >
+          <PanelLeft className="size-4" aria-hidden />
+        </button>
+      }
+      end={
+        <>
+          {askButton}
+          {share}
+          {account}
+        </>
+      }
+      onAbout={(about) => writeTopic(topic.name, { about })}
+      onMarkdown={(markdown) => writeTopic(topic.name, { markdown })}
+      editorRef={topicEditor}
+      quoteOf={(entry, highlight) =>
+        quoteOf(entry, highlight, topic.path ? parentOf(topic.path) : TOPICS)
+      }
+      onOpenItem={showItem}
+      canRead={(entry) =>
+        Boolean(entry.file && isReadable(entry.file) && fileSet.has(entry.file))
+      }
+      onRead={(entry, highlight) =>
+        readSource(entry.path, {
+          page: highlight?.page ?? null,
+          highlight: highlight?.id ?? null,
+          find: null,
+          passage: null,
+        })
+      }
+      onHighlightTopics={(entry, id, names) =>
+        setHighlightTopics(entry.path, id, names)
+      }
+      onOpenTopic={(name) => showView({ kind: "topic", name })}
+      onExport={() => exportTopic(topic.name)}
+      onRename={(wanted) => renameTopic(topic.name, wanted)}
+      onDelete={() => setDeletingTopic(topic.name)}
+      onClickCapture={(event) =>
+        followPlace(event, topic.path ?? topicPathFor(topic.name))
+      }
+    />
+  );
+
   const shell = (
     <div
       className={cn(
@@ -2184,6 +2421,12 @@ export default function App({
           count: items.filter((other) => inList(other, entry)).length,
         }))}
         onNewList={readOnly ? undefined : newList}
+        topics={topics.map((entry) => ({
+          name: entry.name,
+          count: entry.highlights + entry.items,
+        }))}
+        onNewTopic={readOnly ? undefined : newTopic}
+        onOrderTopics={readOnly ? undefined : orderTopics}
         onAdd={
           readOnly
             ? undefined
@@ -2253,7 +2496,7 @@ export default function App({
       <div className="scrim" onClick={() => setNavOpen(false)} />
 
       <main className="relative flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[10px] bg-card shadow-[0_1px_2px_oklch(14.5%_0.008_326/5%),0_0_0_1px_var(--border)]">
-        {reader || (
+        {reader || topicPage || (
           <>
             <header
               className="flex h-11 flex-none items-center gap-2 border-b px-3 text-xs"
@@ -2348,6 +2591,7 @@ export default function App({
                   key={list.name}
                   list={list}
                   tags={tags.map((entry) => entry.tag)}
+                  topics={topicNames}
                   onChange={(filters) => setFilters(list.name, filters)}
                   onRename={() => setRenamingList(true)}
                   onDuplicate={() => duplicateList(list.name)}
@@ -2430,7 +2674,12 @@ export default function App({
                 : (status?.text ?? SAVED[store.place])}
             </span>
           </span>
-          {selected && <span className="path truncate font-mono">{selected}</span>}
+          {selected && !topicPage && (
+            <span className="path truncate font-mono">{selected}</span>
+          )}
+          {topicPage && topic?.path && (
+            <span className="path truncate font-mono">{topic.path}</span>
+          )}
         </footer>
         {!docked && <AssistantFloatingLayer {...assistantProps} />}
       </main>
@@ -2486,6 +2735,26 @@ export default function App({
           onConfirm={() => {
             deleteList(deletingList);
             setDeletingList(null);
+          }}
+        />
+      )}
+      {deletingTopic !== null && (
+        <ConfirmDialog
+          title={t("Delete the topic “{name}”?", { name: deletingTopic })}
+          body={
+            store.place === "disk"
+              ? t(
+                  "It goes from every highlight, source and note on it; they stay in your binder. Your notes on the topic are moved to the trash on your computer.",
+                )
+              : t(
+                  "It goes from every highlight, source and note on it; they stay in your binder. Your notes on the topic are deleted. You can't undo this.",
+                )
+          }
+          confirmLabel={t("Delete topic")}
+          onCancel={() => setDeletingTopic(null)}
+          onConfirm={() => {
+            deleteTopic(deletingTopic);
+            setDeletingTopic(null);
           }}
         />
       )}

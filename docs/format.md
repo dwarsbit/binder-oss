@@ -5,7 +5,11 @@ them. Binder reads and writes it, and any other tool can too: an item is
 a Markdown file with its properties in the front matter, as Cursive and
 Obsidian read them. This page says what Binder writes and what it reads.
 
-This is version 1 of the format, used since Binder 0.1. The format may
+This is version 2 of the format. Version 1 has been used since Binder
+0.1; version 2 adds [topics](#topics), from Binder 0.10. Binder writes
+version 2 only once a binder has its first topic, so a binder without
+topics stays at version 1 and older Binders keep opening it. Nothing in
+a version 1 binder changes when it moves to version 2. The format may
 still change before Binder 1.0. When it does, Binder brings an older
 binder along the first time it opens it, and says so.
 
@@ -23,6 +27,9 @@ Thesis/
     ├── Where students read.md
     ├── Where students read.html
     └── Does an e-reader count as a screen.md
+└── topics/
+    ├── Recall.md
+    └── Reading on screen.md
 ```
 
 - The folder's name is the binder's name.
@@ -31,6 +38,8 @@ Thesis/
 - `items/` holds the items: one Markdown file each, with the original
   file next to it under the same name, and the highlights in it, if
   any, in a file of their own.
+- `topics/` holds a file for each topic, with your notes on it: see
+  [Topics](#topics).
 - Binder reads every Markdown file in the folder and the folders in it,
   so an item can live in any folder. It writes new items to `items/`.
 - A folder whose name starts with a dot, such as `.git`, is left alone.
@@ -53,6 +62,7 @@ on screen than on paper?
 | `binder`    | The version of the format, a whole number. A folder with this property is a binder.                   |
 | `assistant` | `false` keeps the assistant out of this binder. Without it, the assistant is on where you set one up. |
 | `lists`     | The saved lists in the sidebar: see [Lists](#lists).                                                  |
+| `topics`    | The order of the topics in the sidebar, by name, as a list: see [Topics](#topics).                    |
 
 The body is the research question, in Markdown. It can be empty.
 
@@ -88,6 +98,7 @@ lists:
 | `status`       | Items with one of these statuses, as a list.                                                               |
 | `kind`         | Items of one of these kinds, as a list.                                                                    |
 | `tags`         | Items with at least one of these tags, as a list.                                                          |
+| `topics`       | Items on at least one of these topics, or with a highlight on one, as a list. From version 2.              |
 | `year-from`    | Items published in this year or later.                                                                     |
 | `year-to`      | Items published in this year or earlier.                                                                   |
 | `added-within` | Items added in the last so many days, counting today.                                                      |
@@ -154,6 +165,7 @@ it doesn't know, such as your own properties, are kept as written.
 | `zotero`         | The item in Zotero, as a `zotero://select/…` link that opens it there. `library` is the Zotero app's own library, `groups/<id>` a group library.                                                                   |
 | `zotero-version` | The version of the Zotero item when Binder last read it, so Binder can tell when it changed.                                                                                                                       |
 | `tags`           | Tags, as a list.                                                                                                                                                                                                   |
+| `topics`         | The topics the whole item is on, by name, as a list: see [Topics](#topics). From version 2.                                                                                                                        |
 | `added`          | The date the item was added, as `YYYY-MM-DD`.                                                                                                                                                                      |
 | `added-by`       | Who added the item, by their name, in a binder shared with others. Binder writes it from 0.9 on, and shows it to the others. An AI app that adds an item through Scholarkit writes its own name, such as `Claude`. |
 | `assistant`      | `false` keeps the assistant away from this item: it doesn't read it or write about it.                                                                                                                             |
@@ -273,7 +285,7 @@ highlights-of: Screen or paper.md
 
 - **Claim** · p. 4 · “Students who read on paper remembered more of the argument.” ^k3x9q2
 - **Method** · p. 2 · “We asked 1,204 first-year students at three universities.” ^b71zdm
-- **Quote** · “Reading is slower on screen, but not by much.” ^q0w8ea
+- **Quote** · “Reading is slower on screen, but not by much.” · [[Reading on screen]] ^q0w8ea
 ```
 
 | Property        | Value                                           |
@@ -287,6 +299,9 @@ Each highlight is one line of a list, in the order they were made:
 - `p. N`, the page in a PDF, counted from 1 as the file counts them,
   or `ch. N`, the chapter in an e-book; a web page has neither;
 - the highlighted text between “ and ”, on one line;
+- the topics the highlight is on, if any, each as a link to its topic's
+  file between `[[` and `]]`, after a `·`, as Obsidian reads them. From
+  version 2;
 - `^` and its id: letters and digits, unique in the file.
 
 Binder finds a highlight again by its text, on its page. When the text is
@@ -392,6 +407,49 @@ the mark, and is yours. The file goes away when nothing is left in it.
 Like the highlights file, it is not an item, and it moves and goes away
 with its item.
 
+## Topics
+
+A topic is a theme of the research question, such as **Recall** or
+**Reading on screen**. Highlights, items and notes are on topics, and a
+topic's page brings together what is on it. Topics are part of version 2
+of the format.
+
+A topic is a Markdown file in `topics/`, named after the topic:
+
+```markdown
+---
+kind: topic
+about: What students remember of a text, and how it was measured.
+---
+
+My notes on the topic, in blocks, as in an item.
+```
+
+| Property | Value                                                  |
+| -------- | ------------------------------------------------------ |
+| `kind`   | `topic`. A file with it is a topic, not an item.       |
+| `about`  | One line on what the topic covers. It can be left out. |
+
+The body is your notes on the topic. Lines of the front matter Binder
+doesn't know are kept as written.
+
+What is on a topic names it:
+
+- an item, a note or a thought, in its `topics` property:
+  `topics: [Recall, Reading on screen]`;
+- a highlight, at the end of its line: `· [[Recall]] [[Reading on screen]]`.
+
+A topic's name is the name of its file, without the characters a file
+system refuses and without `[`, `]`, `|`, `#` and `^`. A topic named on
+an item or a highlight without a file of its own is a topic too: Binder
+writes its file when you first write notes on it. When a topic gets
+another name, its file and every mention of it get the new name. When a
+topic is deleted, it goes from every item and highlight, and its file
+moves to the trash.
+
+`topics` in `binder.md` holds the order of the topics in the sidebar.
+Topics it doesn't name come after those it does, by name.
+
 ## What Binder can rebuild
 
 `.binder/` holds what Binder works out from the files in the binder, so
@@ -429,10 +487,3 @@ A binder in the account can be shared: its owner invites people to edit
 it or to read it. Everyone in it works on the same files, so an item's
 status, highlights and notes are the same for each of them. Someone who
 can read it gets the files and changes none of them.
-
-## Coming later
-
-Later releases add to this format. Each addition is written down here
-before the code that reads it.
-
-- 0.5: topics, as a property of items, highlights and notes.

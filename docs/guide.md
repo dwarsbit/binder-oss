@@ -205,6 +205,33 @@ binders to cite from in **Settings**, under **Your binders**.
 Give items tags in the **Tags** field, and find every item with a tag in
 the sidebar.
 
+## Gather by topic
+
+Topics are the themes of your research question, such as **Recall** or
+**Reading on screen**. Where a tag sorts your sources, a topic gathers
+what they say: each topic has a page with everything on it.
+
+- Make a topic with **+** next to **Topics** in the sidebar. Drag
+  topics there to put them in order.
+- Put a highlight on a topic with **+ Topic** on its card, next to the
+  source. Find a topic, tick it, or type a new name.
+- Put a whole source, note or thought on a topic in its **Topics** field.
+
+A topic's page starts with your notes on the topic, in blocks. Under
+them, **What your sources say** lists its highlights by source, with a
+button to add each one to your notes as a quote. Sources on the topic
+without highlights on it come next, then your notes and thoughts on it.
+
+Lists can filter on a topic too: an item passes when it is on the topic,
+or has a highlight on it. **Export…** at the top of a topic's page saves
+it as one Markdown file: your notes, the highlights by source and the
+works they come from. Rename or delete a topic with **⋯** on its page:
+deleting it takes it off every highlight and item, and keeps them.
+
+Topics are new in Binder 0.10. A binder with topics opens in older
+versions of Binder to read, not to change: update Binder on each
+computer you use.
+
 ## Find things
 
 Press Cmd/Ctrl + K to search every item: titles, authors, journals, DOIs,

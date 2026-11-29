@@ -52,6 +52,7 @@ import { openPdf, pageText, type PdfDocument } from "@/lib/pdf";
 import { loadTextLanguages, saveTextLanguages } from "@/lib/prefs";
 import { htmlPages, isEpub, isPaged, isPdf, matchesIn } from "@/lib/text";
 import { keptArticle } from "@/lib/webpage";
+import { TopicField } from "./TopicPicker";
 import { t } from "@scholarkit/i18n";
 
 /** Where the reader goes: a page, a highlight, a passage, or a text to find. */
@@ -973,6 +974,9 @@ function HighlightCard({
   onAddToNotes,
   dragData,
   readOnly = false,
+  topics,
+  onTopics,
+  onOpenTopic,
 }: {
   highlight: Highlight;
   unit: Unit;
@@ -980,6 +984,11 @@ function HighlightCard({
   onCategory: (category: Category) => void;
   onRemove: () => void;
   onAddToNotes: () => void;
+  /** Every topic in the binder. */
+  topics: string[];
+  /** Puts the highlight on these topics; absent where topics can't be changed. */
+  onTopics?: (topics: string[]) => void;
+  onOpenTopic?: (topic: string) => void;
   dragData: () => { html: string; text: string };
   /** The highlight shows with its category, and nothing changes it. */
   readOnly?: boolean;
@@ -1039,6 +1048,14 @@ function HighlightCard({
       <button type="button" className="highlight-text" onClick={onOpen}>
         {highlight.text}
       </button>
+      <TopicField
+        small
+        className="pt-1 pl-4"
+        chosen={highlight.topics ?? []}
+        topics={topics}
+        onChange={readOnly ? undefined : onTopics}
+        onOpen={onOpenTopic}
+      />
     </li>
   );
 }
@@ -1055,6 +1072,11 @@ export interface ReaderProps {
   onDismissProposed: (id: string) => void;
   onAddHighlight: (highlight: Omit<Highlight, "id">) => void;
   onChangeHighlight: (id: string, category: Category) => void;
+  /** Every topic in the binder, for the topics on the highlights. */
+  topics: string[];
+  /** Puts a highlight on these topics. */
+  onHighlightTopics?: (id: string, topics: string[]) => void;
+  onOpenTopic?: (topic: string) => void;
   onRemoveHighlight: (id: string) => void;
   /** A highlight as a quote with a link back, for the notes. */
   quoteOf: (highlight: Highlight) => { html: string; text: string };
@@ -1503,6 +1525,13 @@ export function Reader(props: ReaderProps) {
                     onAddToNotes={() => props.onAddToNotes(h)}
                     dragData={() => props.quoteOf(h)}
                     readOnly={props.readOnly}
+                    topics={props.topics}
+                    onTopics={
+                      props.onHighlightTopics
+                        ? (topics) => props.onHighlightTopics?.(h.id, topics)
+                        : undefined
+                    }
+                    onOpenTopic={props.onOpenTopic}
                   />
                 ))}
               </ul>

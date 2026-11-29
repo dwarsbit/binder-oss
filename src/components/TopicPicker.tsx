@@ -1,0 +1,269 @@
+import { Check, Layers, Plus, Search, X } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { cn } from "@scholarkit/editor/lib/cn";
+import { topicName } from "@/lib/topics";
+import { t } from "@scholarkit/i18n";
+
+/**
+ * The box that puts something on topics: find a topic and tick it, or
+ * type a new name. It opens under the button that opened it, over
+ * whatever scrolls, and closes on Escape and on a click elsewhere.
+ */
+export function TopicPicker({
+  anchor,
+  topics,
+  chosen,
+  onChange,
+  onClose,
+}: {
+  /** The button that opened it. */
+  anchor: HTMLElement;
+  /** Every topic in the binder, in its order. */
+  topics: string[];
+  /** The topics the thing is on now. */
+  chosen: string[];
+  onChange: (topics: string[]) => void;
+  onClose: () => void;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  const [find, setFind] = useState("");
+  const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
+
+  useLayoutEffect(() => {
+    const at = () => {
+      const rect = anchor.getBoundingClientRect();
+      const width = 256;
+      const height = box.current?.offsetHeight ?? 240;
+      const below = rect.bottom + 4;
+      setPlace({
+        left: Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)),
+        top: below + height > window.innerHeight - 8 ? rect.top - height - 4 : below,
+      });
+    };
+    at();
+    window.addEventListener("resize", at);
+    window.addEventListener("scroll", at, true);
+    return () => {
+      window.removeEventListener("resize", at);
+      window.removeEventListener("scroll", at, true);
+    };
+  }, [anchor]);
+
+  useEffect(() => {
+    const outside = (event: Event) => {
+      const target = event.target as Node;
+      if (!box.current?.contains(target) && !anchor.contains(target)) onClose();
+    };
+    window.addEventListener("pointerdown", outside, true);
+    return () => window.removeEventListener("pointerdown", outside, true);
+  }, [anchor, onClose]);
+
+  const wanted = topicName(find);
+  const lower = find.trim().toLocaleLowerCase();
+  const shown = topics.filter((topic) => topic.toLocaleLowerCase().includes(lower));
+  const exact = topics.find(
+    (topic) => topic.toLocaleLowerCase() === wanted.toLocaleLowerCase(),
+  );
+  const toggle = (topic: string) =>
+    onChange(
+      chosen.includes(topic)
+        ? chosen.filter((name) => name !== topic)
+        : [...chosen, topic],
+    );
+  const add = () => {
+    if (exact) {
+      if (!chosen.includes(exact)) onChange([...chosen, exact]);
+    } else if (wanted) onChange([...chosen, wanted]);
+    setFind("");
+  };
+
+  return createPortal(
+    <div
+      ref={box}
+      role="dialog"
+      aria-label={t("Topics")}
+      className="popover fixed z-50 w-64 p-1 text-[13px] font-normal"
+      style={place ?? { visibility: "hidden" }}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          event.stopPropagation();
+          onClose();
+        }
+      }}
+    >
+      <label className="mb-1 flex h-7 items-center gap-1.5 rounded-md border border-ring px-2">
+        <Search className="size-3.5 flex-none text-muted-foreground" aria-hidden />
+        <input
+          autoFocus
+          value={find}
+          aria-label={t("Find or add a topic")}
+          placeholder={t("Find or add a topic")}
+          maxLength={80}
+          onChange={(event) => setFind(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              if (find.trim()) add();
+              else onClose();
+            }
+          }}
+          className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground"
+        />
+      </label>
+      {shown.length > 0 && (
+        <div className="px-2 pt-1 pb-0.5 text-2xs text-muted-foreground">
+          {t("Topics in this binder")}
+        </div>
+      )}
+      <div className="max-h-56 overflow-y-auto">
+        {shown.map((topic) => {
+          const on = chosen.includes(topic);
+          return (
+            <button
+              key={topic}
+              type="button"
+              role="menuitemcheckbox"
+              aria-checked={on}
+              onClick={() => toggle(topic)}
+              className="flex h-7 w-full items-center gap-2 rounded-md px-2 text-left hover:bg-accent"
+            >
+              <span className="grid size-3.5 flex-none place-items-center">
+                {on && <Check className="size-3.5 text-tint-foreground" aria-hidden />}
+              </span>
+              <Layers
+                className="size-3.5 flex-none text-muted-foreground"
+                aria-hidden
+              />
+              <span className="min-w-0 flex-1 truncate">{topic}</span>
+            </button>
+          );
+        })}
+      </div>
+      {wanted && !exact ? (
+        <button
+          type="button"
+          onClick={add}
+          className="mt-1 flex h-7 w-full items-center gap-2 rounded-md border-t px-2 text-left hover:bg-accent"
+        >
+          <Plus className="size-3.5 flex-none text-muted-foreground" aria-hidden />
+          <span className="min-w-0 flex-1 truncate">
+            {t("Add the topic “{name}”", { name: wanted })}
+          </span>
+        </button>
+      ) : (
+        !find && (
+          <div className="mt-1 border-t px-2 pt-1.5 pb-1 text-2xs text-muted-foreground">
+            {topics.length
+              ? t("Type a new name to add a topic")
+              : t("Type a name to add your first topic")}
+          </div>
+        )
+      )}
+    </div>,
+    document.body,
+  );
+}
+
+/** A topic as a chip, in the tint; with a cross where it can be taken off. */
+export function TopicChip({
+  name,
+  small = false,
+  onOpen,
+  onRemove,
+}: {
+  name: string;
+  small?: boolean;
+  /** Opens the topic's page. */
+  onOpen?: () => void;
+  onRemove?: () => void;
+}) {
+  return (
+    <span
+      className={cn("topic-chip", small && "topic-chip-small", onRemove && "pr-0.5")}
+    >
+      <button
+        type="button"
+        className="inline-flex min-w-0 items-center gap-1"
+        title={onOpen ? t("Open the topic") : undefined}
+        disabled={!onOpen}
+        onClick={onOpen}
+      >
+        <Layers className={small ? "size-2.5" : "size-3"} aria-hidden />
+        <span className="truncate">{name}</span>
+      </button>
+      {onRemove && (
+        <button
+          type="button"
+          aria-label={t("Take off the topic {name}", { name })}
+          title={t("Take off topic")}
+          onClick={onRemove}
+          className="grid size-4 place-items-center rounded-full hover:bg-tint/15"
+        >
+          <X className={small ? "size-2.5" : "size-3"} aria-hidden />
+        </button>
+      )}
+    </span>
+  );
+}
+
+/** Topic chips with a "+ Topic" button that opens the picker. */
+export function TopicField({
+  chosen,
+  topics,
+  small = false,
+  onChange,
+  onOpen,
+  className,
+}: {
+  chosen: string[];
+  topics: string[];
+  small?: boolean;
+  /** Absent where nothing can change: the chips alone. */
+  onChange?: (topics: string[]) => void;
+  onOpen?: (topic: string) => void;
+  className?: string;
+}) {
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  if (!onChange && chosen.length === 0) return null;
+  return (
+    <div className={cn("flex flex-wrap items-center gap-1", className)}>
+      {chosen.map((name) => (
+        <TopicChip
+          key={name}
+          name={name}
+          small={small}
+          onOpen={onOpen ? () => onOpen(name) : undefined}
+          onRemove={
+            onChange ? () => onChange(chosen.filter((n) => n !== name)) : undefined
+          }
+        />
+      ))}
+      {onChange && (
+        <button
+          type="button"
+          aria-expanded={anchor !== null}
+          onClick={(event) => setAnchor(anchor ? null : event.currentTarget)}
+          className={cn(
+            "topic-add",
+            small && "topic-chip-small",
+            anchor && "bg-muted text-foreground",
+          )}
+        >
+          <Plus className={small ? "size-2.5" : "size-3"} aria-hidden />
+          {chosen.length || small ? t("Topic") : t("Add a topic")}
+        </button>
+      )}
+      {anchor && onChange && (
+        <TopicPicker
+          anchor={anchor}
+          topics={topics}
+          chosen={chosen}
+          onChange={onChange}
+          onClose={() => setAnchor(null)}
+        />
+      )}
+    </div>
+  );
+}

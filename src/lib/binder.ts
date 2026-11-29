@@ -6,6 +6,7 @@ import {
 } from "@scholarkit/editor/lib/properties";
 import { baseName, join, parentOf, type Project } from "@scholarkit/editor/lib/paths";
 import { t } from "@scholarkit/i18n";
+import { highlightsPathOf, readHighlights } from "./highlights";
 
 /**
  * A binder: a folder of Markdown files, one per item, with the original
@@ -13,8 +14,15 @@ import { t } from "@scholarkit/i18n";
  * reads and writes it.
  */
 
-/** The version of the format this Binder writes. */
-export const FORMAT = 1;
+/** The newest version of the format this Binder reads and writes. */
+export const FORMAT = 2;
+/**
+ * The version a binder keeps until it gets its first topic: Binder 0.9
+ * and older read it, and can't read the highlights of version 2.
+ */
+export const FIRST_FORMAT = 1;
+/** The version that brought topics. */
+export const TOPICS_FORMAT = 2;
 /** The file that makes a folder a binder and holds its research question. */
 export const BINDER_FILE = "binder.md";
 /** The folder new items are written to. */
@@ -93,6 +101,10 @@ export interface Item {
   /** The `zotero://select/…` link of the item in Zotero. */
   zotero: string;
   tags: string[];
+  /** The topics the item is on as a whole. */
+  topics: string[];
+  /** The topics its highlights are on, each once; empty for items read alone. */
+  highlightTopics: string[];
   /** The date it was added, `YYYY-MM-DD`. */
   added: string;
   /** Who added it, in a shared binder: their name. Empty otherwise. */
@@ -123,13 +135,14 @@ const KEYS = [
   "zotero",
   "zotero-version",
   "tags",
+  "topics",
   "added",
   "added-by",
   "assistant",
 ] as const;
 type Key = (typeof KEYS)[number];
 
-const LIST_KEYS = new Set<Key>(["authors", "tags"]);
+const LIST_KEYS = new Set<Key>(["authors", "tags", "topics"]);
 
 const text = (properties: Property[], key: string): string => {
   const found = properties.find((p) => p.kind !== "raw" && p.key === key);
@@ -182,6 +195,8 @@ export function readItem(path: string, source: string): Item {
     file: fileText ? join(parentOf(path), fileText) : null,
     zotero: text(properties, "zotero"),
     tags: list(properties, "tags"),
+    topics: list(properties, "topics"),
+    highlightTopics: [],
     added: text(properties, "added"),
     addedBy: text(properties, "added-by"),
     markdown: page.markdown,
@@ -267,6 +282,8 @@ export interface NewItem {
   zotero?: string;
   zoteroVersion?: number;
   tags?: string[];
+  /** The topics the whole item is on. */
+  topics?: string[];
   markdown?: string;
   /** Who added it, in a shared binder. */
   addedBy?: string;
@@ -307,6 +324,7 @@ export function newItemSource(item: NewItem, added = today()): string {
     "zotero-version":
       item.zoteroVersion === undefined ? null : String(item.zoteroVersion),
     tags: item.tags ?? null,
+    topics: item.topics ?? null,
     added,
     "added-by": item.addedBy ?? null,
   });
@@ -322,12 +340,13 @@ export interface BinderInfo {
 
 export function readBinderInfo(project: Project): BinderInfo {
   const source = project.pages[BINDER_FILE];
-  if (source === undefined) return { format: FORMAT, question: "", assistant: true };
+  if (source === undefined)
+    return { format: FIRST_FORMAT, question: "", assistant: true };
   const page = readPage(source);
   const properties = parseProperties(page.properties);
   const version = Number(text(properties, "binder"));
   return {
-    format: Number.isInteger(version) && version > 0 ? version : FORMAT,
+    format: Number.isInteger(version) && version > 0 ? version : FIRST_FORMAT,
     question: page.markdown.trim(),
     assistant: !keepsOut(text(properties, "assistant")),
   };
@@ -341,7 +360,7 @@ export function writeBinderAssistant(source: string | undefined, on: boolean): s
   );
   if (!properties.some((p) => p.kind !== "raw" && p.key === "binder"))
     properties = [
-      { kind: "number", key: "binder", value: String(FORMAT) },
+      { kind: "number", key: "binder", value: String(FIRST_FORMAT) },
       ...properties,
     ];
   if (!on) {
@@ -356,7 +375,11 @@ export function writeBinderInfo(source: string | undefined, question: string): s
   const page = readPage(source ?? "");
   const properties = parseProperties(page.properties);
   const at = properties.findIndex((p) => p.kind !== "raw" && p.key === "binder");
-  const version: Property = { kind: "number", key: "binder", value: String(FORMAT) };
+  const version: Property = {
+    kind: "number",
+    key: "binder",
+    value: String(FIRST_FORMAT),
+  };
   const next = at >= 0 ? properties : [version, ...properties];
   return writePage({
     title: page.title,
@@ -365,15 +388,48 @@ export function writeBinderInfo(source: string | undefined, question: string): s
   });
 }
 
+/** `binder.md` at this version of the format, when it is at an older one. Its other lines stay as written. */
+export function writeBinderFormat(source: string | undefined, version: number): string {
+  const page = readPage(source ?? "");
+  const properties = parseProperties(page.properties);
+  const at = properties.findIndex((p) => p.kind !== "raw" && p.key === "binder");
+  const line: Property = { kind: "number", key: "binder", value: String(version) };
+  const now = at >= 0 ? Number(text(properties, "binder")) : 0;
+  if (Number.isInteger(now) && now >= version) return source ?? writePage(page);
+  const next =
+    at >= 0
+      ? properties.map((p, index) => (index === at ? line : p))
+      : [line, ...properties];
+  return writePage({ ...page, properties: formatProperties(next) });
+}
+
 /** Files next to an item that aren't items: its highlights and what the assistant wrote. */
 export const isCompanionPath = (path: string) =>
   /\.(?:highlights|assistant)\.md$/i.test(path);
 
-/** Every item of a binder: every Markdown file but `binder.md` and the files next to items. */
+/** Whether a file is a topic: `kind: topic` in its front matter. */
+export function isTopicSource(source: string): boolean {
+  const properties = parseProperties(readPage(source).properties);
+  return text(properties, "kind").toLowerCase() === "topic";
+}
+
+/** The topics of a highlights file's highlights, each once. */
+function topicsInHighlights(source: string | undefined): string[] {
+  return [...new Set(readHighlights(source).highlights.flatMap((h) => h.topics ?? []))];
+}
+
+/** Every item of a binder: every Markdown file but `binder.md`, topics and the files next to items. */
 export function itemsOf(project: Project): Item[] {
   return Object.entries(project.pages)
-    .filter(([path]) => path !== BINDER_FILE && !isCompanionPath(path))
-    .map(([path, source]) => readItem(path, source));
+    .filter(
+      ([path, source]) =>
+        path !== BINDER_FILE && !isCompanionPath(path) && !isTopicSource(source),
+    )
+    .map(([path, source]) => {
+      const item = readItem(path, source);
+      const marks = project.pages[highlightsPathOf(path)];
+      return marks ? { ...item, highlightTopics: topicsInHighlights(marks) } : item;
+    });
 }
 
 /**

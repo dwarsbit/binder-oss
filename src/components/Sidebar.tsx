@@ -1,6 +1,7 @@
 import {
   FolderOpen,
   Inbox,
+  Layers,
   ListChecks,
   ListFilter,
   NotebookPen,
@@ -32,6 +33,12 @@ export interface SidebarProps {
   lists: Array<{ name: string; count: number }>;
   /** Starts a list, where the binder can be changed. */
   onNewList?: () => void;
+  /** The topics, in their order, with how much is on each. */
+  topics: Array<{ name: string; count: number }>;
+  /** Makes a topic by this name, where the binder can be changed. */
+  onNewTopic?: (name: string) => void;
+  /** Puts the topics in this order, where the binder can be changed. */
+  onOrderTopics?: (names: string[]) => void;
   /** Opens Add to binder, where the binder can be changed. */
   onAdd?: () => void;
   onSearch: () => void;
@@ -199,6 +206,7 @@ function NavRow({
   hint,
   active = false,
   onClick,
+  onPointerDown,
 }: {
   icon: React.ReactNode;
   label: string;
@@ -206,12 +214,14 @@ function NavRow({
   hint?: string;
   active?: boolean;
   onClick: () => void;
+  onPointerDown?: (event: React.PointerEvent<HTMLButtonElement>) => void;
 }) {
   return (
     <button
       type="button"
       aria-current={active ? "page" : undefined}
       onClick={onClick}
+      onPointerDown={onPointerDown}
       className={cn("row w-full gap-2 px-2 text-left", active && "row-active")}
     >
       <span className="flex-none text-muted-foreground [.row-active_&]:text-tint-foreground">
@@ -262,13 +272,144 @@ function Resizer({
   );
 }
 
+/** The field a new topic's name is typed in, in place of the topics' + button. */
+function NewTopic({ onDone }: { onDone: (name: string | null) => void }) {
+  const [name, setName] = useState("");
+  const done = useRef(false);
+  const finish = (wanted: string | null) => {
+    if (done.current) return;
+    done.current = true;
+    onDone(wanted?.trim() ? wanted.trim() : null);
+  };
+  return (
+    <div className="flex h-7 items-center gap-2 px-2">
+      <Layers className={cn(ICON, "flex-none text-muted-foreground")} aria-hidden />
+      <input
+        autoFocus
+        value={name}
+        aria-label={t("Topic name")}
+        placeholder={t("Topic name")}
+        maxLength={80}
+        onChange={(event) => setName(event.target.value)}
+        onBlur={() => finish(name)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") finish(name);
+          if (event.key === "Escape") finish(null);
+        }}
+        className="h-6 min-w-0 flex-1 rounded-md border border-ring bg-background px-1 text-sm outline-none"
+      />
+    </div>
+  );
+}
+
+/** The topics in the sidebar: a drag puts one elsewhere in the order. */
+function Topics({
+  topics,
+  active,
+  onView,
+  onNewTopic,
+  onOrderTopics,
+}: {
+  topics: Array<{ name: string; count: number }>;
+  active: string;
+  onView: (view: View) => void;
+  onNewTopic?: (name: string) => void;
+  onOrderTopics?: (names: string[]) => void;
+}) {
+  const [adding, setAdding] = useState(false);
+  const [dragged, setDragged] = useState<{ name: string; to: number } | null>(null);
+  const rows = useRef<HTMLDivElement>(null);
+  if (topics.length === 0 && !onNewTopic) return null;
+
+  /** Where in the order the pointer is: before the row it is over, or after the last. */
+  const placeAt = (y: number) => {
+    const buttons = [...(rows.current?.querySelectorAll("button") ?? [])];
+    const at = buttons.findIndex((button) => {
+      const box = button.getBoundingClientRect();
+      return y < box.top + box.height / 2;
+    });
+    return at < 0 ? buttons.length : at;
+  };
+  const names = topics.map((topic) => topic.name);
+  return (
+    <nav aria-label={t("Topics")} className="mt-3 flex flex-col gap-px">
+      <h2 className="flex h-7 items-center pr-1 pl-2 text-2xs font-normal text-muted-foreground">
+        <span className="flex-1">{t("Topics")}</span>
+        {onNewTopic && (
+          <button
+            type="button"
+            aria-label={t("New topic")}
+            title={t("New topic")}
+            onClick={() => setAdding(true)}
+            className="grid size-6 place-items-center rounded-md hover:bg-accent hover:text-foreground"
+          >
+            <Plus className={ICON} aria-hidden />
+          </button>
+        )}
+      </h2>
+      <div ref={rows} className="relative flex flex-col gap-px">
+        {topics.map((topic, index) => (
+          <div key={topic.name} className="relative">
+            {dragged && dragged.to === index && (
+              <span className="absolute -top-px right-2 left-2 h-0.5 rounded-full bg-tint" />
+            )}
+            <NavRow
+              icon={<Layers className={ICON} aria-hidden />}
+              label={topic.name}
+              count={topic.count}
+              active={active === `topic:${topic.name}`}
+              onClick={() => onView({ kind: "topic", name: topic.name })}
+              onPointerDown={
+                onOrderTopics && topics.length > 1
+                  ? (event) => {
+                      if (event.button !== 0) return;
+                      startPointerDrag(event, {
+                        onStart: (move) =>
+                          setDragged({ name: topic.name, to: placeAt(move.clientY) }),
+                        onMove: (move) =>
+                          setDragged({ name: topic.name, to: placeAt(move.clientY) }),
+                        onDrop: (drop) => {
+                          const to = placeAt(drop.clientY);
+                          const next = names.filter((name) => name !== topic.name);
+                          next.splice(to > index ? to - 1 : to, 0, topic.name);
+                          if (next.join("\n") !== names.join("\n")) onOrderTopics(next);
+                        },
+                        onEnd: () => setDragged(null),
+                      });
+                    }
+                  : undefined
+              }
+            />
+          </div>
+        ))}
+        {dragged && dragged.to === topics.length && (
+          <span className="absolute right-2 -bottom-px left-2 h-0.5 rounded-full bg-tint" />
+        )}
+      </div>
+      {adding && onNewTopic && (
+        <NewTopic
+          onDone={(name) => {
+            setAdding(false);
+            if (name) onNewTopic(name);
+          }}
+        />
+      )}
+      {topics.length === 0 && !adding && (
+        <p className="px-2 py-1 text-xs leading-[1.45] text-muted-foreground">
+          {t("Gather what your sources say on each theme of your question.")}
+        </p>
+      )}
+    </nav>
+  );
+}
+
 export const SIDEBAR_WIDTH = 248;
 export const clampWidth = (width: number) =>
   Math.round(Math.min(420, Math.max(200, width)));
 
 const ICON = "size-3.5";
 
-/** The binder: its name and research question, the lists, and the tags. */
+/** The binder: its name and research question, the lists, the topics and the tags. */
 export function Sidebar(props: SidebarProps) {
   const active = viewKey(props.view);
   return (
@@ -370,6 +511,14 @@ export function Sidebar(props: SidebarProps) {
             />
           ))}
         </nav>
+
+        <Topics
+          topics={props.topics}
+          active={active}
+          onView={props.onView}
+          onNewTopic={props.onNewTopic}
+          onOrderTopics={props.onOrderTopics}
+        />
 
         {props.tags.length > 0 && (
           <nav aria-label={t("Tags")} className="mt-3 flex flex-col gap-px">
