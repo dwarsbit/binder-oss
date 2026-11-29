@@ -4,7 +4,8 @@ import { normalize } from "../text";
  * Passages: a source's text cut into pieces of a few sentences, each on
  * its page. The assistant reads and quotes them, and Binder checks every
  * quote against them. Worked out on this computer from the text Binder
- * keeps for search (`.binder/text.json`).
+ * keeps for search (`.binder/text.json`). The API has a copy for AI apps
+ * (apps/api/src/passages.ts): change both.
  */
 
 export interface Passage {

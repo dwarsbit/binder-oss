@@ -5,7 +5,8 @@ import type { BinderStore } from "./store";
 
 /**
  * The text of the binder's files, by page, for search: worked out once
- * per file and kept in `.binder/text.json` with the file's checksum.
+ * per file and kept in `.binder/text.json` with the file's checksum. The API
+ * reads text the same way for AI apps (apps/api/src/source-text.ts): change both.
  */
 
 export const TEXT_CACHE = ".binder/text.json";
