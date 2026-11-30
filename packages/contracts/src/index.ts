@@ -76,13 +76,20 @@ export const loopbackRedirectUri = z
     "port out of range",
   );
 
+/**
+ * The Scholarkit apps: Polemic (LaTeX), Cursive (Markdown pages), Binder (research binders) and
+ * Outline (course planning). Every list of apps below is this one.
+ */
+export const scholarkitApp = z.enum(["polemic", "cursive", "binder", "outline"]);
+export type ScholarkitApp = z.infer<typeof scholarkitApp>;
+
 /** POST /api/desktop/authorize (browser session): body. */
 export const desktopAuthorizeRequest = z.object({
   codeChallenge,
   redirectUri: loopbackRedirectUri,
   state: z.string().min(16).max(200),
   /** The desktop app that asks (the sign-in page's client=…); Polemic when left out. */
-  app: z.enum(["polemic", "cursive", "binder"]).optional(),
+  app: scholarkitApp.optional(),
 });
 export type DesktopAuthorizeRequest = z.infer<typeof desktopAuthorizeRequest>;
 
@@ -119,7 +126,7 @@ export const sessionInfo = z.object({
   /** The name the desktop app sent when it signed in; null for browsers and unnamed devices. */
   deviceName: z.string().nullable(),
   /** The desktop app the session belongs to; null for browsers. */
-  app: z.enum(["polemic", "cursive", "binder"]).nullable(),
+  app: scholarkitApp.nullable(),
   userAgent: z.string().nullable(),
   /** Where the session was created. */
   ipAddress: z.string().nullable(),
@@ -414,10 +421,11 @@ export type StorageUsage = z.infer<typeof storageUsage>;
 
 /**
  * The app a project belongs to: "polemic", a LaTeX project of the editor, "cursive", a folder of
- * Markdown pages, or "binder", a research binder (Markdown items with their PDFs and kept pages).
- * All keep their files in the same document layout and sync the same way.
+ * Markdown pages, "binder", a research binder (Markdown items with their PDFs and kept pages), or
+ * "outline", a term of courses (Markdown files of deadlines, tracker items and topics). All keep
+ * their files in the same document layout and sync the same way.
  */
-export const projectApp = z.enum(["polemic", "cursive", "binder"]);
+export const projectApp = scholarkitApp;
 export type ProjectApp = z.infer<typeof projectApp>;
 
 export const projectInfo = z.object({
@@ -496,6 +504,7 @@ export const RESERVED_USERNAMES = [
   "mail",
   "moderator",
   "official",
+  "outline",
   "polemic",
   "postmaster",
   "privacy",
@@ -1360,6 +1369,10 @@ export const adminUserResponse = z.object({
     twoStep: z.boolean(),
     /** How many passkeys the account has. */
     passkeys: z.number().int().nonnegative(),
+    /** The last time the account was used: a sign-in or a signed-in request. */
+    lastActiveAt: z.iso.datetime(),
+    /** When the account is deleted for two years without use; null when nothing is planned. */
+    inactiveDeleteAt: z.iso.datetime().nullable(),
   }),
   plan,
   /** False when this server runs without billing: every account has Pro. */
@@ -1689,7 +1702,7 @@ export const adminUsageResponse = z.object({
       budgetUsd: z.number().nonnegative(),
     })
     .nullable(),
-  /** Assistant tokens by app (polemic, binder, cursive, other). */
+  /** Assistant tokens by app (polemic, binder, cursive, outline, other). */
   assistantTokens: z.array(insightsSeries),
   /** OpenAlex calls on our key: search, lookup. */
   openalexCalls: z.array(insightsSeries),
@@ -2088,7 +2101,7 @@ export const assistantToolSpec = z.object({
 export type AssistantToolSpec = z.infer<typeof assistantToolSpec>;
 
 /** Which app asks, for the usage counts. */
-export const assistantApp = z.enum(["polemic", "cursive", "binder"]);
+export const assistantApp = scholarkitApp;
 export type AssistantApp = z.infer<typeof assistantApp>;
 
 /**

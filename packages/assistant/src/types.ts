@@ -36,4 +36,4 @@ export type SendTurn = (
   signal?: AbortSignal,
 ) => Promise<AssistantReply>;
 
-export type AssistantApp = "polemic" | "cursive" | "binder";
+export type AssistantApp = "polemic" | "cursive" | "binder" | "outline";

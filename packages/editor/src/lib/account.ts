@@ -35,7 +35,7 @@ export interface Usage {
 }
 
 /** The app a project belongs to on the server. */
-export type ProjectApp = "polemic" | "cursive" | "binder";
+export type ProjectApp = "polemic" | "cursive" | "binder" | "outline";
 
 export interface ServerProject {
   id: string;
