@@ -6,6 +6,7 @@ import {
   createTranslator,
   currentLanguage,
   format,
+  formatList,
   msg,
   offered,
   PSEUDO_LANGUAGE,
@@ -58,6 +59,12 @@ describe("tn", () => {
     });
     expect(tn(0, "{count} file", "{count} files")).toBe("0 fichier");
     expect(tn(2, "{count} file", "{count} files")).toBe("2 fichiers");
+  });
+});
+
+describe("formatList", () => {
+  it("writes English lists without a serial comma", () => {
+    expect(formatList(["macOS", "Windows", "Linux"])).toBe("macOS, Windows and Linux");
   });
 });
 

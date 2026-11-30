@@ -86,8 +86,12 @@ export function createTranslator(language: string, catalog: Catalog = {}): Trans
       new Intl.NumberFormat(language, options).format(value),
     formatDate: (value, options) =>
       new Intl.DateTimeFormat(language, options).format(value),
+    // US English lists take a serial comma ("A, B, and C"); our style has none, as British
+    // English writes them ("A, B and C").
     formatList: (items, type = "conjunction") =>
-      new Intl.ListFormat(language, { type }).format(items),
+      new Intl.ListFormat(language === "en" ? "en-GB" : language, { type }).format(
+        items,
+      ),
     formatRelative: (value, unit, options) =>
       new Intl.RelativeTimeFormat(language, options).format(value, unit),
   };
