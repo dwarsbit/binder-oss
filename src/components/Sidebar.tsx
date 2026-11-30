@@ -9,6 +9,7 @@ import {
   Plus,
   Search,
   Settings,
+  Sparkles,
   Tag,
 } from "lucide-react";
 import { useRef, useState } from "react";
@@ -43,6 +44,11 @@ export interface SidebarProps {
   /** Opens Add to binder, where the binder can be changed. */
   onAdd?: () => void;
   onSearch: () => void;
+  /**
+   * Suggestions for the whole binder, with a Scholarkit account: `pro` where the plan has them,
+   * `locked` where it shows a Pro badge.
+   */
+  suggestions?: "pro" | "locked";
   onSettings: () => void;
   /** Gives the binder another name, where the app can. Rejects with why not. */
   onRenameBinder?: (name: string) => Promise<void>;
@@ -205,6 +211,7 @@ function NavRow({
   label,
   count,
   hint,
+  badge,
   active = false,
   onClick,
   onPointerDown,
@@ -213,6 +220,8 @@ function NavRow({
   label: string;
   count?: number;
   hint?: string;
+  /** A plan the row comes with, such as Pro. */
+  badge?: string;
   active?: boolean;
   onClick: () => void;
   onPointerDown?: (event: React.PointerEvent<HTMLButtonElement>) => void;
@@ -236,6 +245,11 @@ function NavRow({
       )}
       {hint && (
         <span className="text-2xs font-normal text-muted-foreground">{hint}</span>
+      )}
+      {badge && (
+        <span className="rounded-full bg-tint-soft px-1.5 text-[10px] font-semibold text-tint-foreground">
+          {badge}
+        </span>
       )}
     </button>
   );
@@ -499,6 +513,15 @@ export function Sidebar(props: SidebarProps) {
             hint={t("Cmd/Ctrl + K")}
             onClick={props.onSearch}
           />
+          {props.suggestions && (
+            <NavRow
+              icon={<Sparkles className={ICON} aria-hidden />}
+              label={t("Suggestions")}
+              badge={props.suggestions === "locked" ? t("Pro") : undefined}
+              active={active === "suggestions"}
+              onClick={() => props.onView({ kind: "suggestions" })}
+            />
+          )}
         </nav>
 
         <nav aria-label={t("Saved lists")} className="mt-3 flex flex-col gap-px">

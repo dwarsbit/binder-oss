@@ -57,12 +57,13 @@ How do first-year students read for their courses, and do they read less
 on screen than on paper?
 ```
 
-| Property    | Value                                                                                                 |
-| ----------- | ----------------------------------------------------------------------------------------------------- |
-| `binder`    | The version of the format, a whole number. A folder with this property is a binder.                   |
-| `assistant` | `false` keeps the assistant out of this binder. Without it, the assistant is on where you set one up. |
-| `lists`     | The saved lists in the sidebar: see [Lists](#lists).                                                  |
-| `topics`    | The order of the topics in the sidebar, by name, as a list: see [Topics](#topics).                    |
+| Property             | Value                                                                                                   |
+| -------------------- | ------------------------------------------------------------------------------------------------------- |
+| `binder`             | The version of the format, a whole number. A folder with this property is a binder.                     |
+| `assistant`          | `false` keeps the assistant out of this binder. Without it, the assistant is on where you set one up.   |
+| `lists`              | The saved lists in the sidebar: see [Lists](#lists).                                                    |
+| `topics`             | The order of the topics in the sidebar, by name, as a list: see [Topics](#topics).                      |
+| `hidden-suggestions` | Papers you hid from **Suggestions**, by DOI or OpenAlex ID, as a list: see [Suggestions](#suggestions). |
 
 The body is the research question, in Markdown. It can be empty.
 
@@ -116,6 +117,25 @@ week** (`added-within: 7`), **Ready to read** (`status: [to-read]`,
 `has-file: false`) and **Books and chapters** (`kind: [book, chapter]`).
 Binder writes them into `binder.md` the first time you change a list.
 With `lists: []`, the sidebar shows none.
+
+### Suggestions
+
+**Suggestions** (Pro) lists papers outside the binder that its papers
+cite, are cited by, or are closest in meaning to, as OpenAlex knows
+them. Nothing of it is written to the binder, except the papers you
+hide, so they don't come back:
+
+```markdown
+---
+binder: 2
+hidden-suggestions:
+  - 10.1037/xap0000045
+  - W2741809807
+---
+```
+
+Each entry is the paper's DOI, in lower case, or its OpenAlex ID for a
+paper without one. Older versions of Binder keep the list as written.
 
 ## An item
 

@@ -209,11 +209,20 @@ import {
 } from "@/components/Assistant";
 import { keepPage } from "@/lib/webpage";
 import { RelatedPanel } from "@/components/RelatedPanel";
+import { SuggestionsPage } from "@/components/SuggestionsPage";
 import {
   connectedPapersUrl,
   inBinder as paperInBinder,
   relatedIdOf,
 } from "@/lib/related";
+import {
+  hiddenSuggestions,
+  keepSuggestions,
+  keptSuggestions,
+  sourcesKey,
+  suggestionSources,
+  writeHiddenSuggestion,
+} from "@/lib/suggestions";
 import { authorsOf, openEpub } from "@/lib/epub";
 import { clipHighlights, sameUrl, subscribeClips } from "@/lib/clipper";
 import type { ClipPayload } from "@scholarkit/contracts";
@@ -375,6 +384,8 @@ export default function App({
   const [searching, setSearching] = useState<string | null>(null);
   /** Related research shows beside the open item, in the dock's place. */
   const [related, setRelated] = useState(false);
+  /** The server refused Suggestions, before the plan was known: the sidebar shows Pro. */
+  const [suggestionsRefused, setSuggestionsRefused] = useState(false);
   const [finding, setFinding] = useState<{ text: string; replace: boolean } | null>(
     null,
   );
@@ -1721,6 +1732,15 @@ export default function App({
     if (next !== before) writeSource(BINDER_FILE, next);
   };
 
+  /** Hides a paper from Suggestions for good, in `binder.md`. */
+  const hideSuggestion = (paper: FoundPaper) => {
+    const latest = fresh.current;
+    if (!latest) return;
+    const before = latest.pages[BINDER_FILE];
+    const next = writeHiddenSuggestion(before, paper);
+    if (next !== before) writeSource(BINDER_FILE, next);
+  };
+
   /** Writes a topic's file, with the topics folder in the binder. */
   const writeTopic = (name: string, changes: { about?: string; markdown?: string }) => {
     const latest = fresh.current;
@@ -2498,6 +2518,39 @@ export default function App({
       <PanelLeft className="size-4" aria-hidden />
     </button>
   );
+  const suggestionWorks = suggestionSources(items);
+  const plan = chatState.usage?.plan;
+  const suggestionsLocked =
+    plan === "free" || plan === "plus" || (plan === undefined && suggestionsRefused);
+  const suggestionsPage = view.kind === "suggestions" && store.suggestions && (
+    <SuggestionsPage
+      sources={suggestionWorks.length}
+      locked={suggestionsLocked}
+      load={async (refresh) => {
+        const key = sourcesKey(suggestionWorks);
+        const kept = refresh ? null : keptSuggestions(key);
+        if (kept) return kept;
+        const answer = await store.suggestions!({ works: suggestionWorks });
+        keepSuggestions(key, answer);
+        return answer;
+      }}
+      inBinder={(paper) => paperInBinder(items, paper)}
+      hidden={new Set(hiddenSuggestions(project.pages[BINDER_FILE]))}
+      onAdd={(paper) => addPaper(paper, false)}
+      onHide={hideSuggestion}
+      onPlans={onPlans}
+      onLocked={() => setSuggestionsRefused(true)}
+      start={menuButton}
+      end={
+        <>
+          {askButton}
+          {share}
+          {account}
+        </>
+      }
+      readOnly={Boolean(readOnly)}
+    />
+  );
   const overview = view.kind === "topics" && (
     <TopicsOverview
       topics={topicNames}
@@ -2560,6 +2613,9 @@ export default function App({
           setNavOpen(false);
           setSearching("");
         }}
+        suggestions={
+          store.suggestions ? (suggestionsLocked ? "locked" : "pro") : undefined
+        }
         onSettings={() => {
           setNavOpen(false);
           setSettings("general");
@@ -2617,7 +2673,7 @@ export default function App({
       <div className="scrim" onClick={() => setNavOpen(false)} />
 
       <main className="relative flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[10px] bg-card shadow-[0_1px_2px_oklch(14.5%_0.008_326/5%),0_0_0_1px_var(--border)]">
-        {reader || topicPage || overview || (
+        {reader || topicPage || overview || suggestionsPage || (
           <>
             <header
               className="flex h-11 flex-none items-center gap-2 border-b px-3 text-xs"

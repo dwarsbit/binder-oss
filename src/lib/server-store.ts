@@ -272,6 +272,7 @@ export function serverStore(
     openAccessPdfs: (doi) => server.openAccessPdfs(doi),
     searchPapers: (q) => server.searchPapers(q),
     related: (query) => server.related(query),
+    suggestions: (request) => server.suggestions(request),
     paperSearchAccess: () => server.paperSearchAccess(),
     openAlexKey: openAlexKeyOf(server),
     assistantTurn: serverTurn({ app: "binder" }),

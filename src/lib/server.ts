@@ -3,6 +3,8 @@ import type {
   OpenAccessResponse,
   RelatedQuery,
   RelatedResponse,
+  SuggestionsRequest,
+  SuggestionsResponse,
 } from "@scholarkit/contracts";
 import {
   AccountServer,
@@ -95,6 +97,16 @@ export class BinderServer extends AccountServer {
       "GET",
       `/api/lookup/related?${params.toString()}`,
     );
+  }
+
+  /**
+   * Suggestions for the whole binder (Pro): the papers outside it that its papers point to
+   * most, from their DOIs and PubMed IDs. The server keeps nothing.
+   */
+  suggestions(request: SuggestionsRequest): Promise<SuggestionsResponse> {
+    return this.call<SuggestionsResponse>("POST", "/api/lookup/suggestions", {
+      json: request,
+    });
   }
 
   /** Fetches a web address on the server. Same origin only, signed in by the session cookie. */

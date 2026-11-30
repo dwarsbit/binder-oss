@@ -18,7 +18,8 @@ import { t } from "@scholarkit/i18n";
 
 /**
  * What the main pane shows: the inbox, the reading list, the notes, a
- * saved list, the items with a tag, a topic's page, or all topics side by side.
+ * saved list, the items with a tag, a topic's page, all topics side by side, or the
+ * papers suggested for the binder.
  */
 export type View =
   | { kind: "inbox" }
@@ -27,7 +28,8 @@ export type View =
   | { kind: "list"; name: string }
   | { kind: "tag"; tag: string }
   | { kind: "topic"; name: string }
-  | { kind: "topics" };
+  | { kind: "topics" }
+  | { kind: "suggestions" };
 
 /** The statuses on the reading list, in the order of its board's columns. */
 export const READING: Status[] = ["to-read", "reading", "processed", "set-aside"];
@@ -45,7 +47,8 @@ export function viewOfKey(key: string | null): View {
   if (key?.startsWith("tag:")) return { kind: "tag", tag: key.slice(4) };
   if (key?.startsWith("list:")) return { kind: "list", name: key.slice(5) };
   if (key?.startsWith("topic:")) return { kind: "topic", name: key.slice(6) };
-  if (key === "reading" || key === "notes" || key === "topics") return { kind: key };
+  if (key === "reading" || key === "notes" || key === "topics" || key === "suggestions")
+    return { kind: key };
   return { kind: "inbox" };
 }
 
@@ -58,9 +61,11 @@ export const viewTitle = (view: View) =>
         ? t("Notes")
         : view.kind === "topics"
           ? t("Topics")
-          : view.kind === "list" || view.kind === "topic"
-            ? view.name
-            : view.tag;
+          : view.kind === "suggestions"
+            ? t("Suggestions")
+            : view.kind === "list" || view.kind === "topic"
+              ? view.name
+              : view.tag;
 
 /** Whether an item shows in a view. A saved list's filters come from `lists`. */
 export function inView(item: Item, view: View, lists: SavedList[] = []): boolean {
@@ -83,6 +88,7 @@ export function inView(item: Item, view: View, lists: SavedList[] = []): boolean
     // A topic shows as a page, not a list: an item opens where it lives.
     case "topic":
     case "topics":
+    case "suggestions":
       return false;
   }
 }

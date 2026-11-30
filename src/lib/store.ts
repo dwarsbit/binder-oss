@@ -5,7 +5,12 @@ import type { Folder } from "@scholarkit/editor/lib/link-sync";
 import type { AssetRef, PageChange } from "@scholarkit/editor/lib/project-doc";
 import type { SendTurn } from "@scholarkit/assistant";
 import type { Usage } from "@scholarkit/editor/lib/account";
-import type { RelatedQuery, RelatedResponse } from "@scholarkit/contracts";
+import type {
+  RelatedQuery,
+  RelatedResponse,
+  SuggestionsRequest,
+  SuggestionsResponse,
+} from "@scholarkit/contracts";
 import type { PaperSearch } from "@scholarkit/editor/references/lookup";
 import { t } from "@scholarkit/i18n";
 
@@ -58,6 +63,8 @@ export interface BinderStore {
    * OpenAlex: Plus and Pro. Only with a Scholarkit account.
    */
   related?(query: RelatedQuery): Promise<RelatedResponse>;
+  /** Suggestions for the whole binder, from its papers' IDs: Pro. Only with a Scholarkit account. */
+  suggestions?(request: SuggestionsRequest): Promise<SuggestionsResponse>;
   /** How papers may be searched for, before any search; rejects with the notice a search would give. */
   paperSearchAccess?(): Promise<unknown>;
   /** The OpenAlex key kept with the account, for paper search on any plan. */

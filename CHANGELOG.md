@@ -7,6 +7,7 @@
 - Choose **Light**, **Dark** or **System** in **Settings**, under **Appearance**. Binder follows your system until you pick one, and remembers your choice on each device.
 - **Settings** has an **Account** section, with the same card as the avatar menu: who is signed in, your plan and its usage, syncing the open binder, **Upgrade**, **Manage account** and **Sign out**. Signed out in the desktop app, it signs you in.
 - **Related** on a paper opens a panel at the right with the research around it, from OpenAlex: **Similar** papers closest to it in meaning, the **References** it cites and the papers it's **Cited by**, most cited or newest first. **Add** puts a paper in your inbox, and **Open in Connected Papers** shows its graph there. Related research comes with Plus and Pro.
+- **Suggestions**, under **Search** in the sidebar, lists the papers outside your binder that its papers cite, are cited by, or are like, the most pointed-to first, each saying why. Narrow it with **Cited by your sources**, **Citing your sources** or **Similar**, **Add** one to your inbox, or **Hide** it for good. Suggestions comes with Pro; see [the binder format](docs/format.md) for where hidden papers are kept.
 
 ## 0.9.0 (2026-11-29)
 

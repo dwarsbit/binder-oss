@@ -1,11 +1,12 @@
 import type { FoundPaper, RelatedKind, RelatedResponse } from "@scholarkit/contracts";
-import { ArrowUpRight, Check, Loader2, Network, Plus, Sparkles, X } from "lucide-react";
+import { ArrowUpRight, Loader2, Network, Sparkles, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Select } from "@scholarkit/editor/components/Select";
 import { ServerError } from "@scholarkit/editor/lib/account";
 import { cn } from "@scholarkit/editor/lib/cn";
 import { t } from "@scholarkit/i18n";
 import type { RelatedId } from "@/lib/related";
+import { FoundPaperRow } from "./FoundPaperRow";
 
 type Sort = "cited" | "newest";
 
@@ -16,9 +17,6 @@ interface TabState {
   more: boolean;
   error: ServerError | null;
 }
-
-const SMALL_BUTTON =
-  "inline-flex h-6 flex-none items-center gap-1 rounded-[5px] border bg-card px-1.5 text-2xs font-medium hover:bg-muted disabled:opacity-50";
 
 export interface RelatedPanelProps {
   /**
@@ -40,20 +38,6 @@ export interface RelatedPanelProps {
   onClose: () => void;
   /** The binder was shared to read: nothing can be added. */
   readOnly?: boolean;
-}
-
-/** Byline of a found paper: "Delgado, Salmerón · 2021 · Learning and Instruction". */
-function byline(work: FoundPaper) {
-  return [
-    work.author
-      .slice(0, 4)
-      .map((name) => name.split(",")[0])
-      .join(", ") + (work.author.length > 4 ? " et al." : ""),
-    work.year,
-    work.container,
-  ]
-    .filter(Boolean)
-    .join(" · ");
 }
 
 /** Related research for one paper: like it, cited by it, citing it; each to add in a click. */
@@ -287,63 +271,16 @@ export function RelatedPanel({
           <ul className="flex flex-col">
             {tab.works.map((work, index) => {
               const id = work.openAlexId;
-              const there = added.has(id) ? "added" : inBinder(work) ? "binder" : null;
               return (
-                <li
+                <FoundPaperRow
                   key={id || index}
-                  className="flex gap-2 rounded-md px-2 py-2 hover:bg-muted/60"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="text-[13px] leading-[1.35] font-medium">
-                      {work.title}
-                      {work.freePdf && (
-                        <span className="ml-1.5 text-2xs font-semibold whitespace-nowrap text-success">
-                          {t("Free PDF")}
-                        </span>
-                      )}
-                    </div>
-                    <div className="mt-0.5 truncate text-xs text-muted-foreground">
-                      {byline(work)}
-                    </div>
-                    {addError?.id === id && (
-                      <p role="alert" className="mt-1 text-xs text-destructive">
-                        {addError.message}
-                      </p>
-                    )}
-                  </div>
-                  <div className="flex-none pt-0.5">
-                    {there === "added" ? (
-                      <span className="inline-flex h-6 items-center gap-1 rounded-[5px] bg-tint-soft px-1.5 text-2xs font-medium text-tint-foreground">
-                        <Check className="size-3" aria-hidden />
-                        {t("In inbox")}
-                      </span>
-                    ) : there === "binder" ? (
-                      <span className="inline-flex h-6 items-center gap-1 px-1.5 text-2xs text-muted-foreground">
-                        <Check className="size-3" aria-hidden />
-                        {t("In binder")}
-                      </span>
-                    ) : (
-                      !readOnly && (
-                        <button
-                          type="button"
-                          className={SMALL_BUTTON}
-                          disabled={adding.has(id)}
-                          aria-label={t("Add “{title}” to the inbox", {
-                            title: work.title,
-                          })}
-                          onClick={() => void add(work)}
-                        >
-                          {adding.has(id) ? (
-                            <Loader2 className="size-3 animate-spin" aria-hidden />
-                          ) : (
-                            <Plus className="size-3" aria-hidden />
-                          )}
-                          {t("Add")}
-                        </button>
-                      )
-                    )}
-                  </div>
-                </li>
+                  work={work}
+                  there={added.has(id) ? "added" : inBinder(work) ? "binder" : null}
+                  adding={adding.has(id)}
+                  error={addError?.id === id ? addError.message : undefined}
+                  readOnly={readOnly}
+                  onAdd={() => void add(work)}
+                />
               );
             })}
             {tab.more && (

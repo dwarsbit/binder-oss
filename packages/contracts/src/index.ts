@@ -1909,6 +1909,46 @@ export const relatedResponse = z.object({
 });
 export type RelatedResponse = z.infer<typeof relatedResponse>;
 
+/** The most papers of a binder Suggestions looks at. */
+export const SUGGESTIONS_SOURCES = 500;
+
+/**
+ * POST /api/lookup/suggestions (Pro): the binder's papers by DOI or PubMed ID. The binder can
+ * live on the computer, so the app sends them; the server keeps nothing.
+ */
+export const suggestionsRequest = z.object({
+  works: z
+    .array(
+      z.object({
+        idKind: z.enum(["doi", "pubmed"]),
+        id: z.string().trim().min(1).max(300),
+      }),
+    )
+    .min(1)
+    .max(SUGGESTIONS_SOURCES),
+});
+export type SuggestionsRequest = z.infer<typeof suggestionsRequest>;
+
+/** A paper outside the binder, with how many of the binder's papers point to it, and how. */
+export const suggestion = z.object({
+  paper: foundPaper,
+  /** How many of the binder's papers cite it. */
+  citedBy: z.number().int().min(0),
+  /** How many of the binder's papers it cites. */
+  cites: z.number().int().min(0),
+  /** How many of the binder's papers it is among the closest in meaning to. */
+  similar: z.number().int().min(0),
+});
+export type Suggestion = z.infer<typeof suggestion>;
+
+export const suggestionsResponse = z.object({
+  /** The most pointed-to first, at most 50. */
+  suggestions: z.array(suggestion),
+  /** How many of the binder's papers OpenAlex knows. */
+  known: z.number().int().min(0),
+});
+export type SuggestionsResponse = z.infer<typeof suggestionsResponse>;
+
 // Citing from binders: Cursive, Polemic and Binder's notes search the works in the binders of
 // the signed-in account (its own and those shared with it), read on the server from the binders'
 // documents (apps/api/src/binders.ts). Every plan.
