@@ -36,6 +36,8 @@ export type BinderWork = LookedUpWork & {
   item: string;
   path: string;
   version: string;
+  /** How far the reader is with it in Binder; older servers leave it out. */
+  status?: "inbox" | "to-read" | "reading" | "processed" | "set-aside";
 };
 
 /** A cited work as its binder has it now (`binderWorksCheckResponse`). */

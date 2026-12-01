@@ -2002,6 +2002,8 @@ export const binderWork = lookedUpWork.extend({
   path: z.string(),
   /** Changes whenever the work's details change. */
   version: z.string(),
+  /** How far the reader is with it in Binder (Binder's format.md "Statuses"). Older servers leave it out. */
+  status: z.enum(["inbox", "to-read", "reading", "processed", "set-aside"]).optional(),
 });
 export type BinderWork = z.infer<typeof binderWork>;
 
@@ -2365,3 +2367,32 @@ export const outlineImportResponse = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("calendar"), text: z.string() }),
 ]);
 export type OutlineImportResponse = z.infer<typeof outlineImportResponse>;
+
+// Calendar feed (Outline): a degree's deadlines, and its lectures if asked, as a calendar that
+// calendar apps subscribe to (apps/api/src/outline-feed.ts). Plus and Pro. One feed per degree
+// and person; its link has a secret, and Reset makes a new one.
+
+/** GET, POST and DELETE /api/outline/feed: the feed of a degree, or none. */
+export const outlineFeedRequest = z.object({
+  project: z.string().min(1).max(64),
+  /** The lectures too, not only the deadlines. */
+  lectures: z.boolean().default(false),
+  /** Make a new link: the old one stops working. */
+  reset: z.boolean().default(false),
+});
+export type OutlineFeedRequest = z.input<typeof outlineFeedRequest>;
+
+export const outlineFeedResponse = z.object({
+  feed: z
+    .object({
+      /** The https link calendar apps subscribe to. */
+      url: z.string(),
+      /** The same, as webcal://, which opens the calendar app. */
+      webcal: z.string(),
+      lectures: z.boolean(),
+    })
+    .nullable(),
+  /** Whether the plan has the feed (Plus and Pro). */
+  allowed: z.boolean(),
+});
+export type OutlineFeedResponse = z.infer<typeof outlineFeedResponse>;
