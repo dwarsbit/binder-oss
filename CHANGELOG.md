@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.10.1 (unreleased)
+## 0.10.1 (2026-12-01)
 
 - On macOS, the window that opens from the download now shows you where to drag Binder to install it.
 
