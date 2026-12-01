@@ -2263,3 +2263,105 @@ export const aiAppAccessRequest = z.object({
   binderIds: z.array(z.string().max(100)).max(500).default([]),
 });
 export type AiAppAccessRequest = z.input<typeof aiAppAccessRequest>;
+
+// Syllabus import (Outline): POST /api/outline/import reads a course guide (a PDF, or a link to
+// the course page) with Scholarkit's model and answers with what it found, for the app to show
+// before anything is added (apps/api/src/outline-import.ts). Plus and Pro, counted in the
+// assistant's monthly share. A link to a calendar (.ics) comes back as it is, for the app to read
+// itself: that needs no model, and every signed-in plan may.
+
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const optionalDay = z.union([day, z.literal("")]);
+const optionalTime = z.union([
+  z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+  z.literal(""),
+]);
+
+/** What the app knows of the year it imports into, so "week 3" becomes a day. */
+export const outlineImportContext = z.object({
+  today: day,
+  /** The year or period the course runs in. */
+  starts: day,
+  ends: day,
+  /** Its periods, as the year names them. */
+  periods: z
+    .array(z.object({ name: z.string().max(80), starts: day, ends: day }))
+    .max(12)
+    .default([]),
+  /** The interface language, such as "nl": the names the model writes stay as the guide has them. */
+  language: z.string().max(16).default("en"),
+});
+export type OutlineImportContext = z.input<typeof outlineImportContext>;
+
+export const outlineImportRequest = z.object({
+  source: z.discriminatedUnion("kind", [
+    /** A PDF, base64. */
+    z.object({
+      kind: z.literal("pdf"),
+      name: z.string().max(300),
+      data: z.string().min(1),
+    }),
+    z.object({ kind: z.literal("link"), url: z.string().min(1).max(4096) }),
+  ]),
+  context: outlineImportContext,
+});
+export type OutlineImportRequest = z.input<typeof outlineImportRequest>;
+
+/** One thing the model found; `when` is how the guide says it, for one whose day is a guess. */
+const found = {
+  title: z.string().min(1).max(300),
+  /** Its day; empty when the guide gives none Outline could work out. */
+  on: optionalDay,
+  time: optionalTime,
+  /** True when the day is a guess, as for "week 12, date to confirm". */
+  unsure: z.boolean(),
+  when: z.string().max(120),
+};
+
+export const syllabusDeadline = z.object({
+  ...found,
+  kind: z.enum(["exam", "hand-in", "presentation"]),
+  /** As the guide says it: "30%", "pass or fail". */
+  weight: z.string().max(60),
+});
+export const syllabusReading = z.object({
+  ...found,
+  /** How many pages, when the guide says; 0 when it doesn't. */
+  pages: z.number().int().min(0).max(5000),
+});
+export const syllabusLecture = z.object({
+  ...found,
+  where: z.string().max(120),
+});
+export const syllabusTopic = z.object({
+  title: z.string().min(1).max(300),
+  /** The lecture or week it was taught in, as written. */
+  lecture: z.string().max(40),
+});
+
+export const syllabus = z.object({
+  course: z.object({ title: z.string().max(200), code: z.string().max(40) }),
+  deadlines: z.array(syllabusDeadline).max(200),
+  readings: z.array(syllabusReading).max(300),
+  lectures: z.array(syllabusLecture).max(300),
+  topics: z.array(syllabusTopic).max(200),
+});
+export type Syllabus = z.infer<typeof syllabus>;
+export type SyllabusDeadline = z.infer<typeof syllabusDeadline>;
+export type SyllabusReading = z.infer<typeof syllabusReading>;
+export type SyllabusLecture = z.infer<typeof syllabusLecture>;
+export type SyllabusTopic = z.infer<typeof syllabusTopic>;
+
+export const outlineImportResponse = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("syllabus"),
+    syllabus,
+    /** Pages read of a PDF; null for a web page. */
+    pages: z.number().int().nullable(),
+    /** This month's share of the assistant used after the import, 0 to 100. */
+    usedPercent: z.number().int().min(0).max(100),
+  }),
+  /** A calendar: its text, for the app to read. */
+  z.object({ kind: z.literal("calendar"), text: z.string() }),
+]);
+export type OutlineImportResponse = z.infer<typeof outlineImportResponse>;
