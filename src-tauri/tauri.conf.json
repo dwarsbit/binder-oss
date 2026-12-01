@@ -68,6 +68,23 @@
     ],
     "shortDescription": "Collect, explore and understand your research material",
     "longDescription": "Binder keeps the material of a research project in one place: the books and articles you read, links, notes and thoughts. Each binder is a folder of Markdown files on your computer, and works with Zotero.",
-    "copyright": "Copyright (c) 2026 Leon"
+    "copyright": "Copyright (c) 2026 Leon",
+    "macOS": {
+      "dmg": {
+        "background": "dmg/background.tiff",
+        "windowSize": {
+          "width": 660,
+          "height": 400
+        },
+        "appPosition": {
+          "x": 180,
+          "y": 170
+        },
+        "applicationFolderPosition": {
+          "x": 480,
+          "y": 170
+        }
+      }
+    }
   }
 }
