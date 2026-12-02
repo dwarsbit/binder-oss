@@ -2503,6 +2503,69 @@ export const projectsProgressResponse = z.object({
 export type ProjectsProgressResponse = z.infer<typeof projectsProgressResponse>;
 export type ProjectProgress = ProjectsProgressResponse["projects"][number];
 
+/**
+ * POST /api/outline/notes: Take notes on a lecture. Adds a page for the lecture to the course's
+ * notes, a Cursive project of the caller's; makes that project when the course has none, or when
+ * the one it names is gone or can't be written to here.
+ */
+export const outlineNotesRequest = z.object({
+  /** The course's notes project, if it has one. */
+  project: z.string().min(1).max(64).optional(),
+  course: z.string().trim().min(1).max(200),
+  lecture: z.object({
+    title: z.string().trim().min(1).max(200),
+    /** YYYY-MM-DD */
+    day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    /** The topics taught in it, as headings to start from. */
+    topics: z.array(z.string().trim().min(1).max(200)).max(30).default([]),
+  }),
+});
+export type OutlineNotesRequest = z.input<typeof outlineNotesRequest>;
+
+/** The page added and the project it is in: `created` when the project is new. */
+export const outlineNotesResponse = z.object({
+  project: z.object({ id: z.string(), name: z.string() }),
+  created: z.boolean(),
+  page: z.object({ id: z.string(), path: z.string() }),
+});
+export type OutlineNotesResponse = z.infer<typeof outlineNotesResponse>;
+
+/** POST /api/outline/notes/read: notes pages as they are now, for the lectures and topics that link them. */
+export const outlineNotesReadRequest = z.object({
+  project: z.string().min(1).max(64),
+  /** Each page's file id, and where it was: it finds a page whose id changed. */
+  pages: z
+    .array(z.object({ id: z.string().min(1).max(200), path: z.string().max(1024).default("") }))
+    .min(1)
+    .max(50),
+});
+export type OutlineNotesReadRequest = z.input<typeof outlineNotesReadRequest>;
+
+/**
+ * Each asked page: `found` with its path and title now, its words and the start of its text,
+ * or `missing`. A project the caller can't open answers every page `missing`.
+ */
+export const outlineNotesReadResponse = z.object({
+  pages: z.array(
+    z.discriminatedUnion("state", [
+      z.object({
+        id: z.string(),
+        state: z.literal("found"),
+        path: z.string(),
+        title: z.string(),
+        words: z.number().int().nonnegative(),
+        /** The page's text without its Markdown, at most 600 characters. */
+        excerpt: z.string(),
+        /** Its `##` sections, as a lecture's topics start them: each heading and its text. */
+        sections: z.array(z.object({ heading: z.string(), excerpt: z.string() })),
+      }),
+      z.object({ id: z.string(), state: z.literal("missing") }),
+    ]),
+  ),
+});
+export type OutlineNotesReadResponse = z.infer<typeof outlineNotesReadResponse>;
+export type NotesPage = OutlineNotesReadResponse["pages"][number];
+
 export const outlineImportResponse = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("syllabus"),
