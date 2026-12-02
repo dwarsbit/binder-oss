@@ -76,27 +76,8 @@ export function writePage(page: Page): string {
   return `---\n${lines.join("\n")}\n---\n\n${body}`;
 }
 
-/**
- * The body of a file with the Markdown syntax taken out, for counting
- * words. Equations, citations and the reference list are not words.
- */
-export function plainText(markdown: string): string {
-  return markdown
-    .replace(/^(`{3,})bibliography[ \t]*\n[\s\S]*?\n?\1[ \t]*$/gm, " ")
-    .replace(/\[@[^\]\n]+\]/g, " ")
-    .replace(/\^\[/g, " ")
-    .replace(/^```.*$/gm, " ")
-    .replace(/\$\$[\s\S]*?\$\$/g, " ")
-    .replace(/\$[^$\n]+\$/g, " ")
-    .replace(/^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/gm, " ")
-    .replace(/<\/?(?:details|summary)(?: open)?>/g, " ")
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/^\s*(?:>\s?)*(?:\[![a-z]+\])?/gim, " ")
-    .replace(/^\s*(?:#{1,6}|[-*+]|\d+\.)\s+(?:\[[ xX]\]\s+)?/gm, " ")
-    .replace(/^\s*\|?(?:\s*:?-{3,}:?\s*\|?)+\s*$/gm, " ")
-    .replace(/\|/g, " ")
-    .replace(/\*+|~~|==|`+|\b_+|_+\b/g, "");
-}
+// Counting words is shared with the server, which counts a Cursive project as Cursive does.
+export { countWords, plainText } from "@scholarkit/words/markdown";
 
 /**
  * Tidies Markdown written by the editor: one blank line between
@@ -119,8 +100,4 @@ export function tidyMarkdown(markdown: string): string {
   }
   while (out.length && out[out.length - 1].trim() === "" && !fence) out.pop();
   return out.join("\n");
-}
-
-export function countWords(text: string): number {
-  return text.trim().match(/\S+/g)?.length ?? 0;
 }

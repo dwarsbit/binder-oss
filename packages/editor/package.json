@@ -98,6 +98,7 @@
     "@scholarkit/collab": "workspace:*",
     "@scholarkit/i18n": "workspace:*",
     "@scholarkit/settings": "workspace:*",
+    "@scholarkit/words": "workspace:*",
     "@tiptap/core": "^3.33.1",
     "@tiptap/extension-code-block-lowlight": "^3.33.1",
     "@tiptap/extension-details": "^3.33.1",

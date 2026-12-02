@@ -2439,6 +2439,70 @@ export const outlineReadingsResponse = z.object({
 });
 export type OutlineReadingsResponse = z.infer<typeof outlineReadingsResponse>;
 
+/** The apps a deadline's work can be written in. */
+export const writingApp = z.enum(["cursive", "polemic"]);
+export type WritingApp = z.infer<typeof writingApp>;
+
+/**
+ * POST /api/outline/documents: Start writing on a deadline. Makes a project of the app in the
+ * caller's account with the deadline's brief: Cursive a page with the brief as its properties,
+ * Polemic an article with the brief as comments and, with a binder, its works as `references.bib`.
+ */
+export const outlineDocumentRequest = z.object({
+  app: writingApp,
+  title: z.string().trim().min(1).max(200),
+  brief: z
+    .object({
+      course: z.string().max(200).default(""),
+      /** As people read it: "Friday 26 March, 17:00". */
+      due: z.string().max(100).default(""),
+      length: z.string().max(200).default(""),
+      weight: z.string().max(100).default(""),
+      handIn: z.string().max(300).default(""),
+      notes: z.string().max(4000).default(""),
+    })
+    .default({ course: "", due: "", length: "", weight: "", handIn: "", notes: "" }),
+  /** The course's binder: Polemic gets its works as the bibliography. */
+  binder: z.string().min(1).max(64).optional(),
+});
+export type OutlineDocumentRequest = z.input<typeof outlineDocumentRequest>;
+
+export const outlineDocumentResponse = z.object({
+  project: z.object({ id: z.string(), name: z.string(), app: writingApp }),
+  /** How many works of the binder went into the bibliography. */
+  references: z.number().int().nonnegative(),
+});
+export type OutlineDocumentResponse = z.infer<typeof outlineDocumentResponse>;
+
+/** POST /api/projects/progress: how far linked documents are, as Outline shows them on deadlines. */
+export const projectsProgressRequest = z.object({
+  projects: z.array(z.string().min(1).max(64)).min(1).max(50),
+});
+export type ProjectsProgressRequest = z.infer<typeof projectsProgressRequest>;
+
+/**
+ * Each asked project: `found` with its words (as its app counts them) and when it was last
+ * edited, or `missing` when it's gone or the caller can no longer open it.
+ */
+export const projectsProgressResponse = z.object({
+  projects: z.array(
+    z.discriminatedUnion("state", [
+      z.object({
+        id: z.string(),
+        state: z.literal("found"),
+        app: projectApp,
+        name: z.string(),
+        words: z.number().int().nonnegative(),
+        /** ISO time. */
+        edited: z.string(),
+      }),
+      z.object({ id: z.string(), state: z.literal("missing") }),
+    ]),
+  ),
+});
+export type ProjectsProgressResponse = z.infer<typeof projectsProgressResponse>;
+export type ProjectProgress = ProjectsProgressResponse["projects"][number];
+
 export const outlineImportResponse = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("syllabus"),
