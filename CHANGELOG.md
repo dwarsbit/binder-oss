@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.0 (unreleased)
+
+- Outline can add a course's readings to a binder, marked as added by Outline. A reading you finish in Outline is Processed in your binder, and a source you process here is done in Outline.
+
 ## 0.10.1 (2026-12-01)
 
 - On macOS, the window that opens from the download now shows you where to drag Binder to install it.

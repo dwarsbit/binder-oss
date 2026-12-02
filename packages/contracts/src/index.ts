@@ -2010,6 +2010,47 @@ export type BinderWork = z.infer<typeof binderWork>;
 export const binderWorksResponse = z.object({ works: z.array(binderWork) });
 export type BinderWorksResponse = z.infer<typeof binderWorksResponse>;
 
+/** How far the reader is with an item in Binder (Binder's format.md, "Statuses"). */
+export const binderStatus = z.enum([
+  "inbox",
+  "to-read",
+  "reading",
+  "processed",
+  "set-aside",
+]);
+export type BinderStatus = z.infer<typeof binderStatus>;
+
+/**
+ * POST /api/binders/items/status: sets how far the reader is with items of binders they may
+ * edit, as Outline does when a linked reading is done. Binders published one way from the
+ * desktop app are left as they are.
+ */
+export const binderItemsStatusRequest = z.object({
+  items: z
+    .array(
+      z.object({
+        binder: z.string().min(1).max(64),
+        item: z.string().min(1).max(200),
+        status: binderStatus,
+      }),
+    )
+    .min(1)
+    .max(100),
+});
+export type BinderItemsStatusRequest = z.infer<typeof binderItemsStatusRequest>;
+
+/** Each asked item: `changed`, `unchanged` (it had that status), `missing`, or `read-only` (the binder can't be changed here). */
+export const binderItemsStatusResponse = z.object({
+  items: z.array(
+    z.object({
+      binder: z.string(),
+      item: z.string(),
+      state: z.enum(["changed", "unchanged", "missing", "read-only"]),
+    }),
+  ),
+});
+export type BinderItemsStatusResponse = z.infer<typeof binderItemsStatusResponse>;
+
 /** POST /api/binders/works/check: the cited works as their binders have them now. */
 export const binderWorksCheckRequest = z.object({
   works: z
@@ -2330,6 +2371,9 @@ export const syllabusReading = z.object({
   ...found,
   /** How many pages, when the guide says; 0 when it doesn't. */
   pages: z.number().int().min(0).max(5000),
+  /** Its DOI or ISBN, when the guide gives one; empty when it doesn't. Older servers leave them out. */
+  doi: z.string().max(220).default(""),
+  isbn: z.string().max(20).default(""),
 });
 export const syllabusLecture = z.object({
   ...found,
@@ -2353,6 +2397,47 @@ export type SyllabusDeadline = z.infer<typeof syllabusDeadline>;
 export type SyllabusReading = z.infer<typeof syllabusReading>;
 export type SyllabusLecture = z.infer<typeof syllabusLecture>;
 export type SyllabusTopic = z.infer<typeof syllabusTopic>;
+
+/**
+ * POST /api/outline/readings: adds a course's readings to a binder the caller may edit, or to a
+ * new binder of theirs with the name given. A reading with a DOI or ISBN is looked up first.
+ */
+export const outlineReadingsRequest = z.object({
+  binder: z.union([
+    z.object({ id: z.string().min(1).max(64) }),
+    z.object({ name: projectName }),
+  ]),
+  /** Where the new items start in Binder. */
+  status: binderStatus.default("to-read"),
+  readings: z
+    .array(
+      z.object({
+        title: z.string().trim().min(1).max(300),
+        doi: z.string().max(220).default(""),
+        isbn: z.string().max(20).default(""),
+      }),
+    )
+    .min(1)
+    .max(100),
+});
+export type OutlineReadingsRequest = z.input<typeof outlineReadingsRequest>;
+
+/**
+ * The binder, and each reading's item in the order asked: `looked-up` by its DOI or ISBN,
+ * `by-title` when it had none or the lookup found nothing, `already` when the binder had it.
+ */
+export const outlineReadingsResponse = z.object({
+  binder: z.object({ id: z.string(), name: z.string() }),
+  readings: z.array(
+    z.object({
+      item: z.string(),
+      path: z.string(),
+      title: z.string(),
+      found: z.enum(["looked-up", "by-title", "already"]),
+    }),
+  ),
+});
+export type OutlineReadingsResponse = z.infer<typeof outlineReadingsResponse>;
 
 export const outlineImportResponse = z.discriminatedUnion("kind", [
   z.object({
