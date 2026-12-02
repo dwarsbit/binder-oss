@@ -2628,3 +2628,21 @@ export const outlineFeedResponse = z.object({
   allowed: z.boolean(),
 });
 export type OutlineFeedResponse = z.infer<typeof outlineFeedResponse>;
+
+// Monday email (Outline): GET /api/outline/week?project=…, POST /api/outline/week.
+export const outlineWeekRequest = z.object({
+  project: z.string().min(1).max(64),
+  on: z.boolean(),
+  /** The browser's IANA time zone: the email comes on Monday at 07:00 there. */
+  timeZone: z.string().trim().min(1).max(64),
+});
+export type OutlineWeekRequest = z.input<typeof outlineWeekRequest>;
+
+export const outlineWeekResponse = z.object({
+  on: z.boolean(),
+  /** Whether the plan has it: Plus and Pro. */
+  allowed: z.boolean(),
+  /** Where it goes: the account's address. */
+  email: z.string(),
+});
+export type OutlineWeekResponse = z.infer<typeof outlineWeekResponse>;
