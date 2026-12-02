@@ -2535,7 +2535,12 @@ export const outlineNotesReadRequest = z.object({
   project: z.string().min(1).max(64),
   /** Each page's file id, and where it was: it finds a page whose id changed. */
   pages: z
-    .array(z.object({ id: z.string().min(1).max(200), path: z.string().max(1024).default("") }))
+    .array(
+      z.object({
+        id: z.string().min(1).max(200),
+        path: z.string().max(1024).default(""),
+      }),
+    )
     .min(1)
     .max(50),
 });
@@ -2579,6 +2584,21 @@ export const outlineImportResponse = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("calendar"), text: z.string() }),
 ]);
 export type OutlineImportResponse = z.infer<typeof outlineImportResponse>;
+
+// Learning platform sync (Outline): the calendar link of Brightspace, Canvas, Moodle or Blackboard,
+// fetched by the server (apps/api/src/outline-calendar.ts) for the app to read. Every plan.
+
+/** POST /api/outline/calendar: a calendar link, https or webcal. */
+export const outlineCalendarRequest = z.object({
+  url: z.string().trim().min(1).max(4096),
+});
+export type OutlineCalendarRequest = z.input<typeof outlineCalendarRequest>;
+
+export const outlineCalendarResponse = z.object({
+  /** The calendar, as the platform gave it (.ics). */
+  text: z.string(),
+});
+export type OutlineCalendarResponse = z.infer<typeof outlineCalendarResponse>;
 
 // Calendar feed (Outline): a degree's deadlines, and its lectures if asked, as a calendar that
 // calendar apps subscribe to (apps/api/src/outline-feed.ts). Plus and Pro. One feed per degree
