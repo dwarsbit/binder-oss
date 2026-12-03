@@ -636,6 +636,8 @@ export const siteInfo = z.object({
   title: z.string(),
   pages: z.number().int().nonnegative(),
   theme: siteTheme,
+  /** The site has a Map page: how its pages connect. A server from before maps leaves it out. */
+  map: z.boolean().optional(),
   /** When the pages were last published. */
   publishedAt: z.iso.datetime(),
 });
@@ -670,10 +672,12 @@ export type SiteResponse = z.infer<typeof siteResponse>;
  * the site's look; without it the site keeps the one it has, or takes "default" the first time.
  * Themes other than "default" come with Plus and Pro: 403 "theme_unavailable" for another one on
  * Free, and a site that has one from an earlier plan gets "default" when it is published again.
+ * map adds a Map page, on every plan; without it the site keeps what it has, or none the first time.
  */
 export const publishSiteRequest = z.object({
   slug: siteSlug.optional(),
   theme: siteTheme.optional(),
+  map: z.boolean().optional(),
 });
 export type PublishSiteRequest = z.infer<typeof publishSiteRequest>;
 
