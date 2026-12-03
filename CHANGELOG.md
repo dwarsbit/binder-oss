@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.11.0 (unreleased)
+## 0.11.0 (2026-12-03)
 
 - Outline can add a course's readings to a binder, marked as added by Outline. A reading you finish in Outline is Processed in your binder, and a source you process here is done in Outline.
 
