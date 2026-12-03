@@ -48,6 +48,7 @@ describe("Markdown round trip", () => {
       "<details open>\n<summary>Why 40 participants?</summary>\n\nEnough to spot items people skip.\n\n- One\n- Two\n\n</details>",
     "closed toggle": "<details>\n<summary>More</summary>\n\nHidden text.\n\n</details>",
     code: "```r\nscore <- function(df) {\n  rowMeans(df, na.rm = TRUE)\n}\n```",
+    "database view": "```database\nsource: Reading list\nview: To read\n```",
     equation: "$$\ns_i = \\frac{1}{k_i} \\sum_j x_{ij}\n$$",
     "inline math": "The mean $\\bar{x}$ of the items.",
     divider: "Above\n\n---\n\nBelow",

@@ -1576,3 +1576,387 @@
 .doc .remote-selection {
   background: color-mix(in srgb, var(--caret) 22%, transparent);
 }
+
+/* ---------- Databases ---------- */
+/* A database page: the page's own text, then its views, wider than the text. */
+.page.database-page {
+  padding-bottom: 8px;
+}
+.database {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 0 56px 30vh 96px;
+  font-size: 13px;
+}
+.db-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 34px;
+  border-bottom: 1px solid var(--border);
+}
+.db-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  margin-bottom: -1px;
+  padding: 0 8px;
+  border-bottom: 2px solid transparent;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+.db-tab:hover {
+  color: var(--foreground);
+}
+.db-tab-on {
+  border-bottom-color: var(--tint);
+  color: var(--foreground);
+  font-weight: 550;
+}
+.db-tab-on svg {
+  color: var(--tint-foreground);
+}
+.db-icon-button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border-radius: 6px;
+  color: var(--muted-foreground);
+}
+.db-icon-button:hover,
+.db-tool:hover {
+  background: var(--accent);
+  color: var(--foreground);
+}
+.db-tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 6px;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+.db-new {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  margin-left: 4px;
+  padding: 0 10px;
+  border: 1px solid var(--primary-edge);
+  border-radius: 6px;
+  background: var(--primary-fill);
+  color: var(--primary-foreground);
+  font-weight: 550;
+}
+.db-new:hover {
+  background: color-mix(in oklab, var(--primary-fill) 85%, transparent);
+}
+.db-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 0 0;
+}
+.db-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: var(--tint-soft);
+  color: var(--tint-foreground);
+  box-shadow: inset 0 0 0 1px var(--tint-edge);
+  font-size: 12px;
+}
+.db-scroll {
+  margin-top: 8px;
+  overflow-x: auto;
+}
+.db-table {
+  width: max-content;
+  min-width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.db-table th,
+.db-table td {
+  height: 34px;
+  padding: 0;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: middle;
+}
+.db-table th + th,
+.db-table td + td {
+  border-left: 1px solid var(--border);
+}
+.db-table th:last-child,
+.db-table td:last-child {
+  border-left: 0;
+}
+.db-table thead th {
+  border-top: 1px solid var(--border);
+  font-weight: 500;
+}
+.db-th {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+button.db-th:hover {
+  background: var(--accent);
+  color: var(--foreground);
+}
+.db-table tbody tr:hover {
+  background: color-mix(in oklab, var(--accent) 50%, transparent);
+}
+.db-input {
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  outline: none;
+}
+.db-input:focus {
+  box-shadow: inset 0 0 0 2px var(--ring);
+  background: var(--background);
+}
+.dark .db-input[type="date"] {
+  color-scheme: dark;
+}
+.db-static {
+  display: block;
+  padding: 0 10px;
+  color: var(--muted-foreground);
+  text-align: right;
+}
+.db-title .db-input {
+  font-weight: 550;
+}
+.db-open {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  margin-right: 4px;
+  border-radius: 5px;
+  color: var(--muted-foreground);
+  opacity: 0;
+}
+.db-table tr:hover .db-open,
+.db-open:focus-visible {
+  opacity: 1;
+}
+.db-open:hover {
+  background: var(--accent);
+  color: var(--foreground);
+}
+.db-cite {
+  color: var(--tint-foreground);
+}
+.db-cite .db-input {
+  padding-left: 6px;
+}
+/* A select shows its option as a pill over the button that changes it. */
+.db-select {
+  position: relative;
+  height: 32px;
+}
+.db-select-button {
+  width: 100%;
+  height: 32px;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.db-select:has(.db-select-pill) .db-select-button > :not(svg) {
+  opacity: 0;
+}
+/* The arrow shows on the row under the pointer and on the focused cell. */
+.db-select-button > svg {
+  opacity: 0;
+}
+tr:hover .db-select-button > svg,
+.db-entry-props .prop-row:hover .db-select-button > svg,
+.db-select-button:focus-visible > svg,
+.db-select-button[aria-expanded="true"] > svg {
+  opacity: 1;
+}
+.db-select-pill {
+  position: absolute;
+  top: 0;
+  left: 8px;
+  display: flex;
+  align-items: center;
+  height: 32px;
+  pointer-events: none;
+}
+.db-tags {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding-left: 8px;
+  overflow: hidden;
+}
+.db-tags .db-input {
+  padding-left: 2px;
+}
+.db-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 21px;
+  padding: 0 7px;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.db-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border-radius: 50%;
+}
+.db-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  white-space: nowrap;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.db-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 5px;
+  text-align: left;
+}
+.db-menu-item:hover {
+  background: var(--accent);
+}
+.db-field {
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--input);
+  border-radius: 6px;
+  background: var(--background);
+  color: inherit;
+  font: inherit;
+  outline: none;
+}
+.db-field:focus {
+  border-color: var(--ring);
+}
+/* Option colors: a soft fill and a darker text of each hue. */
+.db-gray {
+  background: oklch(94% 0.004 326);
+  color: oklch(40% 0.02 326);
+}
+.db-rust {
+  background: oklch(94% 0.03 47);
+  color: oklch(44% 0.11 47);
+}
+.db-amber {
+  background: oklch(95% 0.05 85);
+  color: oklch(45% 0.1 70);
+}
+.db-green {
+  background: oklch(95% 0.04 160);
+  color: oklch(42% 0.1 160);
+}
+.db-sky {
+  background: oklch(95% 0.03 235);
+  color: oklch(44% 0.11 240);
+}
+.db-violet {
+  background: oklch(95% 0.03 300);
+  color: oklch(44% 0.12 300);
+}
+.db-red {
+  background: oklch(95% 0.03 25);
+  color: oklch(46% 0.15 25);
+}
+.dark .db-gray {
+  background: oklch(30% 0.01 326);
+  color: oklch(85% 0.01 326);
+}
+.dark .db-rust {
+  background: oklch(34% 0.06 47);
+  color: oklch(86% 0.07 52);
+}
+.dark .db-amber {
+  background: oklch(35% 0.06 80);
+  color: oklch(88% 0.1 85);
+}
+.dark .db-green {
+  background: oklch(33% 0.06 160);
+  color: oklch(86% 0.1 160);
+}
+.dark .db-sky {
+  background: oklch(33% 0.06 240);
+  color: oklch(86% 0.08 235);
+}
+.dark .db-violet {
+  background: oklch(33% 0.06 300);
+  color: oklch(86% 0.08 300);
+}
+.dark .db-red {
+  background: oklch(34% 0.07 25);
+  color: oklch(86% 0.08 25);
+}
+.db-dot.db-gray,
+.db-dot.db-rust,
+.db-dot.db-amber,
+.db-dot.db-green,
+.db-dot.db-sky,
+.db-dot.db-violet,
+.db-dot.db-red {
+  background: currentColor;
+}
+@media (max-width: 860px) {
+  .database {
+    padding: 0 20px 30vh;
+  }
+}
+
+/* An entry's values at the top of its page, above its other properties. */
+.props.db-entry-props {
+  margin-bottom: 0;
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.db-entry-props dd {
+  padding: 0;
+}
+.db-entry-props .db-input {
+  text-align: left;
+}
+.db-entry-props .db-select-button {
+  width: auto;
+  min-width: 160px;
+}
