@@ -24,6 +24,8 @@ database:
       type: table
       sort:
         - key: due
+      summary:
+        target: sum
     - name: Board
       type: board
       group: status
@@ -50,6 +52,7 @@ describe("a database on paper", () => {
     expect(html).toContain("<th><p>Target words</p></th>");
     expect(html.indexOf("Methods")).toBeLessThan(html.indexOf("Introduction"));
     expect(html).toContain("<p>6000</p>");
+    expect(html).toMatch(/<tfoot>.*Sum 6000/);
   });
 
   it("draws a board as a table per column", () => {

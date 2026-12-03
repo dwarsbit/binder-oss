@@ -17,6 +17,9 @@ import {
   readEntries,
   readValues,
   setEntryValue,
+  summarize,
+  summariesFor,
+  valueFromAnswer,
   splitEntryProperties,
   joinEntryProperties,
   toCsv,
@@ -345,5 +348,80 @@ describe("the database block", () => {
     });
     expect(readDatabaseBlock("view: x")).toBeNull();
     expect(readDatabaseBlock(": :")).toBeNull();
+  });
+});
+
+describe("the summary row", () => {
+  const entry = (title: string, values: Record<string, number | string | boolean>) => ({
+    path: `T/${title}.md`,
+    title,
+    values,
+    words: 10,
+    excerpt: "",
+  });
+  const rows = [
+    entry("a", { n: 4, done: true, day: "2027-02-01" }),
+    entry("b", { n: 10, day: "2027-01-15" }),
+    entry("c", { n: 1 }),
+    entry("d", {}),
+  ];
+  const n: Field = { key: "n", kind: "number" };
+
+  it("sums up numbers, counts and dates", () => {
+    expect(summarize(rows, n, "sum")).toBe(15);
+    expect(summarize(rows, n, "average")).toBe(5);
+    expect(summarize(rows, n, "median")).toBe(4);
+    expect(summarize(rows, n, "min")).toBe(1);
+    expect(summarize(rows, n, "max")).toBe(10);
+    expect(summarize(rows, n, "filled")).toBe(3);
+    expect(summarize(rows, n, "empty")).toBe(1);
+    expect(summarize(rows, { key: "done", kind: "checkbox" }, "checked")).toBe(1);
+    expect(summarize(rows, { key: "day", kind: "date" }, "min")).toBe("2027-01-15");
+    expect(summarize([], n, "average")).toBeNull();
+    expect(summariesFor("checkbox")).toEqual(["checked"]);
+  });
+
+  it("keeps its settings with the view", () => {
+    const next: DatabaseSettings = {
+      ...settings,
+      views: [{ name: "Table", type: "table", summary: { year: "average" } }],
+    };
+    expect(readDatabase(writeDatabase("", next))?.views[0].summary).toEqual({
+      year: "average",
+    });
+    expect(
+      readDatabase("database:\n  views:\n    - name: T\n      summary: { a: nonsense }")
+        ?.views[0].summary,
+    ).toBeUndefined();
+  });
+});
+
+describe("values the assistant proposes", () => {
+  it("are read for the property's kind", () => {
+    const status: Field = {
+      key: "status",
+      kind: "status",
+      options: [
+        { name: "To read", color: "sky" },
+        { name: "Read", color: "green" },
+      ],
+    };
+    expect(valueFromAnswer({ key: "n", kind: "number" }, "N = 1,036")).toBe(1036);
+    expect(valueFromAnswer({ key: "n", kind: "number" }, "12 000 people")).toBe(12000);
+    expect(valueFromAnswer({ key: "n", kind: "number" }, "0.75")).toBe(0.75);
+    expect(valueFromAnswer({ key: "s", kind: "text" }, '"23 clinicians."')).toBe(
+      "23 clinicians",
+    );
+    expect(valueFromAnswer({ key: "s", kind: "text" }, "UNKNOWN")).toBeNull();
+    expect(valueFromAnswer(status, "read")).toBe("Read");
+    expect(valueFromAnswer(status, "Skimmed")).toBeNull();
+    expect(valueFromAnswer({ key: "t", kind: "tags" }, "trust, design; trust")).toEqual(
+      ["trust", "design"],
+    );
+    expect(valueFromAnswer({ key: "d", kind: "date" }, "On 2024-03-05.")).toBe(
+      "2024-03-05",
+    );
+    expect(valueFromAnswer({ key: "c", kind: "checkbox" }, "Yes, it does")).toBe(true);
+    expect(valueFromAnswer({ key: "l", kind: "link" }, "not a link")).toBeNull();
   });
 });

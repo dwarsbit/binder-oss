@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { linkIndex, resolveRelative, type LinkIndex } from "./links";
 import { parentOf } from "./paths";
-import type { CellValue, DatabaseSettings, Entry, Field } from "./database";
+import type { CellValue, DatabaseSettings, Entry, Field, FillValue } from "./database";
 import type { NewEntry } from "./database-binder";
 
 /** A new database: from a template, empty, or from a CSV file's rows. */
@@ -38,6 +38,8 @@ export interface DatabaseHost {
   create(start: DatabaseStart): string | null;
   /** The works the project's pages keep, for a citation property: key and title. */
   citations?(): Array<{ key: string; label: string }>;
+  /** Asks the assistant for an entry's value of a property, from its page: Fill column. */
+  fill?: FillValue;
 }
 
 /**

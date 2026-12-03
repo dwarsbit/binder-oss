@@ -56,6 +56,7 @@ export function ConnectedDatabaseView({
       onDelete={(entry) => host.remove(entry)}
       onImport={host.importCsv && ((csv) => host.importCsv?.(path, csv))}
       onExport={host.exportCsv && ((csv, name) => host.exportCsv?.(path, csv, name))}
+      onFill={host.fill}
       onAddWorks={
         host.addEntries &&
         ((works) =>

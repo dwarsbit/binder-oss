@@ -1849,6 +1849,86 @@ tr:hover .db-select-button > svg,
   flex: none;
   border-radius: 50%;
 }
+/* Fill column: how far the assistant got, and its suggestions in their cells. */
+.db-fill-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  margin-top: 8px;
+  padding: 0 4px 0 10px;
+  border-radius: 7px;
+  background: var(--tint-soft);
+  box-shadow: inset 0 0 0 1px var(--tint-edge);
+  white-space: nowrap;
+}
+.db-tool-strong {
+  color: var(--tint-foreground);
+  font-weight: 550;
+}
+.db-proposed {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  margin: 0 4px;
+  padding: 0 2px 0 7px;
+  border: 1px dashed var(--tint-edge);
+  border-radius: 6px;
+  background: var(--tint-soft);
+  color: var(--tint-foreground);
+  font-style: italic;
+}
+.db-proposed-yes,
+.db-proposed-no {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  border-radius: 4px;
+  font-style: normal;
+}
+.db-proposed-yes {
+  background: var(--primary-fill);
+  color: var(--primary-foreground);
+}
+.db-proposed-yes:hover {
+  background: color-mix(in oklab, var(--primary-fill) 85%, transparent);
+}
+.db-proposed-no {
+  color: var(--muted-foreground);
+}
+.db-proposed-no:hover {
+  background: var(--accent);
+  color: var(--foreground);
+}
+/* The row under a table that sums up its columns. */
+.db-table tfoot td {
+  border-bottom: 0;
+}
+.db-summary {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.db-summary:hover {
+  background: var(--accent);
+}
+.db-summary-empty {
+  color: var(--muted-foreground);
+  opacity: 0;
+}
+.db-table tfoot:hover .db-summary-empty,
+.db-summary:focus-visible .db-summary-empty {
+  opacity: 1;
+}
 .db-foot {
   display: flex;
   align-items: center;

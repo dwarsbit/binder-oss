@@ -111,7 +111,22 @@ export interface View {
   group?: string;
   /** Where a calendar puts each entry: the key of a date property. */
   date?: string;
+  /** What the row under a table sums up, by field key: a total, an average, a count. */
+  summary?: Record<string, Summary>;
 }
+
+/** What the row under a table can show for a column. */
+export const SUMMARIES = [
+  "filled",
+  "empty",
+  "checked",
+  "sum",
+  "average",
+  "median",
+  "min",
+  "max",
+] as const;
+export type Summary = (typeof SUMMARIES)[number];
 
 export interface DatabaseSettings {
   properties: Field[];
@@ -220,6 +235,13 @@ function readView(raw: unknown, index: number): View {
       ];
     });
   }
+  if (isObject(raw.summary)) {
+    const summary: Record<string, Summary> = {};
+    for (const [key, value] of Object.entries(raw.summary))
+      if ((SUMMARIES as readonly string[]).includes(text(value)))
+        summary[key] = value as Summary;
+    if (Object.keys(summary).length) view.summary = summary;
+  }
   if (Array.isArray(raw.sort)) {
     view.sort = raw.sort.flatMap((item): Sort[] => {
       if (!isObject(item) || !text(item.key)) return [];
@@ -313,6 +335,9 @@ function databaseYaml(settings: DatabaseSettings): string {
         ...(view.sort?.length ? { sort: view.sort } : {}),
         ...(view.group ? { group: view.group } : {}),
         ...(view.date ? { date: view.date } : {}),
+        ...(view.summary && Object.keys(view.summary).length
+          ? { summary: view.summary }
+          : {}),
       })),
     },
   };
@@ -505,6 +530,137 @@ function compare(a: CellValue, b: CellValue, field: Field | undefined): number {
     numeric: true,
     sensitivity: "base",
   });
+}
+
+/**
+ * Asks the assistant for one entry's value of a property, from its page:
+ * Fill column. Null when the page doesn't say. Rejects with what went
+ * wrong, such as an assistant that isn't set up.
+ */
+export type FillValue = (
+  entry: Entry,
+  field: Field,
+  ask: string,
+  signal: AbortSignal,
+) => Promise<CellValue>;
+
+/** The kinds of property the assistant can fill in from an entry's page. */
+export const isFillable = (kind: FieldKind) =>
+  !["citation", "page", "words"].includes(kind);
+
+/**
+ * A value for a property from the assistant's answer, read for the
+ * property's kind; null when the answer doesn't fit it, or says the page
+ * doesn't tell.
+ */
+export function valueFromAnswer(field: Field, answer: string): CellValue {
+  const line = (answer.trim().split(/\r?\n/)[0] ?? "")
+    .trim()
+    .replace(/^["'`“”‘’]+|["'`“”‘’]+$/g, "")
+    .replace(/\.$/, "")
+    .trim();
+  if (!line || /^unknown$/i.test(line)) return null;
+  const option = (name: string) =>
+    field.options?.find((one) => one.name.toLowerCase() === name.trim().toLowerCase())
+      ?.name;
+  switch (field.kind) {
+    case "number": {
+      const digits = /-?\d[\d,. ]*/.exec(line)?.[0].trim() ?? "";
+      // Thousands written with commas or spaces: 1,036 or 12 000.
+      const plain = digits.replace(/[, ](?=\d{3}(?:\D|$))/g, "").replace(",", ".");
+      const number = Number(plain);
+      return digits && Number.isFinite(number) ? number : null;
+    }
+    case "date":
+      return /\d{4}-\d{2}-\d{2}/.exec(line)?.[0] ?? null;
+    case "checkbox":
+      return /^(?:yes|true)\b/i.test(line)
+        ? true
+        : /^(?:no|false)\b/i.test(line)
+          ? false
+          : null;
+    case "select":
+    case "status":
+      return field.options?.length ? (option(line) ?? null) : line;
+    case "tags": {
+      const tags = line
+        .split(/[;,]/)
+        .map((tag) => option(tag) ?? tag.trim())
+        .filter(Boolean);
+      return tags.length ? [...new Set(tags)] : null;
+    }
+    case "link":
+      return /^https?:\/\/\S+$/i.test(line) ? line : null;
+    default:
+      return line.slice(0, 300);
+  }
+}
+
+/** The summaries a column of this kind can have under a table. */
+export function summariesFor(kind: FieldKind): Summary[] {
+  switch (kind) {
+    case "number":
+    case "words":
+      return ["filled", "empty", "sum", "average", "median", "min", "max"];
+    case "date":
+      return ["filled", "empty", "min", "max"];
+    case "checkbox":
+      return ["checked"];
+    default:
+      return ["filled", "empty"];
+  }
+}
+
+/**
+ * A column summed up over the entries a table shows: a count, a number,
+ * or for dates the earliest or latest day. Null when there is nothing to
+ * sum up, such as the average of no numbers.
+ */
+export function summarize(
+  entries: Entry[],
+  field: Field,
+  summary: Summary,
+): number | string | null {
+  const values = entries.map((entry) => cellOf(entry, field.key, field.kind));
+  switch (summary) {
+    case "filled":
+      return values.filter((value) => !isEmpty(value)).length;
+    case "empty":
+      return values.filter(isEmpty).length;
+    case "checked":
+      return values.filter((value) => value === true).length;
+    default:
+      break;
+  }
+  if (field.kind === "date") {
+    const days = values
+      .map(dayOf)
+      .filter((day): day is string => day !== null)
+      .sort();
+    if (!days.length || (summary !== "min" && summary !== "max")) return null;
+    return summary === "min" ? days[0] : days[days.length - 1];
+  }
+  const numbers = values
+    .map((value) => (typeof value === "number" ? value : Number(cellText(value))))
+    .filter((value, at) => !isEmpty(values[at]) && Number.isFinite(value))
+    .sort((a, b) => a - b);
+  if (!numbers.length) return null;
+  const sum = numbers.reduce((total, value) => total + value, 0);
+  const middle = Math.floor(numbers.length / 2);
+  switch (summary) {
+    case "sum":
+      return sum;
+    case "average":
+      return sum / numbers.length;
+    case "median":
+      return numbers.length % 2
+        ? numbers[middle]
+        : (numbers[middle - 1] + numbers[middle]) / 2;
+    case "min":
+      return numbers[0];
+    case "max":
+      return numbers[numbers.length - 1];
+  }
 }
 
 /** The entries a view shows, filtered and sorted, with a search over their titles and values. */

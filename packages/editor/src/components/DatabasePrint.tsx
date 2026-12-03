@@ -19,6 +19,7 @@ import {
   type View,
 } from "../lib/database";
 import { linkIndex } from "../lib/links";
+import { summaryLabel, summaryText } from "./DatabaseSummary";
 import { readPage } from "../lib/page-file";
 import { familyName, pageReferences, type Reference } from "../references/reference";
 
@@ -88,10 +89,12 @@ function Rows({
   entries,
   fields,
   look,
+  summary,
 }: {
   entries: Entry[];
   fields: Field[];
   look: Lookups;
+  summary?: View["summary"];
 }) {
   return (
     <table className="print-db-table">
@@ -121,6 +124,26 @@ function Rows({
           </tr>
         ))}
       </tbody>
+      {summary && fields.some((field) => summary[field.key]) && (
+        <tfoot>
+          <tr>
+            <td>
+              <p />
+            </td>
+            {fields.map((field) => {
+              const kind = summary[field.key];
+              return (
+                <td key={field.key}>
+                  <p>
+                    {kind &&
+                      `${summaryLabel(kind, field)} ${summaryText(entries, field, kind)}`}
+                  </p>
+                </td>
+              );
+            })}
+          </tr>
+        </tfoot>
+      )}
     </table>
   );
 }
@@ -216,7 +239,7 @@ export function DatabasePrint({
         </div>
       ));
   } else {
-    body = <Rows entries={shown} fields={columns} look={look} />;
+    body = <Rows entries={shown} fields={columns} look={look} summary={view.summary} />;
   }
 
   return (

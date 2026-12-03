@@ -7,6 +7,7 @@ import {
   Plus,
   Search,
   SlidersHorizontal,
+  Sparkles,
   Type,
 } from "lucide-react";
 import { useMemo, useRef, useState, type ReactNode } from "react";
@@ -28,12 +29,15 @@ import {
   type DatabaseSettings,
   type Entry,
   type Field,
+  type Summary,
   type View,
   type ViewType,
 } from "../lib/database";
 import type { BinderWork } from "../references/binders";
 import { AddFromBinder } from "./AddFromBinder";
 import { ContextMenu, type MenuAt } from "./ContextMenu";
+import { FillBar, FillMenu, Proposed, useFill, type FillValue } from "./DatabaseFill";
+import { SummaryCell } from "./DatabaseSummary";
 import {
   BoardLayout,
   CalendarLayout,
@@ -75,6 +79,8 @@ export interface DatabaseViewProps {
   onExport?: (csv: string, name: string) => void;
   /** Adds one entry per work from a binder, where the database has a citation property. */
   onAddWorks?: (works: BinderWork[]) => void;
+  /** Asks the assistant for an entry's value, for Fill column. */
+  onFill?: FillValue;
   /** The view shown, by name, when a page's block chooses it. */
   view?: string;
   onViewChange?: (name: string) => void;
@@ -86,7 +92,7 @@ export interface DatabaseViewProps {
 
 type Open =
   | { kind: "field"; key: string; anchor: HTMLElement }
-  | { kind: "filter" | "sort" | "view"; anchor: HTMLElement };
+  | { kind: "filter" | "sort" | "view" | "fill"; anchor: HTMLElement };
 
 /**
  * A database's entries in a table, with the database's views as tabs
@@ -105,6 +111,7 @@ export function DatabaseView({
   onImport,
   onExport,
   onAddWorks,
+  onFill,
   view: chosen,
   onViewChange,
   embedded,
@@ -125,6 +132,7 @@ export function DatabaseView({
   const [renamingView, setRenamingView] = useState<number | null>(null);
   const [focus, setFocus] = useState<string | null>(null);
   const importInput = useRef<HTMLInputElement>(null);
+  const fill = useFill(onFill);
 
   const named =
     chosen === undefined ? -1 : settings.views.findIndex((v) => v.name === chosen);
@@ -227,6 +235,18 @@ export function DatabaseView({
     onMenu: entryMenu,
   };
   const hiddenCount = fields.length - columns.length;
+  const filling = fill.state;
+  const accept = (path: string) => {
+    const value = filling?.proposed.get(path);
+    if (filling && value !== undefined) onSetValue(path, filling.field, value);
+    fill.settle(path);
+  };
+  const setSummary = (key: string, summary: Summary | undefined) => {
+    const next = { ...view.summary };
+    if (summary) next[key] = summary;
+    else delete next[key];
+    setView({ ...view, summary: Object.keys(next).length ? next : undefined });
+  };
 
   return (
     <section
@@ -369,6 +389,16 @@ export function DatabaseView({
         >
           <SlidersHorizontal className="size-3.5" aria-hidden />
         </button>
+        {onFill && view.type === "table" && (
+          <button
+            type="button"
+            className="db-tool"
+            onClick={(event) => setOpen({ kind: "fill", anchor: event.currentTarget })}
+          >
+            <Sparkles className="size-3.5" aria-hidden />
+            {t("Fill column")}
+          </button>
+        )}
         <button
           type="button"
           className="db-tool"
@@ -483,6 +513,18 @@ export function DatabaseView({
             );
           })}
         </div>
+      )}
+
+      {filling && view.type === "table" && (
+        <FillBar
+          state={filling}
+          onStop={fill.stop}
+          onAcceptAll={() => {
+            for (const path of [...filling.proposed.keys()]) accept(path);
+            fill.clear();
+          }}
+          onRejectAll={fill.clear}
+        />
       )}
 
       {view.type === "board" && (
@@ -604,19 +646,45 @@ export function DatabaseView({
                       key={field.key}
                       className={cn(isAutomatic(field.kind) && "db-auto")}
                     >
-                      <Cell
-                        field={field}
-                        value={cellOf(entry, field.key, field.kind)}
-                        goal={goalOf(field, entry.values)}
-                        label={`${fieldName(field)}, ${entry.title || t("Untitled")}`}
-                        onChange={(value) => onSetValue(entry.path, field, value)}
-                      />
+                      {filling?.field.key === field.key &&
+                      filling.proposed.has(entry.path) ? (
+                        <Proposed
+                          value={filling.proposed.get(entry.path) ?? null}
+                          onAccept={() => accept(entry.path)}
+                          onReject={() => fill.settle(entry.path)}
+                        />
+                      ) : (
+                        <Cell
+                          field={field}
+                          value={cellOf(entry, field.key, field.kind)}
+                          goal={goalOf(field, entry.values)}
+                          label={`${fieldName(field)}, ${entry.title || t("Untitled")}`}
+                          onChange={(value) => onSetValue(entry.path, field, value)}
+                        />
+                      )}
                     </td>
                   ))}
                   <td />
                 </tr>
               ))}
             </tbody>
+            <tfoot>
+              <tr>
+                <td />
+                {columns.map((field) => (
+                  <td key={field.key}>
+                    <SummaryCell
+                      field={field}
+                      entries={shown}
+                      summary={view.summary?.[field.key]}
+                      onMenu={setMenu}
+                      onChange={(summary) => setSummary(field.key, summary)}
+                    />
+                  </td>
+                ))}
+                <td />
+              </tr>
+            </tfoot>
           </table>
         </div>
       )}
@@ -681,6 +749,18 @@ export function DatabaseView({
       {open?.kind === "view" && (
         <Popover anchor={open.anchor} onClose={() => setOpen(null)}>
           <ViewMenu view={view} fields={fields} onView={setView} />
+        </Popover>
+      )}
+      {open?.kind === "fill" && (
+        <Popover anchor={open.anchor} onClose={() => setOpen(null)}>
+          <FillMenu
+            fields={columns}
+            entries={shown}
+            onStart={(field, ask, onlyEmpty) => {
+              setOpen(null);
+              fill.start(shown, field, ask, onlyEmpty);
+            }}
+          />
         </Popover>
       )}
       {open?.kind === "filter" && (

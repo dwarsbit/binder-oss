@@ -199,7 +199,7 @@ export const DATABASE_TEMPLATES = (): DatabaseTemplate[] => [
         { key: "mean", name: t("Mean"), kind: "number" },
         { key: "sd", name: "SD", kind: "number" },
       ],
-      views: [{ name: t("Table"), type: "table" }],
+      views: [{ name: t("Table"), type: "table", summary: { n: "sum" } }],
     }),
   },
 ];
