@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { neighbourhood, projectGraph, workLabel } from "./graph";
+import {
+  colorFields,
+  colorValue,
+  neighbourhood,
+  pointOut,
+  projectGraph,
+  showGraph,
+  tiesOf,
+  workLabel,
+} from "./graph";
 import { layoutGraph, placeLabels } from "./graph-layout";
 import { emptyReference } from "../references/reference";
 
@@ -123,6 +132,84 @@ describe("projectGraph", () => {
   });
 });
 
+describe("the map of a project", () => {
+  const withMore: Record<string, string> = {
+    ...pages,
+    "Chapters/4 Findings.md":
+      "---\ntitle: 4 Findings\n---\nSee [[Calibration]] and ![the chart](../attachments/chart.png) and [the scan](../attachments/scan.pdf).\n",
+  };
+  const files = [
+    "attachments/chart.png",
+    "attachments/scan.pdf",
+    "attachments/unused.pdf",
+  ];
+
+  it("draws lines to files only when asked", () => {
+    expect(projectGraph(withMore).dots.some((dot) => dot.kind === "file")).toBe(false);
+    const graph = projectGraph(withMore, { files });
+    expect(ids(graph.lines.filter((line) => line.kind === "file"))).toEqual([
+      "Chapters/4 Findings.md -> attachments/chart.png",
+      "Chapters/4 Findings.md -> attachments/scan.pdf",
+    ]);
+    expect(graph.dots.find((dot) => dot.id === "attachments/scan.pdf")?.label).toBe(
+      "scan.pdf",
+    );
+  });
+
+  it("marks two pages that link to each other", () => {
+    const line = projectGraph(pages).lines.find(
+      (l) =>
+        l.from === "Chapters/2 Trust in automation.md" &&
+        l.to === "Concepts/Calibration.md",
+    );
+    expect(line?.both).toBe(true);
+  });
+
+  it("shows works, files and pages without links on request", () => {
+    const graph = projectGraph(withMore, { files });
+    const all = showGraph(graph, { works: true, files: true, lonely: true });
+    expect(all.dots).toHaveLength(graph.dots.length);
+    const plain = showGraph(graph, { works: false, files: false, lonely: false });
+    expect(plain.dots.some((dot) => dot.kind !== "page")).toBe(false);
+    expect(plain.dots.some((dot) => dot.id === "Lonely.md")).toBe(false);
+    expect(
+      plain.lines.every(
+        (line) => line.kind !== "cites" || !line.to.startsWith("work:"),
+      ),
+    ).toBe(true);
+  });
+
+  it("colors entries by a choice field of their database", () => {
+    const fields = colorFields(pages);
+    expect(fields.map((color) => `${color.name}: ${color.field.key}`)).toEqual([
+      "Reading list: status",
+    ]);
+    const graph = projectGraph(pages);
+    const dot = (id: string) => graph.dots.find((d) => d.id === id)!;
+    expect(colorValue(dot("Reading list/Lee and See 2004.md"), fields[0])).toBe("Read");
+    expect(colorValue(dot("Lonely.md"), fields[0])).toBeNull();
+  });
+
+  it("points out pages nothing links to, works cited once and unused entries", () => {
+    const graph = projectGraph(withMore);
+    const labels = (question: Parameters<typeof pointOut>[1]) =>
+      pointOut(graph, question).map((dot) => dot.label);
+    expect(labels({ kind: "unlinked" })).toEqual(["Lonely", "Reading list"]);
+    expect(labels({ kind: "cited-once" })).toEqual(["Hoff and Bashir 2015"]);
+    expect(labels({ kind: "unused", database: "Reading list.md" })).toEqual([
+      "Merritt 2008",
+    ]);
+  });
+
+  it("lists what a dot is tied to, the pages that use it first", () => {
+    const ties = tiesOf(projectGraph(pages), "Reading list/Lee and See 2004.md");
+    expect(ties.map((tie) => [tie.dot.label, tie.kind, tie.in])).toEqual([
+      ["2 Trust in automation", "cites", true],
+      ["Calibration", "cites", true],
+    ]);
+  });
+});
+
 describe("neighbourhood", () => {
   const graph = projectGraph(pages);
 
@@ -177,6 +264,15 @@ describe("layoutGraph", () => {
     }
     expect(placed.get("Concepts/Calibration.md")).toMatchObject({ x: 200, y: 150 });
     expect(layoutGraph(graph, box)).toEqual(layoutGraph(graph, box));
+  });
+
+  it("keeps dots near where they were", () => {
+    const before = layoutGraph(graph, box);
+    const after = layoutGraph(graph, { ...box, start: before });
+    for (const [id, { x, y }] of after) {
+      const was = before.get(id)!;
+      expect(Math.hypot(x - was.x, y - was.y)).toBeLessThan(40);
+    }
   });
 
   it("puts names where they don't overlap, and keeps the ones asked for", () => {

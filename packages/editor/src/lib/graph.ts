@@ -1,8 +1,20 @@
 import { citedKeys, pageReferences, type Reference } from "../references/reference";
-import { databaseOf, readDatabase, readValues, type Field } from "./database";
-import { findLinks, linkIndex, linkedPage, matchPageLink } from "./links";
+import {
+  databaseOf,
+  isDatabase,
+  readDatabase,
+  readValues,
+  type Field,
+} from "./database";
+import {
+  findLinks,
+  linkIndex,
+  linkedPage,
+  matchPageLink,
+  resolveRelative,
+} from "./links";
 import { readPage } from "./page-file";
-import { pageLabel, parentOf } from "./paths";
+import { baseName, pageLabel, parentOf } from "./paths";
 
 /**
  * The map of a project: its pages and the works they cite as dots, and
@@ -17,13 +29,15 @@ import { pageLabel, parentOf } from "./paths";
  *   item, then their DOI, then their citation key.
  * - A database entry whose citation field names a work stands for that
  *   work: the entry and the work are one dot.
+ * - When asked, a link or an image to a file that isn't a page, such as
+ *   a PDF in `attachments`, is a line to a dot for that file.
  */
 
-export type DotKind = "page" | "work";
-export type LineKind = "link" | "field" | "cites";
+export type DotKind = "page" | "work" | "file";
+export type LineKind = "link" | "field" | "cites" | "file";
 
 export interface Dot {
-  /** A page's path, or `work:` and the work's identity. */
+  /** A page's or file's path, or `work:` and the work's identity. */
   id: string;
   kind: DotKind;
   label: string;
@@ -38,9 +52,12 @@ export interface Dot {
 }
 
 export interface Line {
+  /** The page that links, cites or holds the field. */
   from: string;
   to: string;
   kind: LineKind;
+  /** The two link to each other. */
+  both?: boolean;
 }
 
 export interface Graph {
@@ -106,6 +123,8 @@ function entryFields(
 export interface GraphOptions {
   /** Leave out the works cited without a page of their own. */
   pagesOnly?: boolean;
+  /** The project's files that aren't pages: links and images to them become lines. */
+  files?: readonly string[];
 }
 
 /** The map of every page of a project. */
@@ -164,19 +183,43 @@ export function projectGraph(
   }
 
   const lines: Line[] = [];
-  const seen = new Set<string>();
+  const seen = new Map<string, Line>();
   const add = (from: string, to: string, kind: LineKind) => {
     if (from === to) return;
     const id = `${from}\n${to}`;
-    if (seen.has(id) || seen.has(`${to}\n${from}`)) return;
-    seen.add(id);
-    lines.push({ from, to, kind });
+    if (seen.has(id)) return;
+    const back = seen.get(`${to}\n${from}`);
+    if (back) {
+      back.both = true;
+      return;
+    }
+    const line: Line = { from, to, kind };
+    seen.set(id, line);
+    lines.push(line);
   };
 
+  const files = options.files
+    ? new Map(options.files.map((file) => [file.toLowerCase(), file]))
+    : null;
   for (const [path, page] of read) {
-    for (const link of findLinks(page.markdown)) {
+    for (const link of findLinks(page.markdown, Boolean(files))) {
       const to = linkedPage(link, path, index, pages);
-      if (to) add(path, to, "link");
+      if (to) {
+        add(path, to, "link");
+        continue;
+      }
+      if (!files || link.kind !== "markdown") continue;
+      const target = resolveRelative(parentOf(path), link.target);
+      const file = target ? files.get(target.toLowerCase()) : undefined;
+      if (!file) continue;
+      if (!dots.has(file))
+        dots.set(file, {
+          id: file,
+          kind: "file",
+          label: baseName(file),
+          folder: parentOf(file),
+        });
+      add(path, file, "file");
     }
     const entry = entries.get(path);
     if (entry) {
@@ -267,4 +310,150 @@ export function degrees(graph: Graph): Map<string, number> {
     count.set(line.to, (count.get(line.to) ?? 0) + 1);
   }
   return count;
+}
+
+// ---------- The map of a project ----------
+
+/** What the map of a project shows besides the pages that link. */
+export interface Shown {
+  /** Works cited without a page of their own. */
+  works: boolean;
+  /** Files that pages link to or show. */
+  files: boolean;
+  /** Pages with no line at all. */
+  lonely: boolean;
+}
+
+/** The part of a graph to draw. */
+export function showGraph(graph: Graph, shown: Shown): Graph {
+  let dots = graph.dots.filter(
+    (dot) =>
+      (dot.kind !== "work" || shown.works) && (dot.kind !== "file" || shown.files),
+  );
+  const ids = new Set(dots.map((dot) => dot.id));
+  const lines = graph.lines.filter((line) => ids.has(line.from) && ids.has(line.to));
+  if (!shown.lonely) {
+    const linked = new Set(lines.flatMap((line) => [line.from, line.to]));
+    dots = dots.filter((dot) => linked.has(dot.id));
+  }
+  return { dots, lines };
+}
+
+/** A field the map can color its dots by: a choice field of a database. */
+export interface ColorField {
+  /** The database's page. */
+  database: string;
+  /** The database's name. */
+  name: string;
+  field: Field;
+}
+
+const COLORING = new Set(["select", "status", "tags", "checkbox"]);
+
+/** Every choice field of the project's databases, by database. */
+export function colorFields(pages: Record<string, string>): ColorField[] {
+  const out: ColorField[] = [];
+  for (const [path, source] of Object.entries(pages)) {
+    if (!isDatabase(source)) continue;
+    const settings = readDatabase(readPage(source).properties);
+    for (const field of settings?.properties ?? [])
+      if (COLORING.has(field.kind))
+        out.push({ database: path, name: pageLabel(path, source), field });
+  }
+  return out.sort(
+    (a, b) =>
+      a.name.localeCompare(b.name) ||
+      (a.field.name ?? a.field.key).localeCompare(b.field.name ?? b.field.key),
+  );
+}
+
+/**
+ * A dot's value for a color field: the option it holds, the first of
+ * its tags, "yes" or "no" for a checkbox. Null when the dot isn't an
+ * entry of that database, or holds nothing.
+ */
+export function colorValue(dot: Dot, color: ColorField): string | null {
+  if (dot.database !== color.database) return null;
+  const value = dot.values?.[color.field.key];
+  if (color.field.kind === "checkbox") return value === true ? "yes" : "no";
+  if (Array.isArray(value)) return typeof value[0] === "string" ? value[0] : null;
+  return typeof value === "string" && value ? value : null;
+}
+
+/** The ready questions the map can point out the answers to. */
+export type Question =
+  { kind: "unlinked" } | { kind: "cited-once" } | { kind: "unused"; database: string };
+
+/** The lines that come into each dot: links to it, citations of it. */
+function incoming(graph: Graph): Map<string, Line[]> {
+  const into = new Map<string, Line[]>();
+  const push = (id: string, line: Line) => {
+    const list = into.get(id);
+    if (list) list.push(line);
+    else into.set(id, [line]);
+  };
+  for (const line of graph.lines) {
+    push(line.to, line);
+    if (line.both) push(line.from, line);
+  }
+  return into;
+}
+
+/**
+ * The dots that answer a question, in the order of their names:
+ * - `unlinked`: pages nothing links to, entries of a database left out.
+ * - `cited-once`: works cited on one page only.
+ * - `unused`: entries of a database no page outside it links to or cites,
+ *   such as reading notes no chapter uses yet.
+ */
+export function pointOut(graph: Graph, question: Question): Dot[] {
+  const into = incoming(graph);
+  const from = (id: string) =>
+    (into.get(id) ?? []).map((line) => (line.to === id ? line.from : line.to));
+  const dots = graph.dots.filter((dot) => {
+    switch (question.kind) {
+      case "unlinked":
+        return dot.kind === "page" && !dot.database && from(dot.id).length === 0;
+      case "cited-once":
+        return (
+          (dot.kind === "work" || Boolean(dot.reference)) &&
+          (into.get(dot.id) ?? []).filter((line) => line.kind === "cites").length === 1
+        );
+      case "unused": {
+        if (dot.database !== question.database) return false;
+        const own = dot.folder;
+        return from(dot.id).every(
+          (other) => other === question.database || parentOf(other) === own,
+        );
+      }
+    }
+  });
+  return dots.sort((a, b) =>
+    a.label.localeCompare(b.label, undefined, { numeric: true, sensitivity: "base" }),
+  );
+}
+
+/** How a dot is tied to another: the line between them, seen from the first. */
+export interface Tie {
+  dot: Dot;
+  kind: LineKind;
+  /** The other dot links to or cites this one; false when this one does. */
+  in: boolean;
+}
+
+/** The dots a dot has lines to, pages that use it first. */
+export function tiesOf(graph: Graph, id: string): Tie[] {
+  const byId = new Map(graph.dots.map((dot) => [dot.id, dot]));
+  const ties: Tie[] = [];
+  for (const line of graph.lines) {
+    const other = line.from === id ? line.to : line.to === id ? line.from : null;
+    const dot = other ? byId.get(other) : undefined;
+    if (dot)
+      ties.push({ dot, kind: line.kind, in: line.to === id || Boolean(line.both) });
+  }
+  return ties.sort(
+    (a, b) =>
+      Number(b.in) - Number(a.in) ||
+      a.dot.label.localeCompare(b.dot.label, undefined, { numeric: true }),
+  );
 }

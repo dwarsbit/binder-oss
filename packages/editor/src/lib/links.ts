@@ -137,8 +137,8 @@ function proseRanges(markdown: string): Array<[number, number]> {
 const MD_LINK =
   /(!?)\[((?:[^[\]\n]|\[[^[\]\n]*\])*)\]\(\s*(<[^>\n]*>|[^)\s]+)(\s+"[^"\n]*")?\s*\)/g;
 
-/** The links in a page's body: `[[links]]` and Markdown links, images left out. */
-export function findLinks(markdown: string): FoundLink[] {
+/** The links in a page's body: `[[links]]` and Markdown links; images only when asked. */
+export function findLinks(markdown: string, images = false): FoundLink[] {
   const found: FoundLink[] = [];
   for (const [from, to] of proseRanges(markdown)) {
     const text = markdown.slice(from, to);
@@ -156,7 +156,7 @@ export function findLinks(markdown: string): FoundLink[] {
     }
     MD_LINK.lastIndex = 0;
     for (let m = MD_LINK.exec(text); m; m = MD_LINK.exec(text)) {
-      if (m[1]) continue;
+      if (m[1] && !images) continue;
       found.push({
         kind: "markdown",
         from: from + m.index,

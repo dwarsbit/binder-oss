@@ -24,6 +24,11 @@ export interface LayoutOptions {
   center?: string;
   /** The length lines pull towards. */
   distance?: number;
+  /**
+   * Where the dots were before, such as before a page changed: they
+   * start there and move only a little, so the map keeps its shape.
+   */
+  start?: ReadonlyMap<string, { x: number; y: number }>;
 }
 
 interface Node extends SimulationNodeDatum {
@@ -47,10 +52,15 @@ function seeded(seed = 7): () => number {
 export function layoutGraph(graph: Graph, options: LayoutOptions): Map<string, Placed> {
   const { width, height } = options;
   const count = degrees(graph);
-  const nodes: Node[] = graph.dots.map((dot) => ({
-    id: dot.id,
-    r: dotRadius(count.get(dot.id) ?? 0),
-  }));
+  const nodes: Node[] = graph.dots.map((dot) => {
+    const was = options.start?.get(dot.id);
+    return {
+      id: dot.id,
+      r: dotRadius(count.get(dot.id) ?? 0),
+      ...(was ? { x: was.x, y: was.y } : {}),
+    };
+  });
+  const kept = nodes.filter((node) => node.x !== undefined).length;
   const center = nodes.find((node) => node.id === options.center);
   if (center) {
     center.fx = width / 2;
@@ -77,11 +87,24 @@ export function layoutGraph(graph: Graph, options: LayoutOptions): Map<string, P
       forceCollide<Node>((node) => node.r + 10),
     )
     .stop();
+  // Most dots where they were: a gentle nudge. A big map: fewer, bigger steps.
+  if (nodes.length > 0 && kept >= nodes.length / 2) simulation.alpha(0.25);
+  const big = nodes.length > 1500;
+  if (nodes.length > 400) {
+    simulation.alphaDecay(big ? 0.09 : 0.04);
+    simulation.force<ReturnType<typeof forceManyBody<Node>>>("charge")?.theta(1.2);
+  }
+  // A big map keeps dots apart only in its last steps: that's when it shows.
+  const collide = simulation.force("collide");
+  if (big) simulation.force("collide", null);
   const ticks = Math.ceil(
-    Math.log(simulation.alphaMin()) / Math.log(1 - simulation.alphaDecay()),
+    Math.log(simulation.alphaMin() / simulation.alpha()) /
+      Math.log(1 - simulation.alphaDecay()),
   );
   const pad = 36;
   for (let i = 0; i < ticks; i++) {
+    if (big && i === Math.max(0, ticks - 15))
+      simulation.force("collide", collide ?? null);
     simulation.tick();
     for (const node of nodes) {
       node.x = Math.max(pad, Math.min(width - pad, node.x ?? 0));
