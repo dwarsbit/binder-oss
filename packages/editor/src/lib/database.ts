@@ -2,6 +2,7 @@ import { parse, stringify } from "yaml";
 import { plainText, readPage, writePage, countWords } from "./page-file";
 import { formatProperties, parseProperties, type Property } from "./properties";
 import { parentOf } from "./paths";
+import { resolveRelative } from "./links";
 
 /**
  * A database: a page whose front matter holds a `database:` block, and
@@ -73,6 +74,8 @@ export interface Field {
   kind: FieldKind;
   /** The choices of a select, status or tags property. */
   options?: FieldOption[];
+  /** A word count's goal: the key of a number property, such as `target`. */
+  target?: string;
 }
 
 export type FilterOp =
@@ -90,14 +93,22 @@ export interface Sort {
   descending?: boolean;
 }
 
+/** How a view lays out its entries. */
+export const VIEW_TYPES = ["table", "board", "list", "gallery", "calendar"] as const;
+export type ViewType = (typeof VIEW_TYPES)[number];
+
 /** A saved way to look at the entries. */
 export interface View {
   name: string;
-  type: "table";
+  type: ViewType;
   /** The fields shown, in order; the title always comes first. All fields when left out. */
   columns?: string[];
   filter?: Filter[];
   sort?: Sort[];
+  /** A board's columns, or a list's sections: the key of a select, status or tags property. */
+  group?: string;
+  /** Where a calendar puts each entry: the key of a date property. */
+  date?: string;
 }
 
 export interface DatabaseSettings {
@@ -155,6 +166,8 @@ function readField(raw: unknown): Field | null {
   const field: Field = { key, kind };
   const name = text(raw.name).trim();
   if (name) field.name = name;
+  const target = text(raw.target).trim();
+  if (kind === "words" && target) field.target = target;
   if (Array.isArray(raw.options)) {
     field.options = raw.options
       .map((option): FieldOption | null => {
@@ -187,6 +200,10 @@ function readView(raw: unknown, index: number): View {
   const view: View = { name: "", type: "table" };
   if (!isObject(raw)) return { ...view, name: `View ${index + 1}` };
   view.name = text(raw.name).trim() || `View ${index + 1}`;
+  if ((VIEW_TYPES as readonly string[]).includes(text(raw.type)))
+    view.type = raw.type as ViewType;
+  if (text(raw.group).trim()) view.group = text(raw.group).trim();
+  if (text(raw.date).trim()) view.date = text(raw.date).trim();
   if (Array.isArray(raw.columns))
     view.columns = raw.columns.map(text).filter((key) => key && key !== TITLE);
   if (Array.isArray(raw.filter)) {
@@ -282,6 +299,7 @@ function databaseYaml(settings: DatabaseSettings): string {
         ...(field.name ? { name: field.name } : {}),
         kind: field.kind,
         ...(field.options?.length ? { options: field.options } : {}),
+        ...(field.target ? { target: field.target } : {}),
       })),
       views: settings.views.map((view) => ({
         name: view.name,
@@ -289,6 +307,8 @@ function databaseYaml(settings: DatabaseSettings): string {
         ...(view.columns ? { columns: view.columns } : {}),
         ...(view.filter?.length ? { filter: view.filter } : {}),
         ...(view.sort?.length ? { sort: view.sort } : {}),
+        ...(view.group ? { group: view.group } : {}),
+        ...(view.date ? { date: view.date } : {}),
       })),
     },
   };
@@ -316,6 +336,20 @@ export interface Entry {
   words: number;
   /** The entry's place, from its `order` property. */
   order?: number;
+  /** The first picture in the entry's page, as a path in the project or a web address. */
+  image?: string;
+  /** The start of the entry's text, for a card. */
+  excerpt: string;
+}
+
+const IMAGE = /!\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/;
+
+/** The first picture a page's body shows, as a path in the project or a web address. */
+function firstImage(markdown: string, dir: string): string | undefined {
+  const src = IMAGE.exec(markdown)?.[1];
+  if (!src) return undefined;
+  if (/^(?:https?:|data:image\/)/i.test(src)) return src;
+  return resolveRelative(dir, decodeURI(src)) ?? undefined;
 }
 
 function valueOf(property: Exclude<Property, { kind: "raw" }>): CellValue {
@@ -377,12 +411,15 @@ export function readEntries(
     const page = readPage(source);
     const values = readValues(page.properties);
     const order = typeof values.order === "number" ? values.order : undefined;
+    const plain = plainText(page.markdown);
     entries.push({
       path: file,
       title: page.title || file.slice(folder.length + 1).replace(/\.md$/i, ""),
       values,
-      words: countWords(plainText(page.markdown)),
+      words: countWords(plain),
       order,
+      image: firstImage(page.markdown, folder),
+      excerpt: plain.replace(/\s+/g, " ").trim().slice(0, 240),
     });
   }
   return entries.sort(
@@ -506,6 +543,76 @@ export function applyView(
   });
 }
 
+/** One column of a board or section of a list: the entries with one option, or with none. */
+export interface Group {
+  /** The option's name; empty for the entries without one. */
+  name: string;
+  option?: FieldOption;
+  entries: Entry[];
+}
+
+/** The property a board or list groups by: the view's, or the first select or status. */
+export function groupField(view: View, fields: Field[]): Field | null {
+  const groupable = (field: Field) =>
+    field.kind === "select" || field.kind === "status" || field.kind === "tags";
+  const named = fields.find((field) => field.key === view.group && groupable(field));
+  if (named) return named;
+  if (view.type !== "board") return null;
+  return (
+    fields.find((field) => field.kind === "status") ??
+    fields.find((field) => field.kind === "select") ??
+    null
+  );
+}
+
+/**
+ * Entries by the option they have, in the order of the options, then
+ * the names the entries use that aren't options, then the ones without
+ * one. An entry with several tags shows in each of their groups.
+ */
+export function groupEntries(entries: Entry[], field: Field): Group[] {
+  const groups = new Map<string, Group>();
+  for (const option of field.options ?? [])
+    groups.set(option.name, { name: option.name, option, entries: [] });
+  const none: Group = { name: "", entries: [] };
+  for (const entry of entries) {
+    const value = entry.values[field.key];
+    const names = (Array.isArray(value) ? value : [cellText(value ?? null)]).filter(
+      Boolean,
+    );
+    if (!names.length) none.entries.push(entry);
+    for (const name of names) {
+      if (!groups.has(name)) groups.set(name, { name, entries: [] });
+      groups.get(name)?.entries.push(entry);
+    }
+  }
+  return [...groups.values(), none];
+}
+
+/** The date property a calendar uses: the view's, or the first date property. */
+export function dateField(view: View, fields: Field[]): Field | null {
+  return (
+    fields.find((field) => field.key === view.date && field.kind === "date") ??
+    fields.find((field) => field.kind === "date") ??
+    null
+  );
+}
+
+/** A date property's value as `YYYY-MM-DD`, or null when it isn't one. */
+export function dayOf(value: CellValue): string | null {
+  const match = /^(\d{4}-\d{2}-\d{2})/.exec(cellText(value));
+  return match ? match[1] : null;
+}
+
+/** The 42 days a month's calendar shows, Monday first, as `YYYY-MM-DD`. */
+export function monthDays(year: number, month: number): string[] {
+  const first = new Date(Date.UTC(year, month, 1));
+  const lead = (first.getUTCDay() + 6) % 7;
+  return Array.from({ length: 42 }, (_, i) =>
+    new Date(Date.UTC(year, month, 1 - lead + i)).toISOString().slice(0, 10),
+  );
+}
+
 /** The fields a view shows, in its order: its columns, or every field. */
 export function viewFields(view: View, fields: Field[]): Field[] {
   if (!view.columns) return fields;
@@ -579,8 +686,9 @@ export function newEntry(
   title: string,
   fields: Field[],
   values: Record<string, CellValue> = {},
+  markdown = "",
 ): string {
-  let source = writePage({ title, properties: "", markdown: "" });
+  let source = writePage({ title, properties: "", markdown });
   for (const field of fields) {
     if (field.key in values) source = setEntryValue(source, field, values[field.key]);
   }

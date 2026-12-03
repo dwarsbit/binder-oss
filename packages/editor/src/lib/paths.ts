@@ -21,6 +21,9 @@ export const isPagePath = (path: string) => path.toLowerCase().endsWith(".md");
 export const parentOf = (path: string) =>
   path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
 export const baseName = (path: string) => path.slice(path.lastIndexOf("/") + 1);
+
+/** A page's path without its .md. */
+export const withoutMd = (path: string) => path.replace(/\.md$/i, "");
 export const join = (dir: string, name: string) => (dir ? `${dir}/${name}` : name);
 
 /** A page's name in the tree: its title, or its file name without `.md`. */

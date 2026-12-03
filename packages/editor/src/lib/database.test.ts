@@ -2,6 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   applyView,
   databaseOf,
+  dateField,
+  dayOf,
+  groupEntries,
+  groupField,
+  monthDays,
   fromCsv,
   isDatabase,
   newDatabase,
@@ -210,6 +215,77 @@ describe("entries", () => {
       properties: "status: To read",
       markdown: "",
     });
+  });
+});
+
+describe("layouts", () => {
+  const entries = readEntries(pages, "Reading list.md");
+  const [status, , themes] = settings.properties as [Field, Field, Field];
+
+  it("group a board by its status, in the order of the options", () => {
+    const board = { name: "", type: "board" as const };
+    expect(groupField(board, settings.properties)).toBe(status);
+    const groups = groupEntries(entries, status);
+    expect(groups.map((group) => [group.name, group.entries.length])).toEqual([
+      ["To read", 0],
+      ["Reading", 1],
+      ["Read", 2],
+      ["", 0],
+    ]);
+  });
+
+  it("show an entry under each of its tags", () => {
+    const list = { name: "", type: "list" as const, group: "themes" };
+    expect(groupField(list, settings.properties)).toBe(themes);
+    expect(groupField({ name: "", type: "list" }, settings.properties)).toBeNull();
+    const groups = groupEntries(entries, themes);
+    expect(groups.map((group) => [group.name, group.entries.length])).toEqual([
+      ["trust", 2],
+      ["model", 1],
+      ["design", 1],
+      ["", 1],
+    ]);
+  });
+
+  it("put a calendar's days in weeks from Monday", () => {
+    const days = monthDays(2026, 11);
+    expect(days).toHaveLength(42);
+    expect(days[0]).toBe("2026-11-30");
+    expect(days[1]).toBe("2026-12-01");
+    expect(dayOf("2026-12-03T10:00")).toBe("2026-12-03");
+    expect(dayOf("soon")).toBeNull();
+    expect(dateField({ name: "", type: "calendar" }, settings.properties)).toBeNull();
+  });
+
+  it("keep their settings", () => {
+    const next: DatabaseSettings = {
+      properties: [
+        { key: "words", kind: "words", target: "goal" },
+        { key: "goal", kind: "number" },
+        { key: "due", kind: "date" },
+      ],
+      views: [
+        { name: "Board", type: "board", group: "status" },
+        { name: "Deadlines", type: "calendar", date: "due" },
+      ],
+    };
+    expect(readDatabase(writeDatabase("", next))).toEqual(next);
+  });
+
+  it("find an entry's first picture and the start of its text", () => {
+    const [entry] = readEntries(
+      {
+        "List.md": databasePage,
+        "List/A.md": writePage({
+          title: "A",
+          properties: "",
+          markdown: "Some **text** here.\n\n![Map](../attachments/map%201.png)\n",
+        }),
+      },
+      "List.md",
+    );
+    expect(entry.image).toBe("attachments/map 1.png");
+    expect(entry.excerpt).toBe("Some text here. Map");
   });
 });
 

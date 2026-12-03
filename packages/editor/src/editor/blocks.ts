@@ -12,6 +12,7 @@ import {
   ClipboardList,
   Code,
   Columns2,
+  Database,
   FileText,
   Image,
   Paperclip,
@@ -54,6 +55,8 @@ export interface BlockItem {
   opensField?: boolean;
   /** Whether a block with text can be turned into this one. */
   turnInto: boolean;
+  /** The block only works in an app with databases. */
+  needsDatabases?: boolean;
   isActive?: (editor: Editor) => boolean;
   run: (chain: ChainedCommands) => ChainedCommands;
 }
@@ -290,6 +293,19 @@ export const BLOCKS: BlockItem[] = [
     glyph: Table,
     turnInto: false,
     run: (chain) => chain.insertTable({ rows: 3, cols: 3, withHeaderRow: true }),
+  },
+  {
+    id: "database",
+    title: t("Database"),
+    description: t("Pages as a table, board, list, gallery or calendar"),
+    keywords: ["data", "board", "calendar", "gallery", "kanban", "view", "collection"],
+    group: msg("More blocks"),
+    glyph: Database,
+    opensField: true,
+    turnInto: false,
+    needsDatabases: true,
+    run: (chain) =>
+      chain.insertContent({ type: "codeBlock", attrs: { language: "database" } }),
   },
   {
     id: "table-caption",

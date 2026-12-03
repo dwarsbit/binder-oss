@@ -92,6 +92,22 @@ describe("page links", () => {
     ]);
   });
 
+  it("names a database anew in the blocks that show it", () => {
+    const block = (source: string) =>
+      `Papers:\n\n\`\`\`database\nsource: ${source}\nview: To read\n\`\`\`\n`;
+    const before = {
+      "Papers.md": page("Papers"),
+      "Review.md": page("Review", block("Papers")),
+    };
+    const after = {
+      "Reading list.md": page("Reading list"),
+      "Review.md": before["Review.md"],
+    };
+    expect(retargetLinks(before, after, "Papers.md", "Reading list.md")).toEqual([
+      ["Review.md", page("Review", block("Reading list"))],
+    ]);
+  });
+
   it("leaves links alone that still find the page", () => {
     const before = { "Pilot.md": page("Pilot"), "Plan.md": page("Plan", "[[Pilot]]") };
     const after = { "Thesis/Pilot.md": page("Pilot"), "Plan.md": before["Plan.md"] };

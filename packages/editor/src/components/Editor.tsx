@@ -40,7 +40,7 @@ import { tidyMarkdown } from "../lib/page-file";
 import { scrollNearEdge, startPointerDrag } from "../lib/pointer-drag";
 import type { TutorialKind } from "../tutorial/blocks";
 import { CiteMenu } from "./CiteMenu";
-import { CodeBlockView } from "./CodeBlockView";
+import { CodeBlockView, inDatabaseBlock } from "./CodeBlockView";
 import { FootnotePopover } from "./FootnotePopover";
 import { Footnotes } from "./Footnotes";
 import { MathPopover, type MathTarget } from "./MathPopover";
@@ -202,6 +202,12 @@ export function Editor({
   useEffect(() => {
     workspaceRef.current = workspace;
   });
+  // The Database block only where the app has databases.
+  const hasDatabases = Boolean(workspace.databases);
+  useEffect(
+    () => controller.setOffers((item) => !item.needsDatabases || hasDatabases),
+    [controller, hasDatabases],
+  );
   const fileInput = useRef<HTMLInputElement>(null);
   const fileKind = useRef<"image" | "file">("image");
   const filesAt = useRef<number | null>(null);
@@ -243,7 +249,9 @@ export function Editor({
         documentExtensions({
           codeBlock: CodeBlockLowlight.extend({
             addNodeView() {
-              return ReactNodeViewRenderer(CodeBlockView);
+              return ReactNodeViewRenderer(CodeBlockView, {
+                stopEvent: ({ event }) => inDatabaseBlock(event.target),
+              });
             },
           }).configure({ lowlight }),
           mathematics: Equation.configure({

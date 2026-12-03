@@ -17,6 +17,8 @@ export interface SlashOptions {
   onChange: (state: SlashState | null) => void;
   /** Lets the open menu answer the arrow keys and Enter. */
   onKeyDown: (event: KeyboardEvent) => boolean;
+  /** Whether the menu offers a block here; every block when left out. */
+  offers?: (item: BlockItem) => boolean;
 }
 
 type KeyHandler = (event: KeyboardEvent) => boolean;
@@ -31,11 +33,14 @@ export interface SlashController {
   getState: () => SlashState | null;
   /** Registers the open menu's key handler; returns how to remove it. */
   handleKeys: (handler: KeyHandler) => () => void;
+  /** Sets which blocks the menu offers here. */
+  setOffers: (offers: (item: BlockItem) => boolean) => void;
 }
 
 export function createSlashController(): SlashController {
   let state: SlashState | null = null;
   let keys: KeyHandler | null = null;
+  let offers: (item: BlockItem) => boolean = () => true;
   const listeners = new Set<() => void>();
   return {
     options: {
@@ -44,6 +49,10 @@ export function createSlashController(): SlashController {
         listeners.forEach((listener) => listener());
       },
       onKeyDown: (event) => keys?.(event) ?? false,
+      offers: (item) => offers(item),
+    },
+    setOffers: (next) => {
+      offers = next;
     },
     subscribe: (listener) => {
       listeners.add(listener);
@@ -75,11 +84,11 @@ export const Slash = Extension.create<SlashOptions>({
   name: "slash",
 
   addOptions() {
-    return { onChange: () => {}, onKeyDown: () => false };
+    return { onChange: () => {}, onKeyDown: () => false, offers: undefined };
   },
 
   addProseMirrorPlugins() {
-    const { onChange, onKeyDown } = this.options;
+    const { onChange, onKeyDown, offers } = this.options;
     return [
       Suggestion<BlockItem, BlockItem>({
         editor: this.editor,
@@ -87,7 +96,8 @@ export const Slash = Extension.create<SlashOptions>({
         char: "/",
         allowSpaces: false,
         shouldShow: ({ editor }) => !editor.isActive("codeBlock"),
-        items: ({ query }) => filterBlocks(query),
+        items: ({ query }) =>
+          offers ? filterBlocks(query).filter(offers) : filterBlocks(query),
         command: ({ editor, range, props }) => insertBlock(editor, range, props),
         render: () => {
           const show = (props: {

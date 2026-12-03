@@ -1595,6 +1595,18 @@
   min-height: 34px;
   border-bottom: 1px solid var(--border);
 }
+.db-tabs {
+  display: flex;
+  min-width: 0;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.db-tabs::-webkit-scrollbar {
+  display: none;
+}
 .db-tab {
   display: inline-flex;
   align-items: center;
@@ -1856,8 +1868,28 @@ tr:hover .db-select-button > svg,
   border-radius: 5px;
   text-align: left;
 }
-.db-menu-item:hover {
+.db-menu-item:hover,
+.db-menu-item-on {
   background: var(--accent);
+}
+/* A page or citation cell: a button that opens a list with a search field. */
+.db-pick {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  min-height: 28px;
+  padding: 0 8px;
+  text-align: left;
+}
+.db-pick-menu {
+  width: 300px;
+}
+.db-pick-list {
+  max-height: 260px;
+  overflow-y: auto;
 }
 .db-field {
   height: 28px;
@@ -1959,4 +1991,459 @@ tr:hover .db-select-button > svg,
 .db-entry-props .db-select-button {
   width: auto;
   min-width: 160px;
+}
+
+/* A database in a page, as a block: as wide as the text, with its name above. */
+.database.database-embedded {
+  max-width: none;
+  margin: 8px 0 16px;
+  padding: 0;
+}
+.db-block-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  font-size: 15px;
+  font-weight: 650;
+}
+.db-block-head button:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.db-empty {
+  padding: 24px 0;
+  color: var(--muted-foreground);
+}
+
+/* Word counts toward a goal. */
+.db-words {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.db-progress {
+  position: relative;
+  display: block;
+  width: 56px;
+  height: 4px;
+  flex: none;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--muted);
+}
+.db-progress > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 999px;
+  background: var(--tint);
+}
+
+/* Cards: a board's and a gallery's. */
+.db-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--background);
+  text-align: left;
+  box-shadow: 0 1px 2px color-mix(in oklab, var(--foreground) 6%, transparent);
+  touch-action: none;
+}
+.db-card:hover {
+  border-color: color-mix(in oklab, var(--foreground) 22%, transparent);
+}
+.db-card:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+.db-card-dragging {
+  opacity: 0.45;
+}
+.db-card-title {
+  font-weight: 600;
+  line-height: 1.35;
+}
+.db-card-values,
+.db-row-values {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.db-card-values:empty {
+  display: none;
+}
+.db-chip-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  white-space: nowrap;
+}
+.db-group-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  font-size: 12px;
+}
+
+/* Board: a column per option. */
+.db-board {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 12px;
+  padding-bottom: 8px;
+  overflow-x: auto;
+}
+.db-lane {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 260px;
+  flex: none;
+  padding: 4px 6px 6px;
+  border-radius: 10px;
+}
+.db-lane-over {
+  background: var(--tint-soft);
+  box-shadow: inset 0 0 0 1px var(--tint-edge);
+}
+
+/* List: one line per entry. */
+.db-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 8px;
+}
+.db-list {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.db-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 36px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+.db-row:hover {
+  background: var(--accent);
+}
+.db-row-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 550;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.db-row-values {
+  flex: 0 1 auto;
+  justify-content: flex-end;
+}
+
+/* Gallery: cards in a grid. */
+.db-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+.db-gallery .db-card {
+  padding: 0 0 10px;
+  overflow: hidden;
+}
+.db-gallery .db-card > :not(.db-cover) {
+  padding: 0 12px;
+}
+.db-cover {
+  display: block;
+  height: 132px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border);
+  background: var(--muted);
+}
+.db-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.db-cover > span {
+  display: -webkit-box;
+  padding: 10px 12px;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+/* Calendar: a month of days. */
+.db-calendar {
+  margin-top: 8px;
+}
+.db-calendar-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+}
+.db-calendar-bar h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.db-month {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  border-top: 1px solid var(--border);
+  border-left: 1px solid var(--border);
+}
+.db-weekday {
+  padding: 4px 8px;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+.db-day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 80px;
+  padding: 4px 4px 6px;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+.db-day-out {
+  background: color-mix(in oklab, var(--muted) 45%, transparent);
+}
+.db-day-out .db-day-number {
+  color: var(--muted-foreground);
+}
+.db-day-number {
+  align-self: flex-end;
+  display: grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 4px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.db-day-today .db-day-number {
+  background: var(--tint);
+  color: var(--primary-foreground);
+  font-weight: 600;
+}
+.db-day-add {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  color: var(--muted-foreground);
+  opacity: 0;
+}
+.db-day:hover .db-day-add,
+.db-day-add:focus-visible {
+  opacity: 1;
+}
+.db-day-add:hover {
+  background: var(--accent);
+  color: var(--foreground);
+}
+.db-event {
+  overflow: hidden;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--tint-soft);
+  color: var(--tint-foreground);
+  font-size: 12px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.db-event:hover {
+  box-shadow: inset 0 0 0 1px var(--tint-edge);
+}
+@media (max-width: 700px) {
+  .db-day {
+    min-height: 64px;
+  }
+  .db-event {
+    font-size: 11px;
+  }
+}
+
+/* A new database: the templates, then Empty and Import CSV. */
+.db-block-new {
+  margin: 8px 0 16px;
+  padding: 12px 14px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 13px;
+}
+.db-block-new .db-block-head {
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.db-templates {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px;
+}
+.db-template {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  text-align: left;
+}
+.db-template:hover,
+.db-template:focus-visible {
+  border-color: var(--tint-edge);
+  background: var(--tint-soft);
+}
+.db-template-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+.db-template-text {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.db-new-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.db-tool-edge {
+  border: 1px solid var(--border);
+  color: var(--foreground);
+}
+.db-new-more .select-trigger {
+  height: 26px;
+  min-width: 200px;
+}
+.confirm.db-new-dialog {
+  width: min(40rem, calc(100vw - 2rem));
+}
+.db-new-dialog .db-new-panel {
+  margin-top: 12px;
+  font-size: 13px;
+}
+
+/* Add from Binder: a search over the binders, and the works to tick. */
+.confirm.db-binder-dialog {
+  width: min(560px, calc(100vw - 32px));
+}
+.db-binder-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  margin-top: 12px;
+  padding: 0 10px;
+  border: 1px solid var(--input);
+  border-radius: 6px;
+  background: var(--background);
+}
+.db-binder-search:focus-within {
+  border-color: var(--ring);
+}
+.db-binder-search input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  font-size: 13px;
+  outline: none;
+}
+.db-binder-list {
+  height: 300px;
+  margin-top: 8px;
+  overflow-y: auto;
+}
+.db-binder-note {
+  padding: 8px 2px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+.db-binder-work {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 8px;
+  border-radius: 6px;
+  text-align: left;
+  font-size: 13px;
+}
+.db-binder-work:hover,
+.db-binder-work-on {
+  background: var(--accent);
+}
+.db-binder-check {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin-top: 2px;
+  border: 1px solid var(--input);
+  border-radius: 4px;
+  background: var(--background);
+}
+.db-binder-check-on {
+  border-color: var(--primary-edge);
+  background: var(--primary-fill);
+  color: var(--primary-foreground);
+}
+.db-binder-title {
+  display: block;
+  font-weight: 500;
+}
+.db-binder-by {
+  display: block;
+  overflow: hidden;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.db-binder-added {
+  flex: none;
+  color: var(--muted-foreground);
+  font-size: 12px;
 }

@@ -3,8 +3,12 @@ import {
   NodeViewWrapper,
   type ReactNodeViewProps,
 } from "@tiptap/react";
+import { Fragment } from "@tiptap/pm/model";
 import { useState } from "react";
 import { lowlight } from "../editor/extensions";
+import { readDatabaseBlock, writeDatabaseBlock } from "../lib/database";
+import { useWorkspace } from "../lib/workspace";
+import { DatabaseBlock } from "./DatabaseBlock";
 import { Select } from "./Select";
 import { t } from "@scholarkit/i18n";
 
@@ -53,10 +57,54 @@ const LANGUAGES = lowlight
   .map((id) => ({ id, name: LANGUAGE_NAMES[id] ?? id }))
   .sort((a, b) => a.name.localeCompare(b.name));
 
-/** A code block with its language and a Copy button above the code. */
-export function CodeBlockView({ node, updateAttributes }: ReactNodeViewProps) {
+/** Events inside a database block are the block's own, not the editor's. */
+export const inDatabaseBlock = (target: EventTarget | null) =>
+  target instanceof Element && target.closest(".database-block") !== null;
+
+/**
+ * A code block with its language and a Copy button above the code. A
+ * block in the language `database` shows the database it names, in an
+ * app that has databases.
+ */
+export function CodeBlockView({
+  node,
+  updateAttributes,
+  editor,
+  getPos,
+}: ReactNodeViewProps) {
   const [copied, setCopied] = useState(false);
+  const { databases } = useWorkspace();
   const raw = (node.attrs.language as string | null) ?? "";
+
+  if (raw === "database" && databases) {
+    const block = readDatabaseBlock(node.textContent);
+    const write = (next: { source: string; view?: string }) => {
+      const pos = getPos();
+      if (typeof pos !== "number") return;
+      const text = writeDatabaseBlock(next);
+      editor.view.dispatch(
+        editor.state.tr.replaceWith(
+          pos + 1,
+          pos + node.nodeSize - 1,
+          text ? editor.schema.text(text) : Fragment.empty,
+        ),
+      );
+    };
+    return (
+      <NodeViewWrapper className="database-block">
+        <div contentEditable={false}>
+          <DatabaseBlock
+            source={block?.source ?? ""}
+            view={block?.view}
+            onChange={write}
+          />
+        </div>
+        <pre hidden>
+          <NodeViewContent<"code"> as="code" />
+        </pre>
+      </NodeViewWrapper>
+    );
+  }
   // A language from a file that the list doesn't know stays as written.
   const language = lowlight.registered(raw)
     ? (LANGUAGES.find((l) => l.id === raw)?.id ?? raw)

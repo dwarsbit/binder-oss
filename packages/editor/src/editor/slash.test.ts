@@ -50,6 +50,7 @@ const EXPECTED: Record<string, string> = {
   table: "table",
   "table-caption": "tableCaption",
   code: "codeBlock",
+  database: "codeBlock",
   equation: "blockMath",
   divider: "horizontalRule",
   footnote: "paragraph",

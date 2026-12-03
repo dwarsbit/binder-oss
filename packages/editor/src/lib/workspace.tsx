@@ -1,6 +1,44 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { linkIndex, resolveRelative, type LinkIndex } from "./links";
 import { parentOf } from "./paths";
+import type { CellValue, DatabaseSettings, Entry, Field } from "./database";
+import type { NewEntry } from "./database-binder";
+
+/** A new database: from a template, empty, or from a CSV file's rows. */
+export type DatabaseStart = { template: string } | { csv: string; name: string };
+
+/**
+ * What a database block needs from the app: the project's databases,
+ * and how to change their settings and entries. Apps without
+ * databases leave it out, and the block shows as code.
+ */
+export interface DatabaseHost {
+  /** The project's databases, by title. */
+  list: Array<{ path: string; title: string }>;
+  /** The database a block names, by title or path. */
+  find(source: string): string | null;
+  /** How a block names the database at `path`. */
+  nameFor(path: string): string;
+  read(
+    path: string,
+  ): { title: string; settings: DatabaseSettings; entries: Entry[] } | null;
+  setSettings(path: string, settings: DatabaseSettings): void;
+  setValue(entry: string, field: Field, value: CellValue): void;
+  rename(entry: string, title: string): void;
+  /** Adds an entry to the database at `path`. Gives the entry's path. */
+  addEntry(path: string, values: Record<string, CellValue>): string | null;
+  /** Adds entries with their pages' text, such as works from a binder. */
+  addEntries?(path: string, rows: NewEntry[]): string[];
+  /** Asks before it deletes an entry. */
+  remove(entry: string): void;
+  open(path: string): void;
+  importCsv?(path: string, csv: string): void;
+  exportCsv?(path: string, csv: string, view: string): void;
+  /** Makes a database next to the open page. Gives its path. */
+  create(start: DatabaseStart): string | null;
+  /** The works the project's pages keep, for a citation property: key and title. */
+  citations?(): Array<{ key: string; label: string }>;
+}
 
 /**
  * What a page's blocks need from the project around it: the other
@@ -27,6 +65,7 @@ export interface Workspace {
   addFiles(files: File[]): Promise<string[]>;
   /** Whether files can be added here. */
   canAddFiles: boolean;
+  databases?: DatabaseHost;
 }
 
 const empty: Workspace = {

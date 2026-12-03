@@ -1,5 +1,5 @@
 import { readPage, writePage } from "./page-file";
-import { baseName, pageLabel, parentOf, type Project } from "./paths";
+import { baseName, pageLabel, parentOf, withoutMd, type Project } from "./paths";
 
 /**
  * Links between pages. A page links to another as Obsidian and other
@@ -47,8 +47,6 @@ export function writePageLink(target: string, label = ""): string {
 /** A name as links compare it: case, spaces and accents written either way match. */
 export const normalName = (name: string) =>
   name.normalize("NFC").trim().replace(/\s+/g, " ").toLocaleLowerCase();
-
-const withoutMd = (path: string) => path.replace(/\.md$/i, "");
 
 /** The names a link can use for a page: its title, its file's name and its path. */
 function namesOf(path: string, source: string): string[] {
@@ -296,9 +294,16 @@ export function retargetLinks(
   const wanted = newIndex.targetFor(to);
   const writes: Array<[string, string]> = [];
   for (const [path, file] of Object.entries(after)) {
-    if (path === to || !file.includes("[[")) continue;
+    if (path === to || (!file.includes("[[") && !file.includes("```database")))
+      continue;
     const page = readPage(file);
-    let markdown = page.markdown;
+    let markdown = retargetDatabaseBlocks(page.markdown, (name) =>
+      old.has(normalName(name)) &&
+      oldIndex.resolve(name) === from &&
+      newIndex.resolve(name) !== to
+        ? wanted
+        : null,
+    );
     const links = findLinks(markdown).filter(
       (link) =>
         link.kind === "wiki" &&
@@ -306,7 +311,7 @@ export function retargetLinks(
         oldIndex.resolve(link.target) === from &&
         newIndex.resolve(link.target) !== to,
     );
-    if (!links.length) continue;
+    if (!links.length && markdown === page.markdown) continue;
     for (const link of links.reverse()) {
       markdown =
         markdown.slice(0, link.from) +
@@ -316,6 +321,25 @@ export function retargetLinks(
     writes.push([path, writePage({ ...page, markdown })]);
   }
   return writes;
+}
+
+const DATABASE_BLOCK = /^(```+)database[ \t]*\n([\s\S]*?)^\1[ \t]*$/gm;
+
+/** A body whose database blocks name another database where `rename` gives a new name. */
+function retargetDatabaseBlocks(
+  markdown: string,
+  rename: (name: string) => string | null,
+): string {
+  if (!markdown.includes("```database")) return markdown;
+  return markdown.replace(DATABASE_BLOCK, (block: string) =>
+    block.replace(
+      /^(source:[ \t]*)(.*)$/m,
+      (line: string, key: string, name: string) => {
+        const next = rename(name.trim().replace(/^["']|["']$/g, ""));
+        return next === null ? line : key + next;
+      },
+    ),
+  );
 }
 
 /**

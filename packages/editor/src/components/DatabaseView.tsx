@@ -1,46 +1,22 @@
 import {
-  ArrowDown,
-  ArrowUp,
   ArrowUpDown,
   ArrowUpRight,
-  Calendar,
-  CheckSquare,
-  CircleDot,
   Ellipsis,
-  EyeOff,
-  FileText,
-  Hash,
-  Link,
   ListFilter,
   Plus,
-  Quote,
   Search,
-  Sigma,
-  Table,
-  Tag,
-  Trash2,
+  SlidersHorizontal,
   Type,
-  X,
-  type LucideIcon,
 } from "lucide-react";
-import {
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
-import { createPortal } from "react-dom";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { formatNumber, t, tn } from "@scholarkit/i18n";
 import { cn } from "../lib/cn";
 import {
-  FIELD_KINDS,
-  OPTION_COLORS,
-  TITLE,
+  VIEW_TYPES,
   applyView,
   cellOf,
-  cellText,
+  dateField,
+  groupField,
   fieldName,
   freeKey,
   isAutomatic,
@@ -51,16 +27,35 @@ import {
   type DatabaseSettings,
   type Entry,
   type Field,
-  type FieldKind,
-  type FieldOption,
-  type Filter,
-  type FilterOp,
-  type OptionColor,
-  type Sort,
   type View,
+  type ViewType,
 } from "../lib/database";
+import type { BinderWork } from "../references/binders";
+import { AddFromBinder } from "./AddFromBinder";
 import { ContextMenu, type MenuAt } from "./ContextMenu";
-import { Select, type SelectOption } from "./Select";
+import {
+  BoardLayout,
+  CalendarLayout,
+  GalleryLayout,
+  LAYOUT_ICONS,
+  ListLayout,
+  ViewMenu,
+  layoutLabel,
+  type LayoutProps,
+} from "./DatabaseLayouts";
+
+import {
+  ICONS,
+  Popover,
+  DraftInput,
+  Cell,
+  FieldMenu,
+  FilterMenu,
+  SortMenu,
+  filterText,
+  valuesFor,
+  goalOf,
+} from "./DatabaseParts";
 
 export interface DatabaseViewProps {
   settings: DatabaseSettings;
@@ -77,727 +72,20 @@ export interface DatabaseViewProps {
   onImport?: (csv: string) => void;
   /** Saves a view's entries as a CSV file. */
   onExport?: (csv: string, name: string) => void;
-}
-
-const ICONS: Record<FieldKind, LucideIcon> = {
-  text: Type,
-  number: Hash,
-  select: Tag,
-  status: CircleDot,
-  tags: Tag,
-  date: Calendar,
-  checkbox: CheckSquare,
-  link: Link,
-  citation: Quote,
-  page: FileText,
-  words: Sigma,
-};
-
-function kindLabel(kind: FieldKind): string {
-  switch (kind) {
-    case "text":
-      return t("Text");
-    case "number":
-      return t("Number");
-    case "select":
-      return t("Select");
-    case "status":
-      return t("Status");
-    case "tags":
-      return t("Tags");
-    case "date":
-      return t("Date");
-    case "checkbox":
-      return t("Checkbox");
-    case "link":
-      return t("Link");
-    case "citation":
-      return t("Citation");
-    case "page":
-      return t("Page");
-    case "words":
-      return t("Word count");
-  }
-}
-
-function opLabel(op: FilterOp): string {
-  switch (op) {
-    case "is":
-      return t("is");
-    case "is-not":
-      return t("is not");
-    case "contains":
-      return t("contains");
-    case "empty":
-      return t("is empty");
-    case "not-empty":
-      return t("is not empty");
-    case "at-least":
-      return t("is at least");
-    case "at-most":
-      return t("is at most");
-  }
-}
-
-/** The tests a filter on a field of this kind can make. */
-function opsFor(kind: FieldKind | "title"): FilterOp[] {
-  switch (kind) {
-    case "number":
-    case "words":
-    case "date":
-      return ["is", "at-least", "at-most", "empty", "not-empty"];
-    case "select":
-    case "status":
-    case "tags":
-      return ["is", "is-not", "empty", "not-empty"];
-    case "checkbox":
-      return ["is"];
-    default:
-      return ["contains", "is", "is-not", "empty", "not-empty"];
-  }
-}
-
-const hasOptions = (kind: FieldKind) =>
-  kind === "select" || kind === "status" || kind === "tags";
-
-const COLOR_NEXT: Record<OptionColor, OptionColor> = Object.fromEntries(
-  OPTION_COLORS.map((color, index) => [
-    color,
-    OPTION_COLORS[(index + 1) % OPTION_COLORS.length],
-  ]),
-) as Record<OptionColor, OptionColor>;
-
-/** An option as a colored pill. */
-function OptionPill({ option, name }: { option?: FieldOption; name: string }) {
-  return <span className={cn("db-pill", `db-${option?.color ?? "gray"}`)}>{name}</span>;
-}
-
-/** A box next to a button, closed by a click elsewhere or Escape. */
-function Popover({
-  anchor,
-  onClose,
-  children,
-  className,
-}: {
-  anchor: HTMLElement;
-  onClose: () => void;
-  children: ReactNode;
-  className?: string;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
-  useLayoutEffect(() => {
-    const box = anchor.getBoundingClientRect();
-    const own = ref.current?.getBoundingClientRect();
-    const width = own?.width ?? 280;
-    const height = own?.height ?? 200;
-    const below = box.bottom + 4 + height < window.innerHeight;
-    setPlace({
-      // Under the button, or ending where it ends when there is no room on the right.
-      left: Math.max(
-        8,
-        box.left + width + 8 <= window.innerWidth
-          ? box.left
-          : Math.min(box.right - width, window.innerWidth - width - 8),
-      ),
-      top: below ? box.bottom + 4 : Math.max(8, box.top - height - 4),
-    });
-  }, [anchor]);
-  useEffect(() => {
-    const outside = (event: Event) => {
-      const target = event.target as Node;
-      if (ref.current?.contains(target) || anchor.contains(target)) return;
-      // A list a Select opened from inside the box lives elsewhere in the page.
-      if ((target as HTMLElement).closest?.("[role=listbox]")) return;
-      onClose();
-    };
-    const key = (event: KeyboardEvent) => event.key === "Escape" && onClose();
-    window.addEventListener("pointerdown", outside, true);
-    window.addEventListener("keydown", key);
-    return () => {
-      window.removeEventListener("pointerdown", outside, true);
-      window.removeEventListener("keydown", key);
-    };
-  }, [anchor, onClose]);
-  return createPortal(
-    <div
-      ref={ref}
-      role="dialog"
-      className={cn("popover fixed z-50 p-2 text-[13px]", className)}
-      style={{ left: place?.left ?? -9999, top: place?.top ?? -9999 }}
-    >
-      {children}
-    </div>,
-    document.body,
-  );
-}
-
-/** A text field that keeps its own draft and hands it on when you leave it or press Enter. */
-function DraftInput({
-  value,
-  onCommit,
-  className,
-  autoFocus,
-  ...rest
-}: {
-  value: string;
-  onCommit: (value: string) => void;
-  className?: string;
-  autoFocus?: boolean;
-} & Omit<React.InputHTMLAttributes<HTMLInputElement>, "value" | "onChange">) {
-  const [draft, setDraft] = useState(value);
-  const [editing, setEditing] = useState(false);
-  const shown = editing ? draft : value;
-  return (
-    <input
-      {...rest}
-      autoFocus={autoFocus}
-      value={shown}
-      onFocus={() => {
-        setDraft(value);
-        setEditing(true);
-      }}
-      onChange={(event) => setDraft(event.target.value)}
-      onBlur={() => {
-        setEditing(false);
-        if (draft !== value) onCommit(draft);
-      }}
-      onKeyDown={(event) => {
-        if (event.key === "Enter") event.currentTarget.blur();
-        if (event.key === "Escape") {
-          setDraft(value);
-          setEditing(false);
-          requestAnimationFrame(() => event.currentTarget?.blur());
-        }
-      }}
-      className={cn("db-input", className)}
-    />
-  );
-}
-
-/** One cell's value, edited in the field that fits its kind. */
-function Cell({
-  field,
-  value,
-  label,
-  onChange,
-}: {
-  field: Field;
-  value: CellValue;
-  label: string;
-  onChange: (value: CellValue) => void;
-}) {
-  switch (field.kind) {
-    case "words":
-      return (
-        <span className="db-static tabular-nums">
-          {typeof value === "number" ? formatNumber(value) : ""}
-        </span>
-      );
-    case "checkbox":
-      return (
-        <input
-          type="checkbox"
-          checked={value === true}
-          aria-label={label}
-          onChange={(event) => onChange(event.target.checked)}
-          className="prop-check ml-2.5"
-        />
-      );
-    case "date":
-      return (
-        <input
-          type="date"
-          value={typeof value === "string" ? value : ""}
-          aria-label={label}
-          onChange={(event) => onChange(event.target.value || null)}
-          className="db-input"
-        />
-      );
-    case "select":
-    case "status": {
-      const current = typeof value === "string" ? value : "";
-      const options: Array<SelectOption> = [
-        { value: "", label: t("Empty") },
-        ...(field.options ?? []).map((option) => ({
-          value: option.name,
-          label: option.name,
-          icon: <span className={cn("db-dot", `db-${option.color}`)} />,
-        })),
-      ];
-      if (current && !field.options?.some((option) => option.name === current))
-        options.push({ value: current, label: current });
-      return (
-        <div className="db-select">
-          <Select
-            value={current}
-            options={options}
-            onChange={(next) => onChange(next || null)}
-            aria-label={label}
-            className="db-select-button"
-          />
-          {current && (
-            <span className="db-select-pill" aria-hidden>
-              <OptionPill
-                option={field.options?.find((option) => option.name === current)}
-                name={current}
-              />
-            </span>
-          )}
-        </div>
-      );
-    }
-    case "tags":
-      return <TagsCell field={field} value={value} label={label} onChange={onChange} />;
-    case "number":
-      return (
-        <DraftInput
-          value={cellText(value)}
-          inputMode="decimal"
-          aria-label={label}
-          className="text-right tabular-nums"
-          onCommit={(text) => onChange(text.trim() === "" ? null : text.trim())}
-        />
-      );
-    default: {
-      const Icon =
-        field.kind === "citation" ? Quote : field.kind === "page" ? FileText : null;
-      return (
-        <span className={cn("flex min-w-0 items-center", Icon && "db-cite")}>
-          {Icon && cellText(value) && (
-            <Icon className="ml-2 size-3 flex-none" aria-hidden />
-          )}
-          <DraftInput
-            value={cellText(value)}
-            aria-label={label}
-            type={field.kind === "link" ? "url" : "text"}
-            onCommit={(text) => onChange(text.trim() === "" ? null : text)}
-          />
-        </span>
-      );
-    }
-  }
-}
-
-function TagsCell({
-  field,
-  value,
-  label,
-  onChange,
-}: {
-  field: Field;
-  value: CellValue;
-  label: string;
-  onChange: (value: CellValue) => void;
-}) {
-  const items = Array.isArray(value) ? value : value ? [cellText(value)] : [];
-  const [draft, setDraft] = useState("");
-  const add = () => {
-    const item = draft.trim();
-    setDraft("");
-    if (item && !items.includes(item)) onChange([...items, item]);
-  };
-  return (
-    <span className="db-tags">
-      {items.map((item) => (
-        <OptionPill
-          key={item}
-          name={item}
-          option={field.options?.find((option) => option.name === item)}
-        />
-      ))}
-      <input
-        value={draft}
-        aria-label={t("Add to {label}", { label })}
-        onChange={(event) => setDraft(event.target.value)}
-        onBlur={add}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" || event.key === ",") {
-            event.preventDefault();
-            add();
-          } else if (event.key === "Backspace" && !draft && items.length) {
-            onChange(items.length > 1 ? items.slice(0, -1) : null);
-          }
-        }}
-        className="db-input min-w-10 flex-1"
-      />
-    </span>
-  );
-}
-
-/** A property's name, kind and options, and what a view does with it. */
-function FieldMenu({
-  field,
-  view,
-  onChange,
-  onView,
-  onHide,
-  onDelete,
-}: {
-  field: Field;
-  view: View;
-  onChange: (next: Field) => void;
-  onView: (next: View) => void;
-  onHide: () => void;
-  onDelete: () => void;
-}) {
-  const [option, setOption] = useState("");
-  const sorted = view.sort?.find((sort) => sort.key === field.key);
-  const sortBy = (descending: boolean) =>
-    onView({
-      ...view,
-      sort: [{ key: field.key, ...(descending ? { descending } : {}) }],
-    });
-  const addOption = () => {
-    const name = option.trim();
-    setOption("");
-    if (!name || field.options?.some((other) => other.name === name)) return;
-    const used = new Set(field.options?.map((other) => other.color));
-    const color = OPTION_COLORS.find((c) => !used.has(c)) ?? "gray";
-    onChange({ ...field, options: [...(field.options ?? []), { name, color }] });
-  };
-  return (
-    <div className="flex w-64 flex-col gap-1.5">
-      <DraftInput
-        value={fieldName(field)}
-        aria-label={t("Property name")}
-        autoFocus
-        className="db-field"
-        onCommit={(name) =>
-          onChange({
-            ...field,
-            name: name.trim() && name.trim() !== field.key ? name.trim() : undefined,
-          })
-        }
-      />
-      <Select
-        value={field.kind}
-        aria-label={t("Kind")}
-        options={FIELD_KINDS.map((kind) => {
-          const Icon = ICONS[kind];
-          return {
-            value: kind,
-            label: kindLabel(kind),
-            icon: <Icon className="size-3.5" aria-hidden />,
-          };
-        })}
-        onChange={(kind) =>
-          onChange({
-            ...field,
-            kind,
-            ...(hasOptions(kind)
-              ? { options: field.options ?? [] }
-              : { options: undefined }),
-          })
-        }
-      />
-      {hasOptions(field.kind) && (
-        <div className="flex flex-col gap-0.5 border-t pt-1.5">
-          <span className="px-1 text-2xs text-muted-foreground">{t("Options")}</span>
-          {(field.options ?? []).map((item, index) => (
-            <div key={item.name} className="flex h-7 items-center gap-1.5 px-1">
-              <button
-                type="button"
-                title={t("Change color")}
-                aria-label={t("Change the color of {name}", { name: item.name })}
-                onClick={() =>
-                  onChange({
-                    ...field,
-                    options: field.options?.map((other, at) =>
-                      at === index
-                        ? { ...other, color: COLOR_NEXT[other.color] }
-                        : other,
-                    ),
-                  })
-                }
-                className={cn("db-dot size-3 cursor-pointer", `db-${item.color}`)}
-              />
-              <span className="min-w-0 flex-1 truncate">{item.name}</span>
-              <button
-                type="button"
-                aria-label={t("Remove {item}", { item: item.name })}
-                onClick={() =>
-                  onChange({
-                    ...field,
-                    options: field.options?.filter((_, at) => at !== index),
-                  })
-                }
-                className="grid size-5 place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
-              >
-                <X className="size-3" aria-hidden />
-              </button>
-            </div>
-          ))}
-          <input
-            value={option}
-            placeholder={t("Add an option")}
-            aria-label={t("Add an option")}
-            onChange={(event) => setOption(event.target.value)}
-            onBlur={addOption}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                event.preventDefault();
-                addOption();
-              }
-            }}
-            className="db-field"
-          />
-        </div>
-      )}
-      <div className="flex flex-col border-t pt-1.5">
-        <button type="button" className="db-menu-item" onClick={() => sortBy(false)}>
-          <ArrowUp className="size-3.5" aria-hidden />
-          {t("Sort ascending")}
-          {sorted && !sorted.descending && <span className="ml-auto text-tint">•</span>}
-        </button>
-        <button type="button" className="db-menu-item" onClick={() => sortBy(true)}>
-          <ArrowDown className="size-3.5" aria-hidden />
-          {t("Sort descending")}
-          {sorted?.descending && <span className="ml-auto text-tint">•</span>}
-        </button>
-        <button type="button" className="db-menu-item" onClick={onHide}>
-          <EyeOff className="size-3.5" aria-hidden />
-          {t("Hide in this view")}
-        </button>
-        <button
-          type="button"
-          className="db-menu-item text-destructive"
-          onClick={onDelete}
-        >
-          <Trash2 className="size-3.5" aria-hidden />
-          {t("Delete property")}
-        </button>
-      </div>
-    </div>
-  );
-}
-
-/** The filters of a view, each a field, a test and a value. */
-function FilterMenu({
-  view,
-  fields,
-  onView,
-}: {
-  view: View;
-  fields: Field[];
-  onView: (next: View) => void;
-}) {
-  const filters = view.filter ?? [];
-  const keys: Array<SelectOption> = [
-    { value: TITLE, label: t("Title") },
-    ...fields.map((field) => ({ value: field.key, label: fieldName(field) })),
-  ];
-  const kindOf = (key: string) =>
-    key === TITLE
-      ? "title"
-      : (fields.find((field) => field.key === key)?.kind ?? "text");
-  const set = (index: number, next: Filter | null) =>
-    onView({
-      ...view,
-      filter: filters.flatMap((filter, at) =>
-        at === index ? (next ? [next] : []) : [filter],
-      ),
-    });
-  return (
-    <div className="flex w-[440px] flex-col gap-1.5">
-      {filters.length === 0 && (
-        <p className="px-1 py-1 text-muted-foreground">
-          {t("No filters. Every entry shows.")}
-        </p>
-      )}
-      {filters.map((filter, index) => {
-        const kind = kindOf(filter.key);
-        const field = fields.find((other) => other.key === filter.key);
-        const noValue = filter.op === "empty" || filter.op === "not-empty";
-        return (
-          <div key={index} className="flex items-center gap-1.5">
-            <Select
-              value={filter.key}
-              options={keys}
-              aria-label={t("Property")}
-              className="w-32"
-              onChange={(key) =>
-                set(index, { key, op: opsFor(kindOf(key))[0], value: undefined })
-              }
-            />
-            <Select
-              value={filter.op}
-              options={opsFor(kind).map((op) => ({ value: op, label: opLabel(op) }))}
-              aria-label={t("Condition")}
-              className="w-32"
-              onChange={(op) => set(index, { ...filter, op })}
-            />
-            {noValue ? (
-              <span className="flex-1" />
-            ) : kind === "checkbox" ? (
-              <Select
-                value={filter.value === "true" ? "true" : "false"}
-                options={[
-                  { value: "true", label: t("Checked") },
-                  { value: "false", label: t("Not checked") },
-                ]}
-                aria-label={t("Value")}
-                className="flex-1"
-                onChange={(value) => set(index, { ...filter, value })}
-              />
-            ) : field && hasOptions(field.kind) ? (
-              <Select
-                value={filter.value ?? ""}
-                options={(field.options ?? []).map((option) => ({
-                  value: option.name,
-                  label: option.name,
-                  icon: <span className={cn("db-dot", `db-${option.color}`)} />,
-                }))}
-                placeholder={t("Choose")}
-                aria-label={t("Value")}
-                className="flex-1"
-                onChange={(value) => set(index, { ...filter, value })}
-              />
-            ) : (
-              <DraftInput
-                value={filter.value ?? ""}
-                type={kind === "date" ? "date" : "text"}
-                aria-label={t("Value")}
-                className="db-field flex-1"
-                onCommit={(value) => set(index, { ...filter, value })}
-              />
-            )}
-            <button
-              type="button"
-              aria-label={t("Remove filter")}
-              onClick={() => set(index, null)}
-              className="grid size-6 flex-none place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
-            >
-              <X className="size-3.5" aria-hidden />
-            </button>
-          </div>
-        );
-      })}
-      <button
-        type="button"
-        className="db-menu-item text-muted-foreground"
-        onClick={() =>
-          onView({
-            ...view,
-            filter: [...filters, { key: TITLE, op: "contains", value: "" }],
-          })
-        }
-      >
-        <Plus className="size-3.5" aria-hidden />
-        {t("Add a filter")}
-      </button>
-    </div>
-  );
-}
-
-/** The sorts of a view, the first one first. */
-function SortMenu({
-  view,
-  fields,
-  onView,
-}: {
-  view: View;
-  fields: Field[];
-  onView: (next: View) => void;
-}) {
-  const sorts = view.sort ?? [];
-  const keys: Array<SelectOption> = [
-    { value: TITLE, label: t("Title") },
-    ...fields.map((field) => ({ value: field.key, label: fieldName(field) })),
-  ];
-  const set = (index: number, next: Sort | null) =>
-    onView({
-      ...view,
-      sort: sorts.flatMap((sort, at) => (at === index ? (next ? [next] : []) : [sort])),
-    });
-  return (
-    <div className="flex w-80 flex-col gap-1.5">
-      {sorts.length === 0 && (
-        <p className="px-1 py-1 text-muted-foreground">
-          {t("No sorts. Entries show in the order you put them in.")}
-        </p>
-      )}
-      {sorts.map((sort, index) => (
-        <div key={index} className="flex items-center gap-1.5">
-          <Select
-            value={sort.key}
-            options={keys}
-            aria-label={t("Property")}
-            className="flex-1"
-            onChange={(key) => set(index, { ...sort, key })}
-          />
-          <Select
-            value={sort.descending ? "descending" : "ascending"}
-            options={[
-              { value: "ascending", label: t("Ascending") },
-              { value: "descending", label: t("Descending") },
-            ]}
-            aria-label={t("Direction")}
-            className="w-32"
-            onChange={(direction) =>
-              set(index, {
-                key: sort.key,
-                ...(direction === "descending" ? { descending: true } : {}),
-              })
-            }
-          />
-          <button
-            type="button"
-            aria-label={t("Remove sort")}
-            onClick={() => set(index, null)}
-            className="grid size-6 flex-none place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
-          >
-            <X className="size-3.5" aria-hidden />
-          </button>
-        </div>
-      ))}
-      <button
-        type="button"
-        className="db-menu-item text-muted-foreground"
-        onClick={() => onView({ ...view, sort: [...sorts, { key: TITLE }] })}
-      >
-        <Plus className="size-3.5" aria-hidden />
-        {t("Add a sort")}
-      </button>
-    </div>
-  );
-}
-
-/** What a chip says about a filter: "Year is at least 2000". */
-function filterText(filter: Filter, fields: Field[]): string {
-  const field = fields.find((other) => other.key === filter.key);
-  const name = field ? fieldName(field) : t("Title");
-  const noValue = filter.op === "empty" || filter.op === "not-empty";
-  if (field?.kind === "checkbox")
-    return filter.value === "true"
-      ? t("{name} is checked", { name })
-      : t("{name} is not checked", { name });
-  return noValue
-    ? `${name} ${opLabel(filter.op)}`
-    : `${name} ${opLabel(filter.op)} ${filter.value ?? ""}`.trim();
-}
-
-/** The values a new entry starts with, so it shows in a view filtered on them. */
-function valuesFor(view: View, fields: Field[]): Record<string, CellValue> {
-  const values: Record<string, CellValue> = {};
-  for (const filter of view.filter ?? []) {
-    const field = fields.find((other) => other.key === filter.key);
-    if (!field || filter.op !== "is" || !filter.value) continue;
-    values[field.key] =
-      field.kind === "checkbox"
-        ? filter.value === "true"
-        : field.kind === "tags"
-          ? [filter.value]
-          : field.kind === "number"
-            ? Number(filter.value)
-            : filter.value;
-  }
-  return values;
+  /** Adds one entry per work from a binder, where the database has a citation property. */
+  onAddWorks?: (works: BinderWork[]) => void;
+  /** The view shown, by name, when a page's block chooses it. */
+  view?: string;
+  onViewChange?: (name: string) => void;
+  /** Shown in a page, under a block's header, rather than as the database's own page. */
+  embedded?: boolean;
+  /** Comes first in the bar: a block's database name. */
+  header?: ReactNode;
 }
 
 type Open =
   | { kind: "field"; key: string; anchor: HTMLElement }
-  | { kind: "filter" | "sort"; anchor: HTMLElement };
+  | { kind: "filter" | "sort" | "view"; anchor: HTMLElement };
 
 /**
  * A database's entries in a table, with the database's views as tabs
@@ -815,17 +103,37 @@ export function DatabaseView({
   onDelete,
   onImport,
   onExport,
+  onAddWorks,
+  view: chosen,
+  onViewChange,
+  embedded,
+  header,
 }: DatabaseViewProps) {
-  const [viewIndex, setViewIndex] = useState(0);
+  const [ownIndex, setOwnIndex] = useState(0);
   const [search, setSearch] = useState<string | null>(null);
   const [open, setOpen] = useState<Open | null>(null);
   const [menu, setMenu] = useState<MenuAt | null>(null);
+  const [addingWorks, setAddingWorks] = useState(false);
+  const canAddWorks =
+    Boolean(onAddWorks) &&
+    settings.properties.some((field) => field.kind === "citation");
+  const titles = useMemo(
+    () => new Set(entries.map((entry) => entry.title.trim().toLowerCase())),
+    [entries],
+  );
   const [renamingView, setRenamingView] = useState<number | null>(null);
   const [focus, setFocus] = useState<string | null>(null);
   const importInput = useRef<HTMLInputElement>(null);
 
-  const index = Math.min(viewIndex, settings.views.length - 1);
+  const named =
+    chosen === undefined ? -1 : settings.views.findIndex((v) => v.name === chosen);
+  const index = Math.min(named >= 0 ? named : ownIndex, settings.views.length - 1);
   const view = settings.views[index];
+  const setViewIndex = (at: number) => {
+    setOwnIndex(at);
+    const name = settings.views[at]?.name;
+    if (onViewChange && name !== undefined) onViewChange(name);
+  };
   const fields = settings.properties;
   const columns = viewFields(view, fields);
   const shown = useMemo(
@@ -879,27 +187,54 @@ export function DatabaseView({
     });
     setOpen({ kind: "field", key: field.key, anchor });
   };
-  const addView = () => {
+  const addView = (type: ViewType) => {
     const names = new Set(settings.views.map((other) => other.name));
-    let name = t("Table");
-    for (let n = 2; names.has(name); n++) name = `${t("Table")} ${n}`;
-    onSettings({ ...settings, views: [...settings.views, { name, type: "table" }] });
-    setViewIndex(settings.views.length);
+    const label = layoutLabel(type);
+    let name = label;
+    for (let n = 2; names.has(name); n++) name = `${label} ${n}`;
+    const next: View = { name, type };
+    if (type === "board") next.group = groupField(next, fields)?.key;
+    if (type === "calendar") next.date = dateField(next, fields)?.key;
+    if (!next.group) delete next.group;
+    if (!next.date) delete next.date;
+    const views = [...settings.views, next];
+    onSettings({ ...settings, views });
+    setOwnIndex(views.length - 1);
+    onViewChange?.(name);
   };
-  const create = () => {
-    const path = onCreate(valuesFor(view, fields));
-    if (path) setFocus(path);
+  const create = (extra: Record<string, CellValue> = {}) => {
+    const path = onCreate({ ...valuesFor(view, fields), ...extra });
+    if (path && view.type === "table") setFocus(path);
+    else if (path) onOpen(path);
+  };
+  const entryMenu = (entry: Entry, at: { x: number; y: number }) =>
+    setMenu({
+      ...at,
+      entries: [
+        { label: t("Open"), onSelect: () => onOpen(entry.path) },
+        "separator",
+        { label: t("Delete"), destructive: true, onSelect: () => onDelete(entry.path) },
+      ],
+    });
+  const layout: LayoutProps = {
+    view,
+    entries: shown,
+    shown: columns,
+    onOpen,
+    onSetValue,
+    onCreate: create,
+    onMenu: entryMenu,
   };
   const hiddenCount = fields.length - columns.length;
 
   return (
-    <section className="database" aria-label={t("Database")}>
+    <section
+      className={cn("database", embedded && "database-embedded")}
+      aria-label={t("Database")}
+    >
+      {header}
       <div className="db-bar">
-        <div
-          role="tablist"
-          aria-label={t("Views")}
-          className="flex min-w-0 items-center gap-0.5"
-        >
+        <div role="tablist" aria-label={t("Views")} className="db-tabs">
           {settings.views.map((other, at) =>
             renamingView === at ? (
               <DraftInput
@@ -973,7 +308,10 @@ export function DatabaseView({
                   });
                 }}
               >
-                <Table className="size-3.5" aria-hidden />
+                {(() => {
+                  const Icon = LAYOUT_ICONS[other.type];
+                  return <Icon className="size-3.5" aria-hidden />;
+                })()}
                 {other.name}
               </button>
             ),
@@ -983,7 +321,17 @@ export function DatabaseView({
             aria-label={t("Add view")}
             title={t("Add view")}
             className="db-icon-button"
-            onClick={addView}
+            onClick={(event) => {
+              const box = event.currentTarget.getBoundingClientRect();
+              setMenu({
+                x: box.left,
+                y: box.bottom + 4,
+                entries: VIEW_TYPES.map((type) => ({
+                  label: layoutLabel(type),
+                  onSelect: () => addView(type),
+                })),
+              });
+            }}
           >
             <Plus className="size-3.5" aria-hidden />
           </button>
@@ -1013,6 +361,15 @@ export function DatabaseView({
         )}
         <button
           type="button"
+          aria-label={t("View settings")}
+          title={t("View settings")}
+          className="db-icon-button"
+          onClick={(event) => setOpen({ kind: "view", anchor: event.currentTarget })}
+        >
+          <SlidersHorizontal className="size-3.5" aria-hidden />
+        </button>
+        <button
+          type="button"
           className="db-tool"
           onClick={(event) => setOpen({ kind: "filter", anchor: event.currentTarget })}
         >
@@ -1027,7 +384,7 @@ export function DatabaseView({
           <ArrowUpDown className="size-3.5" aria-hidden />
           {t("Sort")}
         </button>
-        {(onImport || onExport) && (
+        {(onImport || onExport || canAddWorks) && (
           <button
             type="button"
             aria-label={t("More")}
@@ -1039,6 +396,14 @@ export function DatabaseView({
                 x: box.left,
                 y: box.bottom + 4,
                 entries: [
+                  ...(canAddWorks
+                    ? [
+                        {
+                          label: t("Add from Binder…"),
+                          onSelect: () => setAddingWorks(true),
+                        },
+                      ]
+                    : []),
                   ...(onImport
                     ? [
                         {
@@ -1063,7 +428,7 @@ export function DatabaseView({
             <Ellipsis className="size-3.5" aria-hidden />
           </button>
         )}
-        <button type="button" className="db-new" onClick={create}>
+        <button type="button" className="db-new" onClick={() => create()}>
           <Plus className="size-3.5" aria-hidden />
           {t("New")}
         </button>
@@ -1119,138 +484,145 @@ export function DatabaseView({
         </div>
       )}
 
-      <div className="db-scroll">
-        <table className="db-table">
-          <colgroup>
-            <col style={{ width: 300 }} />
-            {columns.map((field) => (
-              <col
-                key={field.key}
-                style={{
-                  width:
-                    field.kind === "checkbox"
-                      ? 96
-                      : field.kind === "number" || field.kind === "words"
-                        ? 110
-                        : field.kind === "tags"
-                          ? 220
-                          : 170,
-                }}
-              />
-            ))}
-            <col style={{ width: 44 }} />
-          </colgroup>
-          <thead>
-            <tr>
-              <th scope="col">
-                <span className="db-th">
-                  <Type className="size-3.5" aria-hidden />
-                  {t("Title")}
-                </span>
-              </th>
-              {columns.map((field) => {
-                const Icon = ICONS[field.kind];
-                return (
-                  <th key={field.key} scope="col">
-                    <button
-                      type="button"
-                      className="db-th"
-                      onClick={(event) =>
-                        setOpen({
-                          kind: "field",
-                          key: field.key,
-                          anchor: event.currentTarget,
-                        })
-                      }
-                    >
-                      <Icon className="size-3.5 flex-none" aria-hidden />
-                      <span className="truncate">{fieldName(field)}</span>
-                    </button>
-                  </th>
-                );
-              })}
-              <th>
-                <button
-                  type="button"
-                  aria-label={t("Add a property")}
-                  title={t("Add a property")}
-                  className="db-icon-button"
-                  onClick={(event) => addField(event.currentTarget)}
-                >
-                  <Plus className="size-3.5" aria-hidden />
-                </button>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {shown.map((entry) => (
-              <tr
-                key={entry.path}
-                onContextMenu={(event) => {
-                  if ((event.target as HTMLElement).closest("input")) return;
-                  event.preventDefault();
-                  setMenu({
-                    x: event.clientX,
-                    y: event.clientY,
-                    entries: [
-                      { label: t("Open"), onSelect: () => onOpen(entry.path) },
-                      "separator",
-                      {
-                        label: t("Delete"),
-                        destructive: true,
-                        onSelect: () => onDelete(entry.path),
-                      },
-                    ],
-                  });
-                }}
-              >
-                <td className="db-title">
-                  <span className="flex items-center">
-                    <DraftInput
-                      value={entry.title}
-                      autoFocus={focus === entry.path}
-                      placeholder={t("Untitled")}
-                      aria-label={t("Title")}
-                      className="font-medium"
-                      onCommit={(title) => onRename(entry.path, title.trim())}
-                    />
-                    <button
-                      type="button"
-                      className="db-open"
-                      aria-label={t("Open {title}", {
-                        title: entry.title || t("Untitled"),
-                      })}
-                      title={t("Open")}
-                      onClick={() => onOpen(entry.path)}
-                    >
-                      <ArrowUpRight className="size-3.5" aria-hidden />
-                    </button>
+      {view.type === "board" && (
+        <BoardLayout {...layout} group={groupField(view, fields)} />
+      )}
+      {view.type === "list" && (
+        <ListLayout {...layout} group={groupField(view, fields)} />
+      )}
+      {view.type === "gallery" && <GalleryLayout {...layout} />}
+      {view.type === "calendar" && (
+        <CalendarLayout {...layout} date={dateField(view, fields)} />
+      )}
+      {view.type === "table" && (
+        <div className="db-scroll">
+          <table className="db-table">
+            <colgroup>
+              <col style={{ width: 300 }} />
+              {columns.map((field) => (
+                <col
+                  key={field.key}
+                  style={{
+                    width:
+                      field.kind === "checkbox"
+                        ? 96
+                        : field.kind === "number" || field.kind === "words"
+                          ? 110
+                          : field.kind === "tags"
+                            ? 220
+                            : 170,
+                  }}
+                />
+              ))}
+              <col style={{ width: 44 }} />
+            </colgroup>
+            <thead>
+              <tr>
+                <th scope="col">
+                  <span className="db-th">
+                    <Type className="size-3.5" aria-hidden />
+                    {t("Title")}
                   </span>
-                </td>
-                {columns.map((field) => (
-                  <td
-                    key={field.key}
-                    className={cn(isAutomatic(field.kind) && "db-auto")}
+                </th>
+                {columns.map((field) => {
+                  const Icon = ICONS[field.kind];
+                  return (
+                    <th key={field.key} scope="col">
+                      <button
+                        type="button"
+                        className="db-th"
+                        onClick={(event) =>
+                          setOpen({
+                            kind: "field",
+                            key: field.key,
+                            anchor: event.currentTarget,
+                          })
+                        }
+                      >
+                        <Icon className="size-3.5 flex-none" aria-hidden />
+                        <span className="truncate">{fieldName(field)}</span>
+                      </button>
+                    </th>
+                  );
+                })}
+                <th>
+                  <button
+                    type="button"
+                    aria-label={t("Add a property")}
+                    title={t("Add a property")}
+                    className="db-icon-button"
+                    onClick={(event) => addField(event.currentTarget)}
                   >
-                    <Cell
-                      field={field}
-                      value={cellOf(entry, field.key, field.kind)}
-                      label={`${fieldName(field)}, ${entry.title || t("Untitled")}`}
-                      onChange={(value) => onSetValue(entry.path, field, value)}
-                    />
-                  </td>
-                ))}
-                <td />
+                    <Plus className="size-3.5" aria-hidden />
+                  </button>
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {shown.map((entry) => (
+                <tr
+                  key={entry.path}
+                  onContextMenu={(event) => {
+                    if ((event.target as HTMLElement).closest("input")) return;
+                    event.preventDefault();
+                    entryMenu(entry, { x: event.clientX, y: event.clientY });
+                  }}
+                >
+                  <td className="db-title">
+                    <span className="flex items-center">
+                      <DraftInput
+                        value={entry.title}
+                        autoFocus={focus === entry.path}
+                        placeholder={t("Untitled")}
+                        aria-label={t("Title")}
+                        className="font-medium"
+                        onCommit={(title) => onRename(entry.path, title.trim())}
+                      />
+                      <button
+                        type="button"
+                        className="db-open"
+                        aria-label={t("Open {title}", {
+                          title: entry.title || t("Untitled"),
+                        })}
+                        title={t("Open")}
+                        onClick={() => onOpen(entry.path)}
+                      >
+                        <ArrowUpRight className="size-3.5" aria-hidden />
+                      </button>
+                    </span>
+                  </td>
+                  {columns.map((field) => (
+                    <td
+                      key={field.key}
+                      className={cn(isAutomatic(field.kind) && "db-auto")}
+                    >
+                      <Cell
+                        field={field}
+                        value={cellOf(entry, field.key, field.kind)}
+                        goal={goalOf(field, entry.values)}
+                        label={`${fieldName(field)}, ${entry.title || t("Untitled")}`}
+                        onChange={(value) => onSetValue(entry.path, field, value)}
+                      />
+                    </td>
+                  ))}
+                  <td />
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
       <div className="db-foot">
-        <button type="button" className="db-menu-item w-auto" onClick={create}>
-          <Plus className="size-3.5" aria-hidden />
-          {t("New entry")}
-        </button>
+        {view.type !== "board" && view.type !== "calendar" && (
+          <button
+            type="button"
+            className="db-menu-item w-auto"
+            onClick={() => create()}
+          >
+            <Plus className="size-3.5" aria-hidden />
+            {t("New entry")}
+          </button>
+        )}
         <span className="flex-1" />
         {hiddenCount > 0 && (
           <button
@@ -1288,6 +660,7 @@ export function DatabaseView({
             <Popover anchor={open.anchor} onClose={() => setOpen(null)}>
               <FieldMenu
                 field={field}
+                fields={fields}
                 view={view}
                 onChange={(next) => setField(field.key, next)}
                 onView={setView}
@@ -1297,6 +670,11 @@ export function DatabaseView({
             </Popover>
           );
         })()}
+      {open?.kind === "view" && (
+        <Popover anchor={open.anchor} onClose={() => setOpen(null)}>
+          <ViewMenu view={view} fields={fields} onView={setView} />
+        </Popover>
+      )}
       {open?.kind === "filter" && (
         <Popover anchor={open.anchor} onClose={() => setOpen(null)}>
           <FilterMenu view={view} fields={fields} onView={setView} />
@@ -1308,6 +686,13 @@ export function DatabaseView({
         </Popover>
       )}
       {menu && <ContextMenu menu={menu} onClose={() => setMenu(null)} />}
+      {addingWorks && onAddWorks && (
+        <AddFromBinder
+          onAdd={onAddWorks}
+          onClose={() => setAddingWorks(false)}
+          has={(title) => titles.has(title.trim().toLowerCase())}
+        />
+      )}
     </section>
   );
 }
@@ -1343,6 +728,7 @@ export function EntryProperties({
                 <Cell
                   field={field}
                   value={field.kind === "words" ? words : (values[field.key] ?? null)}
+                  goal={goalOf(field, values)}
                   label={label}
                   onChange={(value) => onSetValue(field, value)}
                 />

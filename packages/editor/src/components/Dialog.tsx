@@ -5,10 +5,13 @@ export function Dialog({
   title,
   onClose,
   children,
+  className,
 }: {
   title: string;
   onClose: () => void;
   children: React.ReactNode;
+  /** Added to the dialog's own, such as a wider width. */
+  className?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -19,7 +22,7 @@ export function Dialog({
   return (
     <dialog
       ref={ref}
-      className="confirm"
+      className={className ? `confirm ${className}` : "confirm"}
       aria-labelledby="dialog-title"
       onCancel={(event) => {
         event.preventDefault();
