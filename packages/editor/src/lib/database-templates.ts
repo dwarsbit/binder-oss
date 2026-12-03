@@ -141,7 +141,12 @@ export const DATABASE_TEMPLATES = (): DatabaseTemplate[] => [
         { key: "words", name: t("Word count"), kind: "words", target: "target" },
         { key: "target", name: t("Target words"), kind: "number" },
         { key: "deadline", name: t("Deadline"), kind: "date" },
-        { key: "feedback", name: t("Supervisor feedback"), kind: "text" },
+        {
+          key: "feedback",
+          name: t("Supervisor feedback"),
+          kind: "text",
+          private: true,
+        },
       ],
       views: [
         {

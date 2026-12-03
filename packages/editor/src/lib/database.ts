@@ -76,6 +76,8 @@ export interface Field {
   options?: FieldOption[];
   /** A word count's goal: the key of a number property, such as `target`. */
   target?: string;
+  /** Left off published sites: notes for the owner, such as a supervisor's feedback. */
+  private?: boolean;
 }
 
 export type FilterOp =
@@ -168,6 +170,7 @@ function readField(raw: unknown): Field | null {
   if (name) field.name = name;
   const target = text(raw.target).trim();
   if (kind === "words" && target) field.target = target;
+  if (raw.private === true) field.private = true;
   if (Array.isArray(raw.options)) {
     field.options = raw.options
       .map((option): FieldOption | null => {
@@ -300,6 +303,7 @@ function databaseYaml(settings: DatabaseSettings): string {
         kind: field.kind,
         ...(field.options?.length ? { options: field.options } : {}),
         ...(field.target ? { target: field.target } : {}),
+        ...(field.private ? { private: true } : {}),
       })),
       views: settings.views.map((view) => ({
         name: view.name,

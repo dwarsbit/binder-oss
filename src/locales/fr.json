@@ -965,6 +965,7 @@
   "Sort ascending": "Trier par ordre croissant",
   "Sort descending": "Trier par ordre décroissant",
   "Hide in this view": "Masquer dans cette vue",
+  "Show on published sites": "Afficher sur les sites publiés",
   "Delete property": "Supprimer la propriété",
   "No filters. Every entry shows.": "Aucun filtre. Toutes les entrées s’affichent.",
   "Property": "Propriété",
@@ -982,6 +983,7 @@
   "Add a sort": "Ajouter un tri",
   "{name} is checked": "{name} est coché",
   "{name} is not checked": "{name} n’est pas coché",
+  "Yes": "Oui",
   "Database": "Base de données",
   "Views": "Vues",
   "View name": "Nom de la vue",
@@ -994,6 +996,7 @@
   "Export this view as CSV": "Exporter cette vue en CSV",
   "{name}, descending": "{name}, décroissant",
   "{name}, ascending": "{name}, croissant",
+  "Not on published sites": "Absent des sites publiés",
   "Add a property": "Ajouter une propriété",
   "Open {title}": "Ouvrir {title}",
   "Show {count} hidden properties": {

@@ -16,6 +16,7 @@
     "./components/ConfirmDialog": "./src/components/ConfirmDialog.tsx",
     "./components/ContextMenu": "./src/components/ContextMenu.tsx",
     "./components/DatabaseBlock": "./src/components/DatabaseBlock.tsx",
+    "./components/DatabasePrint": "./src/components/DatabasePrint.tsx",
     "./components/DatabaseView": "./src/components/DatabaseView.tsx",
     "./components/Dialog": "./src/components/Dialog.tsx",
     "./components/Editor": "./src/components/Editor.tsx",

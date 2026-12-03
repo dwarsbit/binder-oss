@@ -938,6 +938,7 @@
   "Sort ascending": "Sort ascending",
   "Sort descending": "Sort descending",
   "Hide in this view": "Hide in this view",
+  "Show on published sites": "Show on published sites",
   "Delete property": "Delete property",
   "No filters. Every entry shows.": "No filters. Every entry shows.",
   "Property": "Property",
@@ -955,6 +956,7 @@
   "Add a sort": "Add a sort",
   "{name} is checked": "{name} is checked",
   "{name} is not checked": "{name} is not checked",
+  "Yes": "Yes",
   "Database": "Database",
   "Views": "Views",
   "View name": "View name",
@@ -967,6 +969,7 @@
   "Export this view as CSV": "Export this view as CSV",
   "{name}, descending": "{name}, descending",
   "{name}, ascending": "{name}, ascending",
+  "Not on published sites": "Not on published sites",
   "Add a property": "Add a property",
   "Open {title}": "Open {title}",
   "Show {count} hidden properties": {

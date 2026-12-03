@@ -7,6 +7,7 @@ import {
   CircleDot,
   EyeOff,
   FileText,
+  Globe,
   Hash,
   Link,
   Plus,
@@ -815,6 +816,18 @@ export function FieldMenu({
           <EyeOff className="size-3.5" aria-hidden />
           {t("Hide in this view")}
         </button>
+        <label className="db-menu-item cursor-pointer">
+          <Globe className="size-3.5" aria-hidden />
+          {t("Show on published sites")}
+          <input
+            type="checkbox"
+            className="prop-check ml-auto"
+            checked={!field.private}
+            onChange={(event) =>
+              onChange({ ...field, private: event.target.checked ? undefined : true })
+            }
+          />
+        </label>
         <button
           type="button"
           className="db-menu-item text-destructive"

@@ -938,6 +938,7 @@
   "Sort ascending": "Aufsteigend sortieren",
   "Sort descending": "Absteigend sortieren",
   "Hide in this view": "In dieser Ansicht ausblenden",
+  "Show on published sites": "Auf veröffentlichten Websites zeigen",
   "Delete property": "Eigenschaft löschen",
   "No filters. Every entry shows.": "Keine Filter. Jeder Eintrag wird angezeigt.",
   "Property": "Eigenschaft",
@@ -955,6 +956,7 @@
   "Add a sort": "Sortierung hinzufügen",
   "{name} is checked": "{name} ist angehakt",
   "{name} is not checked": "{name} ist nicht angehakt",
+  "Yes": "Ja",
   "Database": "Datenbank",
   "Views": "Ansichten",
   "View name": "Name der Ansicht",
@@ -967,6 +969,7 @@
   "Export this view as CSV": "Diese Ansicht als CSV exportieren",
   "{name}, descending": "{name}, absteigend",
   "{name}, ascending": "{name}, aufsteigend",
+  "Not on published sites": "Nicht auf veröffentlichten Websites",
   "Add a property": "Eigenschaft hinzufügen",
   "Open {title}": "{title} öffnen",
   "Show {count} hidden properties": {

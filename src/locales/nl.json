@@ -938,6 +938,7 @@
   "Sort ascending": "Oplopend sorteren",
   "Sort descending": "Aflopend sorteren",
   "Hide in this view": "Verbergen in deze weergave",
+  "Show on published sites": "Tonen op gepubliceerde sites",
   "Delete property": "Eigenschap verwijderen",
   "No filters. Every entry shows.": "Geen filters. Elk item is zichtbaar.",
   "Property": "Eigenschap",
@@ -955,6 +956,7 @@
   "Add a sort": "Sortering toevoegen",
   "{name} is checked": "{name} is aangevinkt",
   "{name} is not checked": "{name} is niet aangevinkt",
+  "Yes": "Ja",
   "Database": "Database",
   "Views": "Weergaven",
   "View name": "Naam van de weergave",
@@ -967,6 +969,7 @@
   "Export this view as CSV": "Deze weergave exporteren als CSV",
   "{name}, descending": "{name}, aflopend",
   "{name}, ascending": "{name}, oplopend",
+  "Not on published sites": "Niet op gepubliceerde sites",
   "Add a property": "Eigenschap toevoegen",
   "Open {title}": "{title} openen",
   "Show {count} hidden properties": {

@@ -2,6 +2,7 @@ import {
   ArrowUpDown,
   ArrowUpRight,
   Ellipsis,
+  Lock,
   ListFilter,
   Plus,
   Search,
@@ -541,6 +542,13 @@ export function DatabaseView({
                       >
                         <Icon className="size-3.5 flex-none" aria-hidden />
                         <span className="truncate">{fieldName(field)}</span>
+                        {field.private && (
+                          <Lock
+                            className="size-3 flex-none text-muted-foreground"
+                            role="img"
+                            aria-label={t("Not on published sites")}
+                          />
+                        )}
                       </button>
                     </th>
                   );
