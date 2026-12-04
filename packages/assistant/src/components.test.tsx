@@ -125,6 +125,7 @@ describe("ConversationView", () => {
       attachments: ["diff"],
       status: "done",
       error: null,
+      remembered: false,
     },
     {
       kind: "assistant",
@@ -135,6 +136,7 @@ describe("ConversationView", () => {
       attachments: [],
       status: "failed",
       error: new AssistantError("used_up", "x"),
+      remembered: false,
     },
   ];
 
@@ -343,6 +345,7 @@ describe("the floating layout", () => {
       attachments: [],
       status: "done",
       error: null,
+      remembered: false,
     },
     {
       kind: "user",
@@ -359,6 +362,7 @@ describe("the floating layout", () => {
       attachments: ["card"],
       status: "done",
       error: null,
+      remembered: false,
     },
   ];
 

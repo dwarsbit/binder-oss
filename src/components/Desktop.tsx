@@ -1,3 +1,4 @@
+import { folderMemoryId, memoryAt } from "@scholarkit/editor/lib/memory";
 import { invoke } from "@tauri-apps/api/core";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import App from "@/App";
@@ -122,6 +123,9 @@ interface Session {
   sync: FolderSync | null;
 }
 
+/** Where the ids of folders outside the account are kept, for the assistant's memory. */
+const MEMORY_FOLDERS = "binder.memoryFolders";
+
 let sessions = 0;
 
 async function openSession(dir: string, signedIn: boolean): Promise<Session> {
@@ -151,6 +155,16 @@ async function openSession(dir: string, signedIn: boolean): Promise<Session> {
     };
   }
   const link = await invoke<Link | null>("link_load", { dir }).catch(() => null);
+  // The assistant's memory: a linked binder remembers as the binder in the account, any other
+  // folder by an id kept with the app.
+  if (signedIn) {
+    const folderId = link ? null : folderMemoryId(MEMORY_FOLDERS, dir);
+    session.appStore.assistantMemory = memoryAt(
+      server,
+      "Binder",
+      link ? { project: link.projectId } : folderId ? { folder: folderId } : {},
+    );
+  }
   if (!link) return session;
   session.projectId = link.projectId;
   if (!signedIn) return session;

@@ -34,6 +34,18 @@ export {
   type AssistantLayout,
 } from "./Floating";
 export { lineDiff, type DiffHunk, type DiffLine, type LineDiff } from "./diff";
+export {
+  MEMORY_NOTE_MAX,
+  memoryOf,
+  memoryPrompt,
+  NO_MEMORY,
+  REMEMBER_TOOL,
+  rememberTool,
+  type AssistantMemory,
+  type MemoryContext,
+  type MemoryLevel,
+  type MemoryNote,
+} from "./memory";
 export { AssistantMark, Icon, ICON_NAMES, Spark } from "./icons";
 export {
   AssistantPanel,

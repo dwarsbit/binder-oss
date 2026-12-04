@@ -131,6 +131,12 @@ export function AssistantTurn<A>({
           {renderAttachment?.(a, entry)}
         </div>
       ))}
+      {entry.remembered && (
+        <p className="assistant-memory-line" role="status">
+          <Icon name="brain" size={14} />
+          {t("Memory updated")}
+        </p>
+      )}
       {entry.status === "stopped" && <p className="assistant-note">{t("Stopped.")}</p>}
       {entry.status === "limit" && (
         <p className="assistant-note">

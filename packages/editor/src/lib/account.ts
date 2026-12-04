@@ -34,6 +34,38 @@ export interface Usage {
   assistant?: { usedPercent: number; resetsAt: string } | null;
 }
 
+/**
+ * Where the assistant works, for its memory: a project in the account, or a desktop folder by the
+ * id the app keeps in it. Neither: the app alone.
+ */
+export interface MemoryPlace {
+  project?: string;
+  folder?: string;
+}
+
+/** A memory setting: on, off, or the same as the level above. */
+export type MemorySetting = "on" | "off" | "follow";
+
+/** GET /api/assistant/memory/settings: the switches that decide whether the assistant remembers. */
+export interface MemorySettings {
+  /** Plus and Pro have memory. */
+  planAllows: boolean;
+  /** The account's switch. */
+  account: boolean;
+  app: MemorySetting | null;
+  project: MemorySetting | null;
+  /** Whether the assistant remembers here, all of them taken together. */
+  on: boolean;
+}
+
+/** GET /api/assistant/memory/context: the notes for the system message, as the assistant package reads them. */
+export interface MemoryNotes {
+  on: boolean;
+  you: { id: string; note: string }[];
+  app: { id: string; note: string }[];
+  project: { id: string; note: string }[];
+}
+
 /** The app a project belongs to on the server. */
 export type ProjectApp = "polemic" | "cursive" | "binder" | "outline";
 
@@ -276,6 +308,65 @@ export class AccountServer {
 
   forgetOpenAlexKey(): Promise<{ saved: boolean; ending: string | null }> {
     return this.call("DELETE", "/api/account/openalex-key");
+  }
+
+  private memoryQuery(place: MemoryPlace, extra: Record<string, string> = {}): string {
+    const query = new URLSearchParams({ ...extra, app: this.app });
+    if (place.project) query.set("project", place.project);
+    else if (place.folder) query.set("folder", place.folder);
+    return query.toString();
+  }
+
+  /** Whether the assistant remembers here, and the switches it follows. */
+  memorySettings(place: MemoryPlace): Promise<MemorySettings> {
+    return this.call(
+      "GET",
+      `/api/assistant/memory/settings?${this.memoryQuery(place)}`,
+    );
+  }
+
+  /** Changes this app's or this project's memory setting; answers the settings after it. */
+  setMemory(
+    place: MemoryPlace,
+    set: "app" | "project",
+    value: MemorySetting,
+  ): Promise<MemorySettings> {
+    return this.call("PUT", "/api/assistant/memory/settings", {
+      json: { place: { app: this.app, ...place }, set, value },
+    });
+  }
+
+  /** Clears what the assistant remembers about this project, this app or everything, for good. */
+  async clearMemory(
+    place: MemoryPlace,
+    clear: "project" | "app" | "all",
+  ): Promise<void> {
+    await this.call(
+      "DELETE",
+      `/api/assistant/memory?${this.memoryQuery(clear === "project" ? place : {}, { clear })}`,
+    );
+  }
+
+  /** The assistant's notes for a new conversation here. */
+  memoryNotes(place: MemoryPlace): Promise<MemoryNotes> {
+    return this.call("GET", `/api/assistant/memory/context?${this.memoryQuery(place)}`);
+  }
+
+  /** Keeps a note the assistant wrote, or replaces one. */
+  async remember(
+    place: MemoryPlace,
+    level: "you" | "app" | "project",
+    note: string,
+    replaces?: string,
+  ): Promise<void> {
+    await this.call("POST", "/api/assistant/memory", {
+      json: {
+        place: { app: this.app, ...place },
+        level,
+        note,
+        ...(replaces ? { replaces } : {}),
+      },
+    });
   }
 
   /** The signed-in account, or null when nobody is signed in. */

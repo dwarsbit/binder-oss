@@ -1,4 +1,12 @@
 export { Settings, SettingsCard, SettingsRow, type SettingsProps } from "./Settings";
+export {
+  MemorySettings,
+  type MemoryClear,
+  type MemoryControls,
+  type MemorySelectProps,
+  type MemoryState,
+  type MemoryValue,
+} from "./MemorySettings";
 export { SettingsModal } from "./SettingsModal";
 export { startTheme, useTheme, type Theme } from "./theme";
 export {

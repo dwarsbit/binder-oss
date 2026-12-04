@@ -6,7 +6,15 @@
  * it works without React too; `useConversation` wraps it for components.
  */
 
+import { t } from "@scholarkit/i18n";
 import { runAgent, type RunOutcome, type Step } from "./agent";
+import {
+  memoryPrompt,
+  NO_MEMORY,
+  REMEMBER_TOOL,
+  rememberTool,
+  type AssistantMemory,
+} from "./memory";
 import type { Toolkit } from "./tools";
 import type { ChatMessage, SendTurn } from "./types";
 
@@ -40,6 +48,8 @@ export interface AssistantEntry<A> {
   attachments: A[];
   status: TurnStatus;
   error: unknown;
+  /** The assistant kept a note this turn: the panel says "Memory updated", nothing more. */
+  remembered?: boolean;
 }
 
 export type Entry<A> = UserEntry | AssistantEntry<A>;
@@ -51,6 +61,11 @@ export interface ConversationOptions<A> {
   system: () => string;
   /** The step running now as the person reads it, such as "Reading main.tex…". */
   describeStart?: (tool: string) => string;
+  /**
+   * The assistant's memory here, when the person is signed in to an account. Its notes are loaded
+   * once, when the conversation starts; with memory on, the `remember` tool joins the kit.
+   */
+  memory?: AssistantMemory;
 }
 
 export interface Question {
@@ -67,12 +82,52 @@ export class Conversation<A = never> {
   private controller: AbortController | null = null;
   private listeners = new Set<() => void>();
   private nextId = 1;
+  /** The kit for this conversation: the app's, with `remember` while memory is on. */
+  private kit: Toolkit<A> | null = null;
 
   constructor(private options: ConversationOptions<A>) {}
 
   /** Takes the app's latest model, tools and system message, for the next question. */
   configure(options: ConversationOptions<A>) {
     this.options = options;
+    if (this.kit) this.kit = this.withMemory(this.kit.get(REMEMBER_TOOL) !== undefined);
+  }
+
+  private withMemory(on: boolean): Toolkit<A> {
+    const { kit, memory } = this.options;
+    if (!on || !memory) return kit;
+    const remember = rememberTool<A>(memory);
+    return {
+      specs: [
+        ...kit.specs,
+        {
+          type: "function",
+          function: {
+            name: remember.name,
+            description: remember.description,
+            parameters: remember.parameters,
+          },
+        },
+      ],
+      get: (name) => (name === REMEMBER_TOOL ? remember : kit.get(name)),
+    };
+  }
+
+  /** The system message, with the notes when memory is on; loading them never stops a question. */
+  private async start(): Promise<string> {
+    const system = this.options.system();
+    const memory = this.options.memory;
+    let context = NO_MEMORY;
+    if (memory)
+      try {
+        context = await memory.load();
+      } catch {
+        // Memory is a help, not a need: without it the assistant still answers.
+      }
+    this.kit = this.withMemory(context.on);
+    return context.on && memory
+      ? `${system}\n\n${memoryPrompt(context, memory)}`
+      : system;
   }
 
   get working(): boolean {
@@ -113,10 +168,7 @@ export class Conversation<A = never> {
     if (this.controller) throw new Error("The assistant is still working.");
     const controller = new AbortController();
     this.controller = controller;
-    if (this.history.length === 0)
-      this.history.push({ role: "system", content: this.options.system() });
     const before = this.history.length;
-    this.history.push({ role: "user", content: question.forModel ?? question.text });
     const id = this.nextId + 1;
     this.entries.push(
       {
@@ -134,6 +186,7 @@ export class Conversation<A = never> {
         attachments: [],
         status: "working",
         error: null,
+        remembered: false,
       },
     );
     this.nextId += 2;
@@ -142,9 +195,18 @@ export class Conversation<A = never> {
     let text = "";
     let earlier = "";
     try {
+      if (before === 0) {
+        const system = await this.start();
+        if (controller.signal.aborted) {
+          this.patch(id, { current: null, status: "stopped" });
+          return "cancelled";
+        }
+        this.history.push({ role: "system", content: system });
+      }
+      this.history.push({ role: "user", content: question.forModel ?? question.text });
       const outcome = await runAgent(
         this.history,
-        this.options.kit,
+        this.kit ?? this.options.kit,
         this.options.send,
         {
           signal: controller.signal,
@@ -158,15 +220,26 @@ export class Conversation<A = never> {
           },
           onStepStart: (tool, kind) =>
             this.patch(id, {
-              current: this.options.describeStart?.(tool) ?? null,
+              current:
+                tool === REMEMBER_TOOL
+                  ? t("Updating memory…")
+                  : (this.options.describeStart?.(tool) ?? null),
               status: kind === "ask" ? "waiting" : "working",
             }),
           onStep: (step) =>
-            this.patch(id, {
-              steps: [...this.entry(id).steps, step],
-              current: null,
-              status: "working",
-            }),
+            // A kept note is no step to read through: the turn ends with "Memory updated".
+            // One the server refused stays quiet too; the model reads why.
+            step.tool === REMEMBER_TOOL
+              ? this.patch(id, {
+                  current: null,
+                  status: "working",
+                  ...(step.ok ? { remembered: true } : {}),
+                })
+              : this.patch(id, {
+                  steps: [...this.entry(id).steps, step],
+                  current: null,
+                  status: "working",
+                }),
           onAttachment: (attachment) =>
             this.patch(id, {
               attachments: [...this.entry(id).attachments, attachment],
@@ -205,6 +278,7 @@ export class Conversation<A = never> {
     this.stop();
     this.history = [];
     this.entries = [];
+    this.kit = null;
     this.emit();
   }
 

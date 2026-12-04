@@ -21,7 +21,13 @@ import { hasKey, listModels, setKey } from "@/lib/assistant/transport";
 import { t, tn } from "@scholarkit/i18n";
 import { Select } from "@scholarkit/editor/components/Select";
 import { cn } from "@scholarkit/editor/lib/cn";
-import { SettingsCard, SettingsRow, Switch } from "@scholarkit/settings";
+import {
+  MemorySettings,
+  SettingsCard,
+  SettingsRow,
+  Switch,
+} from "@scholarkit/settings";
+import type { MemoryHere } from "@scholarkit/editor/lib/memory";
 
 const FIELD =
   "h-7 w-full rounded-md border bg-background px-2 text-[13px] outline-none focus:border-ring";
@@ -64,10 +70,19 @@ const messageOf = (error: unknown) =>
 export function AssistantSettings({
   binderOn,
   onBinderOn,
+  memory,
+  binderName,
+  onPlans,
   account = false,
 }: {
   binderOn: boolean;
   onBinderOn: (on: boolean) => void;
+  /** The assistant's memory in this binder, with an account. */
+  memory?: MemoryHere;
+  /** The binder's name, for its memory setting. */
+  binderName?: string;
+  /** Opens the plans, for memory on Free. */
+  onPlans?: () => void;
   /** Whether a Scholarkit account is signed in: our model needs one. */
   account?: boolean;
 }) {
@@ -448,6 +463,26 @@ export function AssistantSettings({
           }
         />
       </SettingsCard>
+      {memory && (
+        <MemorySettings
+          memory={memory}
+          appName="Binder"
+          projectName={binderName}
+          binder
+          onPlans={onPlans}
+          select={(props) => (
+            <Select
+              id={props.id}
+              aria-label={props.label}
+              className={cn(FIELD, "w-56")}
+              value={props.value}
+              disabled={props.disabled}
+              options={props.options}
+              onChange={props.onChange}
+            />
+          )}
+        />
+      )}
     </>
   );
 }

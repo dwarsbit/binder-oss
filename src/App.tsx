@@ -1412,6 +1412,7 @@ export default function App({
       },
       readInBackground: (paths) => runs.ask(paths),
       usage: store.usage,
+      memory: store.assistantMemory,
     };
   });
   // Our model's plan and month used, for the usage line and reading new sources.
@@ -2974,6 +2975,9 @@ export default function App({
           onClose={() => setSettings(null)}
           openAlexKey={store.openAlexKey}
           account={signedIn}
+          memory={store.assistantMemory}
+          binderName={project.name}
+          onPlans={onPlans}
           assistantOn={info.assistant}
           onAssistantOn={(on) => {
             const latestProject = fresh.current;

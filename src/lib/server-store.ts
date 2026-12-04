@@ -1,3 +1,4 @@
+import { memoryAt } from "@scholarkit/editor/lib/memory";
 import * as Y from "yjs";
 import { serverTurn } from "@scholarkit/assistant";
 import { browserSaveFile } from "@scholarkit/editor/lib/account";
@@ -276,6 +277,7 @@ export function serverStore(
     paperSearchAccess: () => server.paperSearchAccess(),
     openAlexKey: openAlexKeyOf(server),
     assistantTurn: serverTurn({ app: "binder" }),
+    assistantMemory: memoryAt(server, "Binder", { project: id }),
     usage: () => server.usage(),
     download: async (url, path) => {
       const file = fetched.get(url) ?? (await server.fetchWeb(url));

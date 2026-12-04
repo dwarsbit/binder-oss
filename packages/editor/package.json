@@ -58,6 +58,7 @@
     "./lib/graph": "./src/lib/graph.ts",
     "./lib/graph-layout": "./src/lib/graph-layout.ts",
     "./lib/link-sync": "./src/lib/link-sync.ts",
+    "./lib/memory": "./src/lib/memory.ts",
     "./lib/links": "./src/lib/links.ts",
     "./lib/page-file": "./src/lib/page-file.ts",
     "./lib/paths": "./src/lib/paths.ts",

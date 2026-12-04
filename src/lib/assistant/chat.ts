@@ -2,6 +2,8 @@ import { useSyncExternalStore } from "react";
 import {
   AssistantError,
   Conversation,
+  memoryOf,
+  type AssistantMemory,
   type ContextChipData,
   type Entry,
   type SendTurn,
@@ -52,6 +54,8 @@ export interface ChatHost extends BinderHost {
   savePdf(path: string, doi: string): Promise<void>;
   readInBackground(paths: string[]): void;
   usage?(): Promise<Usage | null>;
+  /** The assistant's memory in this binder; absent without an account. */
+  memory?: Omit<AssistantMemory, "appName">;
 }
 
 /** A selection in the reader, for the next question. */
@@ -134,6 +138,7 @@ export class BinderChat {
       kit: binderKit(this.proxy(), this.numbers),
       system: () => systemPrompt(this.host().question(), this.features.papers),
       describeStart,
+      memory: memoryOf("Binder", () => this.host().memory ?? null),
     };
   }
 

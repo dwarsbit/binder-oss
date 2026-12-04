@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.0 (unreleased)
+
+- **Assistant memory**: with Plus or Pro, the assistant can remember what helps next time: about you, about Binder and about each binder, with our model, your own key or a model on this computer. It's off until you turn it on in your account. **Settings**, **Assistant**, **Memory** sets Binder and this binder apart, or clears what the assistant remembers. When it keeps something, the answer says **Memory updated**. Only you have it, also in binders you share.
+
 ## 0.11.0 (2026-12-03)
 
 - Outline can add a course's readings to a binder, marked as added by Outline. A reading you finish in Outline is Processed in your binder, and a source you process here is done in Outline.

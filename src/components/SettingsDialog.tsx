@@ -50,6 +50,7 @@ import {
   type ZoteroSource,
 } from "@scholarkit/editor/references/zotero";
 import { AssistantSettings } from "./AssistantSettings";
+import type { MemoryHere } from "@scholarkit/editor/lib/memory";
 import {
   BUTTON,
   PRIMARY_BUTTON,
@@ -698,6 +699,9 @@ export function SettingsDialog({
   assistantOn,
   onAssistantOn,
   openAlexKey,
+  memory,
+  binderName,
+  onPlans,
 }: {
   onClose: () => void;
   /** Whether a Scholarkit account is signed in: the assistant's own model needs one. */
@@ -713,6 +717,12 @@ export function SettingsDialog({
   theme: Theme;
   /** The Account section's content: the account's card, or signing in. None in the demo. */
   accountCard?: ReactNode;
+  /** The assistant's memory in this binder, with an account. */
+  memory?: MemoryHere;
+  /** The binder's name, for its memory setting. */
+  binderName?: string;
+  /** Opens the plans. */
+  onPlans?: () => void;
 }) {
   const [section, setSection] = useState(start);
   const mode = useTheme(theme);
@@ -810,12 +820,22 @@ export function SettingsDialog({
               ),
               control: null,
             },
+            {
+              id: "assistant-memory",
+              label: t("Memory"),
+              keywords: t("memory remember forget clear notes"),
+              hidden: !memory,
+              control: null,
+            },
           ],
           content: (
             <AssistantSettings
               binderOn={assistantOn}
               onBinderOn={onAssistantOn}
               account={account}
+              memory={memory}
+              binderName={binderName}
+              onPlans={onPlans}
             />
           ),
           bare: true,

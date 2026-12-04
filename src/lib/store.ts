@@ -1,3 +1,4 @@
+import type { MemoryHere } from "@scholarkit/editor/lib/memory";
 import { invoke } from "@tauri-apps/api/core";
 import { mediaType } from "@scholarkit/editor/lib/file-types";
 import type { Project } from "@scholarkit/editor/lib/paths";
@@ -73,6 +74,8 @@ export interface BinderStore {
   assistantTurn?: SendTurn;
   /** What the account uses of its plan, for the assistant's usage line. Only with a Scholarkit account. */
   usage?(): Promise<Usage | null>;
+  /** The assistant's memory in this binder. Only with a Scholarkit account. */
+  assistantMemory?: MemoryHere;
 }
 
 /** An OpenAlex key kept with the Scholarkit account; only its last four characters come back. */
