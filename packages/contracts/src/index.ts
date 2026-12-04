@@ -1206,6 +1206,13 @@ export const compileJobResult = z.object({
   outputs: z.array(
     z.object({ kind: compileOutputKind, size: z.number().int().nonnegative() }),
   ),
+  /**
+   * The build files to send with the project's next job, as the gzipped tar "build" after the
+   * outputs. Only after a compile that succeeded.
+   */
+  build: z.object({ size: z.number().int().nonnegative() }).optional(),
+  /** The build files this job was sent could not be used, or broke it: don't send them again. */
+  staleBuild: z.boolean().optional(),
 });
 export type CompileJobResult = z.infer<typeof compileJobResult>;
 
@@ -1249,6 +1256,12 @@ export const compileRequest = z.object({
   main: z.string(),
   engine: texEngine,
   files: z.array(compileFile),
+  /**
+   * Names the project, the same on every compile of it (the desktop app sends a hash of its
+   * folder). With it, the server keeps the build files (.aux, .bbl and the like) for the next
+   * compile, which is then much faster.
+   */
+  project: z.string().min(1).max(128).optional(),
 });
 export type CompileRequest = z.infer<typeof compileRequest>;
 
