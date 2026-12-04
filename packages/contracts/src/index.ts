@@ -2193,6 +2193,113 @@ export const assistantAccessResponse = z.object({
 });
 export type AssistantAccessResponse = z.infer<typeof assistantAccessResponse>;
 
+// Assistant memory (apps/api/src/assistant-memory.ts): short notes the assistant keeps for one
+// person, at three levels: about them, about an app, about a project. Plus and Pro, with any model.
+// Off until the person turns it on for the account; each app and project can follow that or have
+// its own setting. No screen lists the notes: the apps get them only to send to the model.
+
+/** What a note is about: the person (every app), the app, or the project. */
+export const memoryLevel = z.enum(["you", "app", "project"]);
+export type MemoryLevel = z.infer<typeof memoryLevel>;
+
+/** A desktop folder outside the account: the id the app keeps in the folder. */
+export const memoryFolderId = z.string().regex(/^[A-Za-z0-9_-]{16,64}$/);
+
+/**
+ * Where the assistant works: the app, and the project open in it (a project in the account, or a
+ * desktop folder by its id), if any. As query parameters of the GET routes.
+ */
+export const memoryPlace = z.object({
+  app: scholarkitApp,
+  project: z.string().min(1).max(64).optional(),
+  folder: memoryFolderId.optional(),
+});
+export type MemoryPlace = z.infer<typeof memoryPlace>;
+
+/** A setting: on, off, or follow the level above (the app follows the account, the project the app). */
+export const memorySettingValue = z.enum(["on", "off", "follow"]);
+export type MemorySettingValue = z.infer<typeof memorySettingValue>;
+
+/**
+ * GET /api/assistant/memory/settings (?app=…&project=… or &folder=…): the switches that decide
+ * whether the assistant remembers here. Without an app, the account's only.
+ */
+export const memorySettingsResponse = z.object({
+  /** The plan has memory (Plus and Pro). */
+  planAllows: z.boolean(),
+  /** The account's switch; off until the person turns it on. */
+  account: z.boolean(),
+  /** The app's own setting, when an app was asked about. */
+  app: memorySettingValue.nullable(),
+  /** The project's own setting, when a project or folder was asked about. */
+  project: memorySettingValue.nullable(),
+  /** Whether the assistant remembers here, all of the above taken together. */
+  on: z.boolean(),
+});
+export type MemorySettingsResponse = z.infer<typeof memorySettingsResponse>;
+
+/**
+ * PUT /api/assistant/memory/settings: changes one switch. The account's takes on or off; an app's
+ * or a project's also follow. Answers the settings for the place sent, as the GET does.
+ */
+export const memorySettingRequest = z.object({
+  place: memoryPlace.partial({ app: true }).default({}),
+  /** Which switch. */
+  set: z.enum(["account", "app", "project"]),
+  value: memorySettingValue,
+});
+export type MemorySettingRequest = z.input<typeof memorySettingRequest>;
+
+/** A note as the model gets it: its id, so the assistant can replace it, and the words. */
+export const memoryNote = z.object({ id: z.string(), note: z.string() });
+export type MemoryNote = z.infer<typeof memoryNote>;
+
+/**
+ * GET /api/assistant/memory/context?app=…(&project=… or &folder=…): the notes to add to the
+ * system message, once per conversation. Empty, with on false, when memory is off here or the
+ * plan has none.
+ */
+export const memoryContextResponse = z.object({
+  on: z.boolean(),
+  you: z.array(memoryNote),
+  app: z.array(memoryNote),
+  project: z.array(memoryNote),
+});
+export type MemoryContextResponse = z.infer<typeof memoryContextResponse>;
+
+/** The longest note, in characters. */
+export const MEMORY_NOTE_MAX = 200;
+
+/**
+ * POST /api/assistant/memory: the assistant's `remember` tool saves a note. 403 memory_off when
+ * memory is off here, plus_needed on Free; 400 not_kept for a note that looks like a key or an
+ * email address. A full list (40 notes) drops its oldest note.
+ */
+export const memoryRememberRequest = z.object({
+  place: memoryPlace,
+  level: memoryLevel,
+  note: z.string().trim().min(1).max(MEMORY_NOTE_MAX),
+  /** A note this one replaces, by its id from the context. */
+  replaces: z.string().max(64).optional(),
+});
+export type MemoryRememberRequest = z.input<typeof memoryRememberRequest>;
+
+/**
+ * DELETE /api/assistant/memory?clear=…: clears what the assistant remembers, for good. "project"
+ * (with project or folder) and "app" (with app) clear one level there; "all" clears everything,
+ * in every app. Answers how many notes went.
+ */
+export const memoryClearQuery = z.object({
+  clear: z.enum(["project", "app", "all"]),
+  app: scholarkitApp.optional(),
+  project: z.string().min(1).max(64).optional(),
+  folder: memoryFolderId.optional(),
+});
+export type MemoryClearQuery = z.infer<typeof memoryClearQuery>;
+
+export const memoryClearResponse = z.object({ cleared: z.number().int().min(0) });
+export type MemoryClearResponse = z.infer<typeof memoryClearResponse>;
+
 // AI apps connected over MCP (apps/api/src/oauth.ts and mcp.ts): a user lets their own AI app,
 // such as Claude or ChatGPT, read and add to their binders. The app signs in with OAuth 2.1
 // (authorization code with PKCE) and calls the MCP server at /mcp with its token.
