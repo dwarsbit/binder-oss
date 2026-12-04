@@ -2575,6 +2575,129 @@ export const outlineNotesReadResponse = z.object({
 export type OutlineNotesReadResponse = z.infer<typeof outlineNotesReadResponse>;
 export type NotesPage = OutlineNotesReadResponse["pages"][number];
 
+// Quiz me (Outline): questions written from the student's own material, the part of a lecture's
+// notes page in Cursive on the topic and the passages of their Binder readings about it, each
+// question with the passage it rests on (apps/api/src/outline-quiz.ts). Plus and Pro, in the
+// assistant's monthly share.
+
+/** A source to quiz from: a notes page of a Cursive project, or an item of a binder. */
+export const outlineQuizSource = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("notes"),
+    project: z.string().min(1).max(64),
+    /** The page's file id, and where it was: it finds a page whose id changed. */
+    page: z.string().min(1).max(200),
+    path: z.string().max(1024).default(""),
+  }),
+  z.object({
+    kind: z.literal("reading"),
+    binder: z.string().min(1).max(64),
+    /** The item's file id, and where it was. */
+    item: z.string().min(1).max(200),
+    path: z.string().max(1024).default(""),
+  }),
+]);
+export type OutlineQuizSource = z.input<typeof outlineQuizSource>;
+
+/** The topic a quiz is on, as the course file has it. */
+export const outlineQuizTopic = z.object({
+  course: z.string().trim().max(200).default(""),
+  title: z.string().trim().min(1).max(200),
+  lecture: z.string().trim().max(100).default(""),
+  covers: z.string().trim().max(2000).default(""),
+  /** The topic's own notes in Outline. */
+  notes: z.string().trim().max(8000).default(""),
+  /** Where it went wrong before, the newest last. */
+  missed: z.array(z.string().trim().max(500)).max(4).default([]),
+});
+export type OutlineQuizTopic = z.input<typeof outlineQuizTopic>;
+
+/** POST /api/outline/quiz/sources: what each source has on the topic, before the quiz. */
+export const outlineQuizSourcesRequest = z.object({
+  topic: outlineQuizTopic,
+  sources: z.array(outlineQuizSource).max(12),
+});
+export type OutlineQuizSourcesRequest = z.input<typeof outlineQuizSourcesRequest>;
+
+/** Why a source has no text to quiz from. */
+export const quizNoText = z.enum([
+  "no text",
+  "locked",
+  "broken",
+  "too large",
+  "unavailable",
+]);
+export type QuizNoText = z.infer<typeof quizNoText>;
+
+/**
+ * Each asked source, in order: `ready` with what a quiz would read of it, `no_text` when its file
+ * has no text (a scanned PDF before Recognize the text), `nothing_on_topic` when it says nothing
+ * on the topic, or `missing` when it is gone or the caller can't open it.
+ */
+export const outlineQuizSourceState = z.discriminatedUnion("state", [
+  z.object({
+    state: z.literal("ready"),
+    title: z.string(),
+    /** Words a quiz would read of it. */
+    words: z.number().int().nonnegative(),
+    /** Notes: the part under the topic's heading, or the whole page. A reading: its passages. */
+    part: z.enum(["section", "page", "passages"]),
+    /** A reading's passages: how many, and the first and last page they are on. */
+    passages: z.number().int().nonnegative(),
+    pages: z.object({ first: z.number().int(), last: z.number().int() }).nullable(),
+  }),
+  z.object({ state: z.literal("no_text"), title: z.string(), reason: quizNoText }),
+  z.object({ state: z.literal("nothing_on_topic"), title: z.string() }),
+  z.object({ state: z.literal("missing") }),
+]);
+export type OutlineQuizSourceState = z.infer<typeof outlineQuizSourceState>;
+
+export const outlineQuizSourcesResponse = z.object({
+  sources: z.array(outlineQuizSourceState),
+});
+export type OutlineQuizSourcesResponse = z.infer<typeof outlineQuizSourcesResponse>;
+
+/** POST /api/outline/quiz: a quiz on a topic, from the sources picked, or from the topic alone. */
+export const outlineQuizRequest = z.object({
+  topic: outlineQuizTopic,
+  /** The language to write the questions in, as a code: `nl`. */
+  language: z.string().trim().min(2).max(35).default("en"),
+  sources: z.array(outlineQuizSource).max(8).default([]),
+});
+export type OutlineQuizRequest = z.input<typeof outlineQuizRequest>;
+
+export const outlineQuizQuestion = z.object({
+  question: z.string(),
+  /** Two to four choices; the right one at `answer`. */
+  choices: z.array(z.string()).min(2).max(4),
+  answer: z.number().int().nonnegative(),
+  /** What the question tests, in a few words. */
+  point: z.string(),
+  /** Why the right choice is right. */
+  why: z.string(),
+  /** The passage it rests on: the source's place in the request, its page and the words. */
+  from: z
+    .object({
+      source: z.number().int().nonnegative(),
+      page: z.number().int().nullable(),
+      quote: z.string(),
+    })
+    .nullable(),
+});
+export type OutlineQuizQuestion = z.infer<typeof outlineQuizQuestion>;
+
+/**
+ * The questions, and whether they come from the sources: false when none could be read or the
+ * model's questions couldn't be found in them, and the quiz was written from the topic alone.
+ */
+export const outlineQuizResponse = z.object({
+  questions: z.array(outlineQuizQuestion).min(1),
+  fromMaterial: z.boolean(),
+  /** This month's share of the assistant used after the quiz, 0 to 100. */
+  usedPercent: z.number().int().min(0).max(100),
+});
+export type OutlineQuizResponse = z.infer<typeof outlineQuizResponse>;
+
 export const outlineImportResponse = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("syllabus"),
