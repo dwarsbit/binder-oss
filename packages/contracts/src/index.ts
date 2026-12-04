@@ -369,6 +369,14 @@ export const plansResponse = z.object({
    * Left out by servers from before the assistant.
    */
   assistantMultiple: z.object({ pro: z.number().int().positive() }).optional(),
+  /** The longest one compile runs, in seconds, by plan. Left out by servers from before it. */
+  compileLimitSeconds: z
+    .object({
+      free: z.number().int().positive(),
+      plus: z.number().int().positive(),
+      pro: z.number().int().positive(),
+    })
+    .optional(),
 });
 export type PlansResponse = z.infer<typeof plansResponse>;
 
@@ -1294,6 +1302,12 @@ export const compileResponse = z.object({
     }),
   ),
   expiresAt: z.iso.datetime(),
+  /**
+   * The longest this compile could run on the caller's plan, and that plan: a `timeout` was
+   * stopped there. Left out by servers from before the limits per plan.
+   */
+  limitSeconds: z.number().int().positive().optional(),
+  plan: plan.optional(),
 });
 export type CompileResponse = z.infer<typeof compileResponse>;
 
@@ -1305,6 +1319,8 @@ export const compileJob = z.object({
   ahead: z.number().int().nonnegative().nullable(),
   /** While running: when it started on a compile server. */
   startedAt: z.iso.datetime().nullable(),
+  /** The longest it may run on the caller's plan, in seconds. Left out by older servers. */
+  limitSeconds: z.number().int().positive().optional(),
 });
 export type CompileJob = z.infer<typeof compileJob>;
 
@@ -1463,6 +1479,8 @@ export const adminUserResponse = z.object({
           day: z.iso.date(),
           seconds: z.number().int().nonnegative(),
           compiles: z.number().int().nonnegative(),
+          /** Compiles stopped at the plan's limit per compile. Left out by older servers. */
+          limitHits: z.number().int().nonnegative().optional(),
         }),
       ),
     }),
