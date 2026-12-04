@@ -121,8 +121,14 @@ describe("AccountMenu", () => {
     await open();
     expect(item("Upgrade to Plus")).toBeTruthy();
     await act(async () => item("Upgrade to Plus")!.click());
-    expect(onUpgrade).toHaveBeenCalledOnce();
     expect(menu()).toBeNull();
+    expect(host!.querySelector("dialog")?.textContent).toContain("Get more with Plus");
+    const get = [...host!.querySelectorAll("button")].find(
+      (b) => b.textContent === "Get Plus",
+    )!;
+    await act(async () => get.click());
+    expect(onUpgrade).toHaveBeenCalledWith("/account?plan=plus&interval=month#plan");
+    expect(host!.querySelector("dialog")).toBeNull();
 
     act(() => root?.unmount());
     await render({ plan: "plus", onUpgrade });
@@ -288,7 +294,10 @@ describe("AccountCard", () => {
     expect(host!.textContent).toContain("42.5 KB of 100 MB");
     expect(host!.querySelector('[role="menuitem"]')).toBeNull();
     await act(async () => button("Upgrade to Plus")!.click());
-    expect(props.onUpgrade).toHaveBeenCalledOnce();
+    await act(async () => button("Get Plus")!.click());
+    expect(props.onUpgrade).toHaveBeenCalledWith(
+      "/account?plan=plus&interval=month#plan",
+    );
     await act(async () => button("Manage account")!.click());
     expect(props.onManage).toHaveBeenCalledOnce();
     await act(async () => button("Sign out")!.click());

@@ -8,6 +8,8 @@ import {
   type AccountUsage,
   type MenuTranslator,
 } from "./format";
+import { planPath } from "./plans";
+import { UpgradeDialog } from "./UpgradeDialog";
 
 const ACTIVE: MenuTranslator = { t: activeT, tn: activeTn, formatNumber };
 
@@ -42,8 +44,13 @@ export interface AccountMenuProps {
   onManage: () => void;
   /** Whether the account page opens in the browser, outside the app. */
   external?: boolean;
-  /** Opens the plan on the account page; without it there is no upgrade row. */
-  onUpgrade?: () => void;
+  /**
+   * Opens the account page at this path: the plan card, with what was picked in the upgrade
+   * dialog that the Upgrade row opens. Without it there is no Upgrade row.
+   */
+  onUpgrade?: (path: string) => void;
+  /** Opens a web address in the browser, such as the pricing page; the desktop apps pass theirs. */
+  openLink?: (url: string) => void;
   onSignOut: () => Promise<void> | void;
   /** Where the avatar sits: the end of a header, or a row at the foot of a list. */
   place?: "header" | "row";
@@ -314,7 +321,6 @@ function CardBody({
             <span className="account-menu-grow">
               {upgrade === "plus" ? t("Upgrade to Plus") : t("Upgrade to Pro")}
             </span>
-            {external && <ExternalIcon />}
           </button>
         </>
       )}
@@ -359,6 +365,7 @@ export function AccountMenu({
   onManage,
   external = false,
   onUpgrade,
+  openLink,
   onSignOut,
   place = "header",
   translator = ACTIVE,
@@ -368,6 +375,7 @@ export function AccountMenu({
   const [usage, setUsage] = useState<AccountUsage | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [offer, setOffer] = useState<"plus" | "pro" | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const menuId = useId();
@@ -420,6 +428,8 @@ export function AccountMenu({
     ].filter((item) => !item.hasAttribute("disabled"));
 
   const onKeyDown = (event: React.KeyboardEvent) => {
+    // The upgrade dialog handles its own keys.
+    if (offer) return;
     if (event.key === "Escape") {
       event.preventDefault();
       setOpen(false);
@@ -482,7 +492,7 @@ export function AccountMenu({
             run={run}
             upgrade={upgrade}
             onUpgrade={() => {
-              onUpgrade?.();
+              setOffer(upgrade);
               setOpen(false);
             }}
             onManage={() => {
@@ -495,6 +505,18 @@ export function AccountMenu({
             itemRole="menuitem"
           />
         </div>
+      )}
+      {offer && (
+        <UpgradeDialog
+          plan={offer}
+          openLink={openLink}
+          translator={translator}
+          onClose={() => setOffer(null)}
+          onChoose={(choice) => {
+            setOffer(null);
+            onUpgrade?.(planPath(choice));
+          }}
+        />
       )}
     </div>
   );
@@ -516,12 +538,14 @@ export function AccountCard({
   onManage,
   external = false,
   onUpgrade,
+  openLink,
   onSignOut,
   translator = ACTIVE,
 }: AccountCardProps) {
   const [usage, setUsage] = useState<AccountUsage | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [offer, setOffer] = useState<"plus" | "pro" | null>(null);
 
   useEffect(() => {
     if (!loadUsage) return;
@@ -539,6 +563,7 @@ export function AccountCard({
   }, [loadUsage]);
 
   const shownPlan = usage?.plan ?? plan ?? null;
+  const upgrade = onUpgrade ? upgradeFrom(shownPlan) : null;
   const run = async (work: () => Promise<void> | void) => {
     setBusy(true);
     setProblem(null);
@@ -563,13 +588,25 @@ export function AccountCard({
         busy={busy}
         problem={problem}
         run={run}
-        upgrade={onUpgrade ? upgradeFrom(shownPlan) : null}
-        onUpgrade={() => onUpgrade?.()}
+        upgrade={upgrade}
+        onUpgrade={() => setOffer(upgrade)}
         onManage={onManage}
         onSignOut={onSignOut}
         external={external}
         translator={translator}
       />
+      {offer && (
+        <UpgradeDialog
+          plan={offer}
+          openLink={openLink}
+          translator={translator}
+          onClose={() => setOffer(null)}
+          onChoose={(choice) => {
+            setOffer(null);
+            onUpgrade?.(planPath(choice));
+          }}
+        />
+      )}
     </div>
   );
 }

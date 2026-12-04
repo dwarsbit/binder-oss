@@ -17,7 +17,7 @@ import {
   type Link,
   type SyncState,
 } from "@scholarkit/editor/lib/link-sync";
-import { hasWindowButtons } from "@scholarkit/editor/lib/platform";
+import { hasWindowButtons, openExternal } from "@scholarkit/editor/lib/platform";
 import { forgetFolder, loadFolder, saveFolder } from "@/lib/prefs";
 import {
   BinderServer,
@@ -519,7 +519,8 @@ export function Desktop() {
       onLink={link}
       onUnlink={unlink}
       onManage={() => openAccountPage("/account")}
-      onUpgrade={() => openAccountPage("/account#plan")}
+      onUpgrade={openAccountPage}
+      openLink={openExternal}
       onSignOut={signOut}
     />
   );

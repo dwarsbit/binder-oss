@@ -247,3 +247,207 @@
 .account-menu[data-place="settings"] .account-menu-sep {
   margin: 4px 8px;
 }
+
+/* The upgrade dialog: the feature, the plan's price, what it adds and Get Plus or Get Pro. */
+.upgrade-dialog {
+  width: 460px;
+  max-width: calc(100vw - 2rem);
+  max-height: calc(100vh - 2rem);
+  /* Centered, also under resets that take every margin away. */
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  border: 0;
+  border-radius: 12px;
+  background: var(--background, var(--card));
+  color: var(--foreground, var(--card-foreground));
+  box-shadow:
+    0 16px 48px oklch(0 0 0 / 22%),
+    0 0 0 1px var(--border);
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: left;
+}
+.upgrade-dialog:focus {
+  outline: none;
+}
+.upgrade-dialog::backdrop {
+  background: oklch(0 0 0 / 28%);
+}
+.dark .upgrade-dialog::backdrop,
+[data-theme="dark"] .upgrade-dialog::backdrop {
+  background: oklch(0 0 0 / 55%);
+}
+.upgrade-dialog p,
+.upgrade-dialog h2,
+.upgrade-dialog ul {
+  margin: 0;
+}
+.upgrade-dialog-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+.upgrade-dialog-close:hover {
+  background: var(--accent);
+  color: inherit;
+}
+.upgrade-dialog-head {
+  padding: 24px 24px 18px;
+}
+.upgrade-dialog-pill {
+  display: inline-flex;
+  height: 22px;
+  align-items: center;
+  gap: 5px;
+  padding: 0 8px;
+  margin-bottom: 12px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--primary-fill, var(--primary)) 12%, transparent);
+  color: var(--tint-foreground, var(--primary));
+  font-size: 12px;
+  font-weight: 600;
+}
+.upgrade-dialog-title {
+  padding-right: 24px;
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}
+.upgrade-dialog .upgrade-dialog-sentence {
+  margin-top: 6px;
+  color: var(--muted-foreground);
+}
+.upgrade-dialog-plan {
+  padding: 18px 24px;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in oklab, var(--muted) 45%, transparent);
+}
+.upgrade-dialog-price-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.upgrade-dialog-price {
+  font-size: 26px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.upgrade-dialog-period {
+  color: var(--muted-foreground);
+}
+.upgrade-dialog-seg {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 7px;
+  background: var(--muted);
+}
+.upgrade-dialog-seg button {
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--muted-foreground);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.upgrade-dialog-seg button[aria-checked="true"] {
+  background: var(--background, var(--card));
+  color: var(--foreground, var(--card-foreground));
+  box-shadow: 0 1px 2px oklch(0 0 0 / 12%);
+}
+.upgrade-dialog-seg button:focus-visible,
+.upgrade-dialog-close:focus-visible,
+.upgrade-dialog-get:focus-visible,
+.upgrade-dialog-compare:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.upgrade-dialog-student {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 10px;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+.upgrade-dialog-student input {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--primary-fill, var(--primary));
+}
+.upgrade-dialog .upgrade-dialog-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0;
+  margin-top: 16px;
+  list-style: none;
+}
+.upgrade-dialog-lines li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.upgrade-dialog-lines svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--tint-foreground, var(--primary));
+}
+.upgrade-dialog-lines li[data-highlight] {
+  padding: 6px 8px;
+  margin: 0 -8px;
+  border-radius: 7px;
+  background: color-mix(in oklab, var(--primary-fill, var(--primary)) 12%, transparent);
+}
+.upgrade-dialog-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 24px 20px;
+}
+.upgrade-dialog-get {
+  width: 100%;
+  height: 36px;
+  border: 1px solid var(--primary-edge, var(--primary-fill, var(--primary)));
+  border-radius: 7px;
+  background: var(--primary-fill, var(--primary));
+  color: var(--primary-foreground);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.upgrade-dialog-get:hover {
+  opacity: 0.9;
+}
+.upgrade-dialog-compare {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 4px;
+  color: var(--tint-foreground, var(--primary));
+  font-weight: 500;
+  text-decoration: none;
+}
+.upgrade-dialog-compare:hover {
+  text-decoration: underline;
+}

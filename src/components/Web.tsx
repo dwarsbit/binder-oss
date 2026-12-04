@@ -50,7 +50,7 @@ const accountMenu = (account: Account, place?: "settings") => (
     loadUsage={loadUsage}
     external={false}
     onManage={() => window.location.assign("/account")}
-    onUpgrade={() => window.location.assign("/account#plan")}
+    onUpgrade={(path) => window.location.assign(path)}
     onSignOut={async () => {
       await server.signOut();
       window.location.assign("/sign-in");
