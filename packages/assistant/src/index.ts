@@ -55,6 +55,7 @@ export {
 } from "./Panel";
 export {
   AskButton,
+  AssistantPlans,
   AssistantTurn,
   ContextChip,
   ConversationView,

@@ -18,6 +18,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@scholarkit/account-menu": "workspace:*",
     "@scholarkit/i18n": "workspace:*"
   },
   "peerDependencies": {

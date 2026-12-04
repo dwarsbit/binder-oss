@@ -1,3 +1,4 @@
+import { UpgradeProvider } from "@scholarkit/account-menu";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import App from "@/App";
 import {
@@ -396,9 +397,13 @@ export function Web() {
   }
 
   const id = ADDRESS.idIn(path);
-  return id ? (
-    <OpenBinder key={id} id={id} account={account} />
-  ) : (
-    <NewBinder account={account} />
+  return (
+    <UpgradeProvider onUpgrade={(page) => window.location.assign(page)}>
+      {id ? (
+        <OpenBinder key={id} id={id} account={account} />
+      ) : (
+        <NewBinder account={account} />
+      )}
+    </UpgradeProvider>
   );
 }

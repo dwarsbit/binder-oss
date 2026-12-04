@@ -11,6 +11,7 @@ import type {
   ServerProject,
   ShareRole,
 } from "../lib/account";
+import { sharingOffer, useUpgrade } from "@scholarkit/account-menu";
 import { t } from "@scholarkit/i18n";
 
 /** The calls the dialog makes: the account server's sharing calls. */
@@ -154,6 +155,10 @@ export function ShareDialog({
   onClose: () => void;
 }) {
   const owner = project.role === "owner";
+  const upgrade = useUpgrade();
+  const seePlans = upgrade
+    ? () => upgrade(sharingOffer({ binder: shared === "binder" }))
+    : openPlans;
   const [people, setPeople] = useState<People | null>(null);
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<ShareRole>("editor");
@@ -242,8 +247,8 @@ export function ShareDialog({
         <button
           type="button"
           className="mt-3 flex w-full items-start gap-1.5 rounded-md bg-muted px-2 py-1.5 text-left text-xs text-tint-foreground"
-          onClick={openPlans}
-          disabled={!openPlans}
+          onClick={seePlans}
+          disabled={!seePlans}
         >
           <Sparkles className="mt-px size-3.5 flex-none" aria-hidden />
           <span>
@@ -258,7 +263,7 @@ export function ShareDialog({
               : t(
                   "Sharing comes with Pro. The people you invite can be on any plan.",
                 )}{" "}
-            {openPlans && (
+            {seePlans && (
               <span className="font-medium underline-offset-2 hover:underline">
                 {t("See plans")}
               </span>

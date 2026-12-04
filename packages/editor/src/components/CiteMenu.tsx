@@ -53,6 +53,11 @@ import {
 } from "../references/zotero";
 import { cn } from "../lib/cn";
 import { messageOf } from "./Dialog";
+import {
+  betterPaperSearchOffer,
+  paperSearchOffer,
+  useUpgrade,
+} from "@scholarkit/account-menu";
 import { t } from "@scholarkit/i18n";
 
 /** What a lookup's group is called, for screen readers: the names of the IDs. */
@@ -320,6 +325,14 @@ export function CiteMenu({
       : [];
   // Papers from OpenAlex, by title or authors, after the works in the libraries.
   const searcher = paperSearch();
+  const upgrade = useUpgrade();
+  // The upgrade dialog where the app has one, else the account's plans.
+  const plans =
+    upgrade && searcher
+      ? (pro: boolean) => upgrade(pro ? betterPaperSearchOffer() : paperSearchOffer())
+      : searcher?.plans
+        ? () => searcher.plans?.()
+        : null;
   const paperWords = query.trim();
   const paused = pausedPapers();
   const pause = paused?.code === "unauthorized" ? null : paused;
@@ -822,15 +835,15 @@ export function CiteMenu({
                 type="button"
                 className="mt-0.5 flex w-full items-start gap-1.5 rounded-md bg-muted px-2 py-1.5 text-left text-xs text-tint-foreground"
                 onClick={() => {
-                  if (!searcher.plans) return;
+                  if (!plans) return;
                   controller.close();
-                  searcher.plans();
+                  plans(false);
                 }}
               >
                 <Sparkles className="mt-px size-3.5 flex-none" aria-hidden />
                 <span>
                   {t("Find papers by their title or authors with Plus and Pro.")}{" "}
-                  {searcher.plans && (
+                  {plans && (
                     <span className="font-medium underline-offset-2 hover:underline">
                       {t("See plans")}
                     </span>
@@ -842,13 +855,13 @@ export function CiteMenu({
             ) : (
               foundPapers?.problem && <p className={NOTE}>{foundPapers.problem}</p>
             )}
-            {foundPapers?.betterWithPro && fromPapers.length > 0 && searcher.plans && (
+            {foundPapers?.betterWithPro && fromPapers.length > 0 && plans && (
               <button
                 type="button"
                 className="mt-0.5 flex w-full items-center gap-1.5 rounded-md bg-muted px-2 py-1.5 text-left text-xs font-medium text-tint-foreground hover:underline"
                 onClick={() => {
                   controller.close();
-                  searcher.plans?.();
+                  plans(true);
                 }}
               >
                 <Sparkles className="size-3.5 flex-none" aria-hidden />

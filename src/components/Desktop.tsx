@@ -1,3 +1,4 @@
+import { UpgradeProvider } from "@scholarkit/account-menu";
 import { folderMemoryId, memoryAt } from "@scholarkit/editor/lib/memory";
 import { invoke } from "@tauri-apps/api/core";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -548,7 +549,10 @@ export function Desktop() {
   }
 
   return (
-    <>
+    <UpgradeProvider
+      onUpgrade={signedIn ? openAccountPage : null}
+      openLink={openExternal}
+    >
       <App
         onPlans={() => openAccountPage("/account#plan")}
         key={session.id}
@@ -595,6 +599,6 @@ export function Desktop() {
           }}
         />
       )}
-    </>
+    </UpgradeProvider>
   );
 }

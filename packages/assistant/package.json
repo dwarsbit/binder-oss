@@ -19,6 +19,7 @@
     "demo": "vite demo"
   },
   "dependencies": {
+    "@scholarkit/account-menu": "workspace:*",
     "@scholarkit/i18n": "workspace:*"
   },
   "peerDependencies": {

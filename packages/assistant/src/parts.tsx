@@ -5,6 +5,11 @@
  * cards through `renderAttachment`.
  */
 
+import {
+  assistantOffer,
+  moreAssistantOffer,
+  useUpgrade,
+} from "@scholarkit/account-menu";
 import { formatNumber, t, tn } from "@scholarkit/i18n";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Step } from "./agent";
@@ -12,7 +17,7 @@ import type { AssistantEntry, ContextChip as Chip, Entry } from "./conversation"
 import { Icon, Spark } from "./icons";
 import { shortcutLabel } from "./react";
 import { AssistantText } from "./text";
-import { errorMessage } from "./transport";
+import { AssistantError, errorMessage } from "./transport";
 
 /** Opens the assistant; sits next to the avatar in every app's header. */
 export function AskButton({ on, onClick }: { on: boolean; onClick: () => void }) {
@@ -109,12 +114,15 @@ export function AssistantTurn<A>({
   renderAttachment,
   onCite,
   openSteps = false,
+  plan,
 }: {
   entry: AssistantEntry<A>;
   renderAttachment?: (attachment: A, entry: AssistantEntry<A>) => ReactNode;
   onCite?: (n: number) => void;
   /** Shows the steps as a list from the start, as the floating sheet does. */
   openSteps?: boolean;
+  /** The account's plan, so a used-up month on Plus can offer Pro. */
+  plan?: string | null;
 }) {
   const working = entry.status === "working" || entry.status === "waiting";
   return (
@@ -149,6 +157,15 @@ export function AssistantTurn<A>({
           {errorMessage(entry.error)}
         </p>
       )}
+      {entry.status === "failed" && entry.error instanceof AssistantError && (
+        <AssistantPlans
+          pro={entry.error.code === "used_up"}
+          shown={
+            entry.error.code === "plus_needed" ||
+            (entry.error.code === "used_up" && plan === "plus")
+          }
+        />
+      )}
     </div>
   );
 }
@@ -159,12 +176,15 @@ export function ConversationView<A>({
   renderAttachment,
   onCite,
   empty,
+  plan,
 }: {
   entries: Entry<A>[];
   renderAttachment?: (attachment: A, entry: AssistantEntry<A>) => ReactNode;
   onCite?: (n: number) => void;
   /** Shown before the first question: what the assistant can do here. */
   empty?: ReactNode;
+  /** The account's plan, so a used-up month on Plus can offer Pro. */
+  plan?: string | null;
 }) {
   const end = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -203,11 +223,37 @@ export function ConversationView<A>({
             entry={entry}
             renderAttachment={renderAttachment}
             onCite={onCite}
+            plan={plan}
           />
         ),
       )}
       <div ref={end} />
     </div>
+  );
+}
+
+/**
+ * See plans for the assistant on our model on Free, or Pro's larger share when Plus used this
+ * month's: opens the app's upgrade dialog. Nothing where the app has none, as when signed out.
+ */
+export function AssistantPlans({
+  pro = false,
+  shown = true,
+}: {
+  pro?: boolean;
+  shown?: boolean;
+}) {
+  const upgrade = useUpgrade();
+  if (!upgrade || !shown) return null;
+  return (
+    <button
+      type="button"
+      className="assistant-button"
+      data-variant={pro ? undefined : "primary"}
+      onClick={() => upgrade(pro ? moreAssistantOffer() : assistantOffer())}
+    >
+      {pro ? t("Get more with Pro") : t("See plans")}
+    </button>
   );
 }
 

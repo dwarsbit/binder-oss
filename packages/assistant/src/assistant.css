@@ -274,6 +274,9 @@
   flex-direction: column;
   gap: 10px;
 }
+.assistant-turn > .assistant-button {
+  align-self: flex-start;
+}
 .assistant-note {
   display: flex;
   align-items: center;

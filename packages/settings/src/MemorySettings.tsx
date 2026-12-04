@@ -5,6 +5,7 @@
  * own select, so the card looks like the rest of its settings.
  */
 
+import { memoryOffer, useUpgrade } from "@scholarkit/account-menu";
 import { t } from "@scholarkit/i18n";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
@@ -64,6 +65,7 @@ export function MemorySettings({
   /** Opens the plans, for Free. */
   onPlans?: () => void;
 }) {
+  const upgrade = useUpgrade();
   const [state, setState] = useState<MemoryState | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -151,6 +153,7 @@ export function MemorySettings({
         ? t("Clear what the assistant remembers about {app}?", { app: appName })
         : t("Clear everything the assistant remembers, in all apps?");
 
+  const seePlans = upgrade ? () => upgrade(memoryOffer()) : onPlans;
   return (
     <section className="sk-settings-card" aria-label={t("Memory")}>
       <h4 className="sk-settings-card-title">{t("Memory")}</h4>
@@ -165,9 +168,9 @@ export function MemorySettings({
                 {t("Assistant memory comes with Plus and Pro.")}
               </div>
             </div>
-            {onPlans && (
+            {seePlans && (
               <div className="sk-settings-row-control">
-                <button type="button" className="sk-settings-button" onClick={onPlans}>
+                <button type="button" className="sk-settings-button" onClick={seePlans}>
                   {t("See plans")}
                 </button>
               </div>

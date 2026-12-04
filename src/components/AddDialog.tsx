@@ -7,6 +7,11 @@ import {
   Sparkles,
   TriangleAlert,
 } from "lucide-react";
+import {
+  betterPaperSearchOffer,
+  paperSearchOffer,
+  useUpgrade,
+} from "@scholarkit/account-menu";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   BUTTON,
@@ -337,6 +342,8 @@ function Stopped({
   onPlans?: () => void;
 }) {
   const link = "font-medium text-tint-foreground underline-offset-2 hover:underline";
+  const offerUpgrade = useUpgrade();
+  const seePlans = offerUpgrade ? () => offerUpgrade(paperSearchOffer()) : onPlans;
   // Not having Plus isn't a fault: that notice reads as an offer, gray with the tint.
   const upgrade = error.code === "plus_needed";
   const Icon = upgrade ? Sparkles : TriangleAlert;
@@ -355,9 +362,9 @@ function Stopped({
         <p>{error.message}</p>
         {["plus_needed", "key_refused", "key_budget_used"].includes(error.code) && (
           <p className="mt-1">
-            {error.code === "plus_needed" && onPlans && (
+            {error.code === "plus_needed" && seePlans && (
               <>
-                <button type="button" className={link} onClick={onPlans}>
+                <button type="button" className={link} onClick={seePlans}>
                   {t("See plans")}
                 </button>
                 {" · "}
@@ -393,6 +400,8 @@ function FindTab({
   onPlans?: () => void;
   onClose: () => void;
 }) {
+  const upgrade = useUpgrade();
+  const betterPlans = upgrade ? () => upgrade(betterPaperSearchOffer()) : onPlans;
   const [query, setQuery] = useState("");
   const [searched, setSearched] = useState<string | null>(null);
   const [found, setFound] = useState<PaperSearch | null>(null);
@@ -592,10 +601,10 @@ function FindTab({
                     </li>
                   ))}
                 </ul>
-                {found.betterWithPro && onPlans && (
+                {found.betterWithPro && betterPlans && (
                   <button
                     type="button"
-                    onClick={onPlans}
+                    onClick={betterPlans}
                     className="flex w-full items-center gap-1.5 border-t bg-muted px-3 py-2 text-left text-xs font-medium text-tint-foreground hover:underline"
                   >
                     <Sparkles className="size-3.5 flex-none" aria-hidden />

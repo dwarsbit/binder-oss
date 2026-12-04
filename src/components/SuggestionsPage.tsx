@@ -1,4 +1,6 @@
 import type { FoundPaper, SuggestionsResponse } from "@scholarkit/contracts";
+import { useUpgrade } from "@scholarkit/account-menu";
+import { suggestionsOffer } from "@/lib/upgrade-offers";
 import { Loader2, Lock, RefreshCw, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ServerError } from "@scholarkit/editor/lib/account";
@@ -80,6 +82,8 @@ export function SuggestionsPage({
     locked ? { kind: "locked" } : { kind: "loading" },
   );
   const [refreshing, setRefreshing] = useState(false);
+  const upgrade = useUpgrade();
+  const seePlans = upgrade ? () => upgrade(suggestionsOffer()) : onPlans;
   const [filter, setFilter] = useState<SuggestionFilter>("all");
   const [adding, setAdding] = useState<Set<string>>(new Set());
   const [added, setAdded] = useState<Set<string>>(new Set());
@@ -200,10 +204,10 @@ export function SuggestionsPage({
                   "With Plus you see related research for one paper at a time, from the Related button on a paper.",
                 )}
               </p>
-              {onPlans && (
+              {seePlans && (
                 <button
                   type="button"
-                  onClick={onPlans}
+                  onClick={seePlans}
                   className="mt-3 inline-flex h-7 items-center rounded-md border border-primary-edge bg-primary-fill px-2.5 text-xs font-medium text-primary-foreground hover:bg-primary-fill/85"
                 >
                   {t("See plans")}

@@ -33,3 +33,17 @@ export {
   type PlanLineId,
   type UpgradeDialogProps,
 } from "./UpgradeDialog";
+export {
+  UpgradeProvider,
+  useUpgrade,
+  useAccountPlan,
+  type UpgradeOffer,
+} from "./upgrade";
+export {
+  assistantOffer,
+  betterPaperSearchOffer,
+  memoryOffer,
+  moreAssistantOffer,
+  paperSearchOffer,
+  sharingOffer,
+} from "./offers";

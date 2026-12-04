@@ -1,4 +1,6 @@
 import type { FoundPaper, RelatedKind, RelatedResponse } from "@scholarkit/contracts";
+import { useUpgrade } from "@scholarkit/account-menu";
+import { relatedOffer } from "@/lib/upgrade-offers";
 import { ArrowUpRight, Loader2, Network, Sparkles, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Select } from "@scholarkit/editor/components/Select";
@@ -149,6 +151,8 @@ export function RelatedPanel({
     { id: "cited-by", label: t("Cited by"), count: counts?.citedBy },
   ];
   const upgrade = tab?.error?.code === "plus_needed";
+  const offerUpgrade = useUpgrade();
+  const seePlans = offerUpgrade ? () => offerUpgrade(relatedOffer()) : onPlans;
   const lead =
     kind === "similar"
       ? t("Closest in meaning to this paper")
@@ -248,10 +252,10 @@ export function RelatedPanel({
                 "See papers like this one, the papers it cites and the papers that cite it, and add them to your binder in one click.",
               )}
             </p>
-            {onPlans && (
+            {seePlans && (
               <button
                 type="button"
-                onClick={onPlans}
+                onClick={seePlans}
                 className="mt-3 inline-flex h-7 items-center rounded-md border border-primary-edge bg-primary-fill px-2.5 text-xs font-medium text-primary-foreground hover:bg-primary-fill/85"
               >
                 {t("See plans")}

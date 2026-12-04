@@ -438,6 +438,9 @@ importers:
 
   packages/assistant:
     dependencies:
+      '@scholarkit/account-menu':
+        specifier: workspace:*
+        version: link:../account-menu
       '@scholarkit/i18n':
         specifier: workspace:*
         version: link:../i18n
@@ -594,6 +597,9 @@ importers:
       '@lezer/highlight':
         specifier: ^1.2.5
         version: 1.2.5
+      '@scholarkit/account-menu':
+        specifier: workspace:*
+        version: link:../account-menu
       '@scholarkit/collab':
         specifier: workspace:*
         version: link:../collab
@@ -828,6 +834,9 @@ importers:
 
   packages/settings:
     dependencies:
+      '@scholarkit/account-menu':
+        specifier: workspace:*
+        version: link:../account-menu
       '@scholarkit/i18n':
         specifier: workspace:*
         version: link:../i18n

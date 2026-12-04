@@ -51,6 +51,11 @@ export interface AccountMenuProps {
   onUpgrade?: (path: string) => void;
   /** Opens a web address in the browser, such as the pricing page; the desktop apps pass theirs. */
   openLink?: (url: string) => void;
+  /**
+   * Whether Upgrade opens the upgrade dialog with Scholarkit's plans; false for another server,
+   * whose plans differ: then Upgrade opens its account page.
+   */
+  upgradeDialog?: boolean;
   onSignOut: () => Promise<void> | void;
   /** Where the avatar sits: the end of a header, or a row at the foot of a list. */
   place?: "header" | "row";
@@ -366,6 +371,7 @@ export function AccountMenu({
   external = false,
   onUpgrade,
   openLink,
+  upgradeDialog = true,
   onSignOut,
   place = "header",
   translator = ACTIVE,
@@ -492,7 +498,8 @@ export function AccountMenu({
             run={run}
             upgrade={upgrade}
             onUpgrade={() => {
-              setOffer(upgrade);
+              if (upgradeDialog) setOffer(upgrade);
+              else onUpgrade?.(planPath());
               setOpen(false);
             }}
             onManage={() => {
@@ -539,6 +546,7 @@ export function AccountCard({
   external = false,
   onUpgrade,
   openLink,
+  upgradeDialog = true,
   onSignOut,
   translator = ACTIVE,
 }: AccountCardProps) {
@@ -589,7 +597,7 @@ export function AccountCard({
         problem={problem}
         run={run}
         upgrade={upgrade}
-        onUpgrade={() => setOffer(upgrade)}
+        onUpgrade={() => (upgradeDialog ? setOffer(upgrade) : onUpgrade?.(planPath()))}
         onManage={onManage}
         onSignOut={onSignOut}
         external={external}
