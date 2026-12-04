@@ -1218,6 +1218,12 @@ export type CompileServiceHealth = z.infer<typeof compileServiceHealth>;
 //      (201, or 200 when already cached; 400 hash_mismatch), then send step 1 again.
 //   3. 200 CompileResponse once the job ran. The request stays open while it runs; dropping it
 //      kills the job, and a newer compile from the same user answers this one 409 superseded.
+//      With `Prefer: respond-async`, step 3 answers 202 CompileJob at once instead, so no request
+//      outlasts a proxy's timeout (Bunny's is 60 s): GET /api/compile/jobs/:id?wait=25 answers 202
+//      CompileJob while it waits or runs (after at most `wait` seconds, sooner when it changes), then
+//      exactly what step 3 would have answered: 200 CompileResponse or the error. A job nobody asks
+//      about for COMPILE_JOB_ABANDONED_SECONDS is stopped; DELETE /api/compile/jobs/:id stops it
+//      (204); an unknown or expired job answers 404 not_found.
 // Other answers: 413 project_too_large, 429 rate_limited and 503 compile_busy (both with
 // Retry-After), 429 compile_limit once today's compile time is used (Retry-After: seconds to
 // the next UTC day), 502 compile_unavailable, 404 compile_disabled when the server has no compile.
@@ -1290,6 +1296,22 @@ export const compileResponse = z.object({
   expiresAt: z.iso.datetime(),
 });
 export type CompileResponse = z.infer<typeof compileResponse>;
+
+/** 202 from POST /api/compile with `Prefer: respond-async`, and from GET /api/compile/jobs/:id until it ends. */
+export const compileJob = z.object({
+  job: z.string(),
+  state: z.enum(["queued", "running"]),
+  /** While queued: compiles ahead of this one in line. */
+  ahead: z.number().int().nonnegative().nullable(),
+  /** While running: when it started on a compile server. */
+  startedAt: z.iso.datetime().nullable(),
+});
+export type CompileJob = z.infer<typeof compileJob>;
+
+/** The longest GET /api/compile/jobs/:id?wait= waits: well under a proxy's response timeout. */
+export const COMPILE_JOB_WAIT_SECONDS = 25;
+/** A job nobody has asked about for this long is stopped: its editor is gone. */
+export const COMPILE_JOB_ABANDONED_SECONDS = 60;
 
 // Admin portal (/admin): accounts named in ADMIN_EMAILS see every account, its plan and usage.
 // Browser sessions only, from a sign-in at most ADMIN_SIGN_IN_MAX_AGE_MS old (403 sign_in_again
