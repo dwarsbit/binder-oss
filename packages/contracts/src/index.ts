@@ -2933,3 +2933,56 @@ export const outlineWeekResponse = z.object({
   email: z.string(),
 });
 export type OutlineWeekResponse = z.infer<typeof outlineWeekResponse>;
+
+// Degrees on the web home (Outline): GET /api/outline/degrees?today=YYYY-MM-DD. Every degree the
+// caller can open, with its years, where today falls and the deadlines of today's week, read
+// from the degree's files the way the feed is (apps/api/src/outline-degrees.ts).
+export const outlineDegreesQuery = z.object({
+  /** The reader's own day: their week and the year it falls in. */
+  today: day,
+});
+export type OutlineDegreesQuery = z.input<typeof outlineDegreesQuery>;
+
+export const outlineDegree = z.object({
+  project: projectInfo,
+  /** First year first. */
+  years: z.array(
+    z.object({
+      /** Its folder: `?year=<folder>` opens the degree on it. */
+      folder: z.string(),
+      name: z.string(),
+      /** YYYY-MM-DD */
+      starts: z.string(),
+      ends: z.string(),
+      courses: z.number().int().nonnegative(),
+      /** Whether today falls in it. */
+      now: z.boolean(),
+    }),
+  ),
+  /** The year Outline opens on: the one today falls in, else the next, else the last. Null without years. */
+  current: z
+    .object({
+      folder: z.string(),
+      /** The period today falls in, or null: between periods, or a year without them. */
+      period: z.string().nullable(),
+      /** The week of that period, or of the year, today falls in; null when today is outside the year. */
+      week: z.number().int().positive().nullable(),
+    })
+    .nullable(),
+  /** Deadlines from the Monday to the Sunday of today's week that aren't handed in, soonest first. */
+  deadlines: z.array(
+    z.object({
+      title: z.string(),
+      course: z.string(),
+      kind: z.enum(["exam", "hand-in", "presentation"]),
+      /** YYYY-MM-DD */
+      due: z.string(),
+      /** HH:MM, or null for the whole day. */
+      time: z.string().nullable(),
+    }),
+  ),
+});
+export type OutlineDegree = z.infer<typeof outlineDegree>;
+
+export const outlineDegreesResponse = z.object({ degrees: z.array(outlineDegree) });
+export type OutlineDegreesResponse = z.infer<typeof outlineDegreesResponse>;
