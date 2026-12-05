@@ -2858,6 +2858,303 @@ export const outlineQuizResponse = z.object({
 });
 export type OutlineQuizResponse = z.infer<typeof outlineQuizResponse>;
 
+// Quiz me's quiz master (Outline, Plus and Pro): our model writes the whole quiz up front, one tool
+// call a question, with the answers, a hint and the points a good answer makes. The server seals
+// that plan into a token, so the app gets only the questions; answers are checked by the server,
+// by code where it can and by a marking call for short answers and sketches
+// (apps/api/src/outline-quiz-master.ts).
+
+/** How a quiz runs: practice gets harder as it goes and helps; an exam rehearsal mixes topics. */
+export const quizStyle = z.enum(["practice", "exam"]);
+export type QuizStyle = z.infer<typeof quizStyle>;
+
+/** The kinds of question the quiz master can ask, one tool each. */
+export const quizKinds = [
+  "choice",
+  "number",
+  "equation",
+  "sketch",
+  "label",
+  "order",
+  "match",
+  "short",
+] as const;
+export const quizKind = z.enum(quizKinds);
+export type QuizKind = z.infer<typeof quizKind>;
+
+/** The subject packs: how a field asks its questions. */
+export const quizSubjects = [
+  "maths",
+  "physics",
+  "chemistry",
+  "biology",
+  "social",
+  "economics",
+  "law",
+  "humanities",
+  "general",
+] as const;
+export const quizSubject = z.enum(quizSubjects);
+export type QuizSubject = z.infer<typeof quizSubject>;
+
+const quizAxis = z.object({
+  min: z.number(),
+  max: z.number(),
+  label: z.string().max(60).default(""),
+});
+
+/** A graph the quiz master draws: functions of x in LaTeX, and points. */
+export const quizGraph = z.object({
+  x: quizAxis,
+  y: quizAxis,
+  curves: z
+    .array(
+      z.object({ latex: z.string().max(300), label: z.string().max(60).default("") }),
+    )
+    .max(4)
+    .default([]),
+  points: z
+    .array(
+      z.object({ x: z.number(), y: z.number(), label: z.string().max(60).default("") }),
+    )
+    .max(60)
+    .default([]),
+});
+export type QuizGraph = z.infer<typeof quizGraph>;
+
+/** Something the quiz master shows with a question: an equation, a graph or a diagram (Mermaid). */
+export const quizShow = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("equation"), latex: z.string().max(600) }),
+  z.object({ kind: z.literal("graph"), graph: quizGraph }),
+  z.object({ kind: z.literal("diagram"), mermaid: z.string().max(4000) }),
+]);
+export type QuizShow = z.infer<typeof quizShow>;
+
+/** What a sketch is drawn on. */
+export const quizCanvas = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("blank") }),
+  z.object({
+    kind: z.literal("axes"),
+    x: z.string().max(60).default(""),
+    y: z.string().max(60).default(""),
+  }),
+  z.object({ kind: z.literal("graph"), graph: quizGraph }),
+  z.object({ kind: z.literal("diagram"), mermaid: z.string().max(4000) }),
+]);
+export type QuizCanvas = z.infer<typeof quizCanvas>;
+
+const quizQuestionBase = {
+  /** "q1" to "q12", in the order written. */
+  id: z.string(),
+  /** 1 easier, 2, 3 harder: practice picks the next one by how it is going. */
+  level: z.number().int().min(1).max(3),
+  /** The part of the request it is on: its topic. */
+  part: z.number().int().nonnegative(),
+  prompt: z.string(),
+  show: z.array(quizShow).max(2),
+  /** What the question tests, in a few words. */
+  point: z.string(),
+  /** One hint; null in an exam rehearsal. */
+  hint: z.string().nullable(),
+};
+
+/** A question as the app sees it: never its answer. Choices, steps and labels come shuffled. */
+export const quizMasterQuestion = z.discriminatedUnion("kind", [
+  z.object({
+    ...quizQuestionBase,
+    kind: z.literal("choice"),
+    choices: z.array(z.string()).min(2).max(6),
+    /** More than one choice is right. */
+    multiple: z.boolean(),
+  }),
+  z.object({ ...quizQuestionBase, kind: z.literal("number"), unit: z.string() }),
+  z.object({ ...quizQuestionBase, kind: z.literal("equation") }),
+  z.object({ ...quizQuestionBase, kind: z.literal("sketch"), canvas: quizCanvas }),
+  z.object({
+    ...quizQuestionBase,
+    kind: z.literal("label"),
+    /** The diagram, its gaps written GAP1, GAP2, … */
+    mermaid: z.string(),
+    gaps: z.number().int().min(1).max(6),
+    labels: z.array(z.string()).min(1).max(9),
+  }),
+  z.object({
+    ...quizQuestionBase,
+    kind: z.literal("order"),
+    items: z.array(z.string()).min(3).max(7),
+  }),
+  z.object({
+    ...quizQuestionBase,
+    kind: z.literal("match"),
+    left: z.array(z.string()).min(3).max(6),
+    right: z.array(z.string()).min(3).max(6),
+  }),
+  z.object({ ...quizQuestionBase, kind: z.literal("short") }),
+]);
+export type QuizMasterQuestion = z.infer<typeof quizMasterQuestion>;
+
+/** One topic of a quiz and the material picked for it. Practice has one; an exam up to 8. */
+export const quizMasterPart = z.object({
+  topic: outlineQuizTopic,
+  sources: z.array(outlineQuizSource).max(8).default([]),
+});
+export type QuizMasterPart = z.input<typeof quizMasterPart>;
+
+/** POST /api/outline/quiz-master/plan: write a quiz. */
+export const quizMasterPlanRequest = z.object({
+  style: quizStyle,
+  parts: z.array(quizMasterPart).min(1).max(8),
+  /** The kinds the student can answer here: no sketches without a pen or mouse. */
+  kinds: z
+    .array(quizKind)
+    .min(1)
+    .max(quizKinds.length)
+    .default([...quizKinds]),
+  language: z.string().trim().min(2).max(35).default("en"),
+  /** The degree's name, to pick the subject with the course's. */
+  degree: z.string().trim().max(200).default(""),
+  /** The course's subject pack, when the student picked one; null picks it from the names. */
+  subject: quizSubject.nullable().default(null),
+  /** The course's marked work (problem sets, essays, exams): the quiz master won't do it. */
+  markedWork: z.array(z.string().trim().min(1).max(200)).max(40).default([]),
+});
+export type QuizMasterPlanRequest = z.input<typeof quizMasterPlanRequest>;
+
+export const quizMasterPlanResponse = z.object({
+  /** The sealed plan: sent back with every answer and question about a question. */
+  token: z.string(),
+  /** When the token stops working, ISO 8601. */
+  expiresAt: z.string(),
+  subject: quizSubject,
+  questions: z.array(quizMasterQuestion).min(1),
+  /** False when the material had too little and the quiz was written from the topics alone. */
+  fromMaterial: z.boolean(),
+  usedPercent: z.number().int().min(0).max(100),
+});
+export type QuizMasterPlanResponse = z.infer<typeof quizMasterPlanResponse>;
+
+/** A student's answer, in the shape of its question; indexes count in the shown order. */
+export const quizMasterAnswer = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("choice"),
+    picked: z.array(z.number().int().min(0)).max(6),
+  }),
+  z.object({ kind: z.literal("number"), value: z.number().finite() }),
+  z.object({ kind: z.literal("equation"), latex: z.string().trim().max(600) }),
+  z.object({
+    kind: z.literal("sketch"),
+    /** The canvas as a PNG data URL, at most about 1.5 MB. */
+    png: z
+      .string()
+      .max(2_000_000)
+      .regex(/^data:image\/png;base64,[A-Za-z0-9+/=]+$/),
+  }),
+  z.object({
+    kind: z.literal("label"),
+    /** For each gap, the place of the label put in it, or null. */
+    placed: z.array(z.number().int().min(0).nullable()).max(6),
+  }),
+  z.object({
+    kind: z.literal("order"),
+    order: z.array(z.number().int().min(0)).max(7),
+  }),
+  z.object({
+    kind: z.literal("match"),
+    /** For each left item, the place of the right item matched to it, or null. */
+    matched: z.array(z.number().int().min(0).nullable()).max(6),
+  }),
+  z.object({ kind: z.literal("short"), text: z.string().trim().max(2000) }),
+]);
+export type QuizMasterAnswer = z.infer<typeof quizMasterAnswer>;
+
+/** The right answer, shown after marking: in the answer's shape, or words for sketches and short answers. */
+export const quizMasterKey = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("choice"), picked: z.array(z.number().int()) }),
+  z.object({
+    kind: z.literal("number"),
+    value: z.number(),
+    unit: z.string(),
+    tolerance: z.number(),
+  }),
+  z.object({ kind: z.literal("equation"), latex: z.string() }),
+  z.object({ kind: z.literal("sketch"), text: z.string() }),
+  z.object({ kind: z.literal("label"), placed: z.array(z.number().int()) }),
+  z.object({ kind: z.literal("order"), order: z.array(z.number().int()) }),
+  z.object({ kind: z.literal("match"), matched: z.array(z.number().int()) }),
+  z.object({ kind: z.literal("short"), text: z.string() }),
+]);
+export type QuizMasterKey = z.infer<typeof quizMasterKey>;
+
+export const quizVerdict = z.enum(["right", "partly", "wrong"]);
+export type QuizVerdict = z.infer<typeof quizVerdict>;
+
+/** How an answer was marked: per marking point, why, the right answer and the passage. */
+export const quizMasterResult = z.object({
+  id: z.string(),
+  verdict: quizVerdict,
+  points: z.array(z.object({ point: z.string(), met: z.boolean() })),
+  /** What was right or went wrong, in a sentence or two. */
+  note: z.string(),
+  /** Why the right answer is right. */
+  why: z.string(),
+  key: quizMasterKey,
+  /** The passage it rests on: the part, the source's place in that part, its page and the words. */
+  from: z
+    .object({
+      part: z.number().int().nonnegative(),
+      source: z.number().int().nonnegative(),
+      page: z.number().int().nullable(),
+      quote: z.string(),
+    })
+    .nullable(),
+});
+export type QuizMasterResult = z.infer<typeof quizMasterResult>;
+
+/** POST /api/outline/quiz-master/answer: mark answers; practice sends one, an exam all at the end. */
+export const quizMasterAnswerRequest = z.object({
+  token: z.string().min(1).max(200_000),
+  answers: z
+    .array(z.object({ id: z.string().min(1).max(8), answer: quizMasterAnswer }))
+    .min(1)
+    .max(12),
+});
+export type QuizMasterAnswerRequest = z.input<typeof quizMasterAnswerRequest>;
+
+export const quizMasterAnswerResponse = z.object({
+  results: z.array(quizMasterResult),
+  usedPercent: z.number().int().min(0).max(100),
+});
+export type QuizMasterAnswerResponse = z.infer<typeof quizMasterAnswerResponse>;
+
+/** POST /api/outline/quiz-master/ask: a question about one question, at most 3 a question. */
+export const quizMasterAskRequest = z.object({
+  token: z.string().min(1).max(200_000),
+  id: z.string().min(1).max(8),
+  message: z.string().trim().min(1).max(600),
+  /** The exchange so far about this question, oldest first. */
+  history: z
+    .array(
+      z.object({
+        role: z.enum(["student", "master"]),
+        text: z.string().max(2000),
+      }),
+    )
+    .max(6)
+    .default([]),
+  /** The student's answer to it, when there is one: needed to look at its mark again. */
+  answer: quizMasterAnswer.nullable().default(null),
+});
+export type QuizMasterAskRequest = z.input<typeof quizMasterAskRequest>;
+
+export const quizMasterAskResponse = z.object({
+  /** Empty when the quiz master only tried to change the mark and the passage didn't back it. */
+  reply: z.string(),
+  /** A new mark, when the quiz master looked again and the material backs the student. */
+  remark: quizMasterResult.nullable(),
+  usedPercent: z.number().int().min(0).max(100),
+});
+export type QuizMasterAskResponse = z.infer<typeof quizMasterAskResponse>;
+
 export const outlineImportResponse = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("syllabus"),
