@@ -318,6 +318,7 @@ export default function App({
   status,
   account,
   accountSettings,
+  sync,
   share,
   readOnly,
   me,
@@ -340,6 +341,8 @@ export default function App({
   account?: React.ReactNode;
   /** The Account section of the settings: the account's card, or signing in. */
   accountSettings?: React.ReactNode;
+  /** The switch that syncs the binders on this computer with the account: the desktop app's, signed in. */
+  sync?: { on: boolean; set: (on: boolean) => void };
   /** Share and the faces of the people in the binder, in the header before the account. */
   share?: React.ReactNode;
   /** The binder was shared with you to read, by its owner: nothing in it changes. */
@@ -2970,6 +2973,7 @@ export default function App({
       {settings !== null && (
         <SettingsDialog
           accountCard={accountSettings}
+          sync={sync}
           section={settings}
           theme={theme}
           onClose={() => setSettings(null)}

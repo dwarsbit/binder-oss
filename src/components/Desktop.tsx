@@ -25,6 +25,7 @@ import {
 } from "@scholarkit/editor/lib/link-sync";
 import { hasWindowButtons, openExternal } from "@scholarkit/editor/lib/platform";
 import { forgetFolder, loadFolder, saveFolder } from "@/lib/prefs";
+import { useSyncSetting } from "@scholarkit/editor/lib/sync-setting";
 import {
   BinderServer,
   desktopTransport,
@@ -134,7 +135,32 @@ const MEMORY_FOLDERS = "binder.memoryFolders";
 
 let sessions = 0;
 
-async function openSession(dir: string, signedIn: boolean): Promise<Session> {
+/** Folders whose binder is being made in the account, so two opens at once make one. */
+const linking = new Map<string, Promise<Link>>();
+
+/** Gives the folder its binder in the account, made now, and keeps the link with the app. */
+function linkFolder(dir: string): Promise<Link> {
+  const pending = linking.get(dir);
+  if (pending) return pending;
+  const work = (async () => {
+    const project = await server.createProject(folderName(dir), "linked");
+    const link = { projectId: project.id, state: "" };
+    await invoke("link_save", { dir, projectId: link.projectId, state: link.state });
+    return link;
+  })().finally(() => linking.delete(dir));
+  linking.set(dir, work);
+  return work;
+}
+
+/**
+ * Opens a folder as the binder. With sync on (Settings, Account), a folder without its binder in
+ * the account gets one, signed in; with sync off, no folder syncs, and links stay for later.
+ */
+async function openSession(
+  dir: string,
+  signedIn: boolean,
+  syncOn: boolean,
+): Promise<Session> {
   const store = desktopStore(dir);
   const session: Session = {
     id: ++sessions,
@@ -160,7 +186,11 @@ async function openSession(dir: string, signedIn: boolean): Promise<Session> {
       usage: () => server.usage(),
     };
   }
-  const link = await invoke<Link | null>("link_load", { dir }).catch(() => null);
+  let link = syncOn
+    ? await invoke<Link | null>("link_load", { dir }).catch(() => null)
+    : null;
+  // Offline, the folder opens on its own; the next open tries again.
+  if (!link && signedIn && syncOn) link = await linkFolder(dir).catch(() => null);
   // The assistant's memory: a linked binder remembers as the binder in the account, any other
   // folder by an id kept with the app.
   if (signedIn) {
@@ -256,6 +286,8 @@ export function Desktop() {
   const [session, setSession] = useState<Session | null>(null);
   // Counts the changes to the folder's link: each one opens the folder anew.
   const [linked, setLinked] = useState(0);
+  const [syncOn, setSyncOn] = useSyncSetting("binder");
+  const sync = signedIn ? { on: syncOn, set: setSyncOn } : undefined;
   const [syncState, setSyncState] = useState<SyncState | null>(null);
   // Why signing in is asked for, when it is for something in particular; null while closed.
   const [signingIn, setSigningIn] = useState<{ note?: string } | null>(null);
@@ -331,7 +363,7 @@ export function Desktop() {
     if (!folder || signedIn === null) return;
     let current = true;
     let opened: Session | null = null;
-    void openSession(folder, signedIn).then((next) => {
+    void openSession(folder, signedIn, syncOn).then((next) => {
       if (!current) {
         next.sync?.stop();
         return;
@@ -350,7 +382,7 @@ export function Desktop() {
       opened?.sync?.stop();
       void opened?.store.flush().catch(() => {});
     };
-  }, [folder, signedIn, linked]);
+  }, [folder, signedIn, linked, syncOn]);
 
   // Items still waiting to be written are written before the window
   // closes, and a window that comes back syncs.
@@ -425,14 +457,9 @@ export function Desktop() {
     setSignedIn(false);
   };
 
-  const link = async () => {
-    if (!folder) return;
+  const turnOnSync = async () => {
     await session?.store.flush();
-    const project = await server.createProject(folderName(folder), "linked");
-    await invoke("link_save", { dir: folder, projectId: project.id, state: "" }).catch(
-      fail,
-    );
-    setLinked((n) => n + 1);
+    setSyncOn(true);
   };
 
   const unlink = async () => {
@@ -466,10 +493,12 @@ export function Desktop() {
         unique: true,
       }).catch(fail);
       await invoke("link_save", { dir, projectId: binder.id, state: "" }).catch(fail);
+      // A binder opened from the account is one to sync.
+      setSyncOn(true);
       await openBinder(dir);
       setLinked((n) => n + 1);
     },
-    [openBinder],
+    [openBinder, setSyncOn],
   );
   const fromAccount = useMemo(
     () => (signedIn ? { list: accountBinders, open: openFromAccount } : undefined),
@@ -480,8 +509,12 @@ export function Desktop() {
   const share = () => {
     if (!signedIn)
       setSigningIn({ note: t("Sign in to share this binder with others.") });
-    else if (!session?.projectId) setSharing("link");
-    else setSharing("dialog");
+    else if (!syncOn) setSharing("link");
+    else {
+      // Sync is on but the binder isn't in the account yet: it tries again.
+      if (!session?.projectId) setLinked((n) => n + 1);
+      setSharing("dialog");
+    }
   };
 
   /** You left a binder someone shared: the folder stays, and no longer syncs. */
@@ -520,10 +553,8 @@ export function Desktop() {
       signedIn={signedIn === true}
       account={account}
       loadUsage={loadUsage}
-      linked={folder ? Boolean(session?.projectId) : undefined}
+      sync={sync}
       onSignIn={() => setSigningIn({})}
-      onLink={link}
-      onUnlink={unlink}
       onManage={() => openAccountPage("/account")}
       onUpgrade={openAccountPage}
       openLink={openExternal}
@@ -579,6 +610,7 @@ export function Desktop() {
           status={status}
           account={accountMenu("header")}
           accountSettings={signedIn === null ? undefined : accountMenu("settings")}
+          sync={sync}
           share={<People people={others} onShare={share} />}
           readOnly={reader ? { owner: info.owner.name } : undefined}
           me={account?.name}
@@ -587,14 +619,14 @@ export function Desktop() {
         {accountDialog}
         {sharing === "link" && (
           <ConfirmDialog
-            title={t("Sync this binder first?")}
+            title={t("Turn on syncing?")}
             body={t(
-              "To share a binder, it syncs with your Scholarkit account, so the people you invite can open it. Files over 50 MB stay on this computer.",
+              "To share a binder, it syncs with your Scholarkit account, so the people you invite can open it. Syncing is off, and turning it on syncs every binder you open. Files over 50 MB stay on this computer.",
             )}
-            confirmLabel={t("Sync and share")}
+            confirmLabel={t("Turn on syncing and share")}
             tone="go"
             onConfirm={() =>
-              void link().then(
+              void turnOnSync().then(
                 () => setSharing("dialog"),
                 () => setSharing(null),
               )

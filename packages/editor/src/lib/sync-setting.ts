@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 
 /**
  * Whether the desktop app syncs with the Scholarkit account: one switch for
@@ -49,5 +49,6 @@ function subscribe(listener: () => void) {
 /** The switch, kept up to date: `[on, set]`. */
 export function useSyncSetting(app: string): [boolean, (on: boolean) => void] {
   const on = useSyncExternalStore(subscribe, () => fallback.get(app) ?? syncOn(app));
-  return [on, (next) => setSyncOn(app, next)];
+  const set = useCallback((next: boolean) => setSyncOn(app, next), [app]);
+  return [on, set];
 }
