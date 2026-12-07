@@ -77,6 +77,20 @@ export const loopbackRedirectUri = z
   );
 
 /**
+ * A phone app's own address (RFC 8252, section 7.1): its id reversed as the scheme. A phone can't
+ * keep a loopback address open while the browser is in front, so the browser comes back here.
+ */
+export const appRedirectUri = z
+  .string()
+  .regex(
+    /^com\.dwarsbit\.(?:outline|cursive|binder):\/callback$/,
+    "must be com.dwarsbit.<app>:/callback",
+  );
+
+/** Where a desktop or phone app's sign-in sends the browser back to. */
+export const desktopRedirectUri = z.union([loopbackRedirectUri, appRedirectUri]);
+
+/**
  * The Scholarkit apps: Polemic (LaTeX), Cursive (Markdown pages), Binder (research binders) and
  * Outline (course planning). Every list of apps below is this one.
  */
@@ -86,7 +100,7 @@ export type ScholarkitApp = z.infer<typeof scholarkitApp>;
 /** POST /api/desktop/authorize (browser session): body. */
 export const desktopAuthorizeRequest = z.object({
   codeChallenge,
-  redirectUri: loopbackRedirectUri,
+  redirectUri: desktopRedirectUri,
   state: z.string().min(16).max(200),
   /** The desktop app that asks (the sign-in page's client=…); Polemic when left out. */
   app: scholarkitApp.optional(),
@@ -101,7 +115,7 @@ export type DesktopAuthorizeResponse = z.infer<typeof desktopAuthorizeResponse>;
 export const desktopTokenRequest = z.object({
   code: z.string().min(1).max(200),
   codeVerifier,
-  redirectUri: loopbackRedirectUri,
+  redirectUri: desktopRedirectUri,
   /** Shown on the account page next to the session, e.g. the computer's name. */
   deviceName: z.string().trim().max(100).optional(),
 });
