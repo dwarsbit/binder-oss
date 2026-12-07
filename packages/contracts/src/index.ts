@@ -233,6 +233,23 @@ export const adminNewsResponse = z.object({
   ),
   /** Confirmed in the last 7 days. */
   lastWeek: z.number().int().nonnegative(),
+  /** Null when Brevo's list doesn't follow ours (its settings aren't set). */
+  brevo: z
+    .object({
+      /** The last nightly check that Brevo's list is the same; null before the first. */
+      lastSync: z
+        .object({
+          startedAt: z.string(),
+          /** Null while it runs, or when it stopped (see error). */
+          finishedAt: z.string().nullable(),
+          added: z.number().int().nonnegative(),
+          removed: z.number().int().nonnegative(),
+          left: z.number().int().nonnegative(),
+          error: z.string().nullable(),
+        })
+        .nullable(),
+    })
+    .nullable(),
 });
 export type AdminNewsResponse = z.infer<typeof adminNewsResponse>;
 
@@ -267,6 +284,11 @@ export const billingResponse = z.object({
   enabled: z.boolean(),
   /** True when this server offers Plus's student price at checkout. */
   studentPrice: z.boolean(),
+  /**
+   * False when the account email is a personal address (Gmail, Outlook, …), which can't get the
+   * student price. True on servers from before this field.
+   */
+  studentEmail: z.boolean().default(true),
   plan,
   /** A plan given by Polemic until a date, outside Stripe; null when none is running. */
   grant: z

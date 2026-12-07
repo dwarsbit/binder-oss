@@ -39,6 +39,8 @@ catalog:
 allowBuilds:
   "@sentry/cli": false
   esbuild: false
+  # Its postinstall fetches a fresh list from the network; the list it ships with is enough.
+  free-email-domains: false
   lefthook: false
   tesseract.js: false
 

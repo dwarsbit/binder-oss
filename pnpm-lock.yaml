@@ -6236,6 +6236,10 @@ packages:
       react-dom:
         optional: true
 
+  free-email-domains@1.16.26:
+    resolution: {integrity: sha512-O3lRX/NhkHh4GXbbQcu1UFJH8u8972GEeLRFrn0U5zWD0tecKzadEunFydPPk961ayjoah4P0S/vwx1bKWgEgg==}
+    engines: {node: '>= 18'}
+
   fresh@2.0.0:
     resolution: {integrity: sha512-Rx/WycZ60HOaqLKAi6cHRKKI7zxWbJ31MhntmtwMoaTeF7XFH9hhBp8vITaMidfljRQ6eYWCKkaTK+ykVJHP2A==}
     engines: {node: '>= 0.8'}
@@ -13999,6 +14003,8 @@ snapshots:
     optionalDependencies:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
+
+  free-email-domains@1.16.26: {}
 
   fresh@2.0.0: {}
 
