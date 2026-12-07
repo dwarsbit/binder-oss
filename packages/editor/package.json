@@ -69,6 +69,7 @@
     "./lib/project-doc": "./src/lib/project-doc.ts",
     "./lib/search": "./src/lib/search.ts",
     "./lib/sync": "./src/lib/sync.ts",
+    "./lib/sync-setting": "./src/lib/sync-setting.ts",
     "./lib/workspace": "./src/lib/workspace.tsx",
     "./references/apa": "./src/references/apa.ts",
     "./references/bibtex": "./src/references/bibtex.ts",
