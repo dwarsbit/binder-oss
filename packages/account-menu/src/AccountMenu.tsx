@@ -9,6 +9,7 @@ import {
   type MenuTranslator,
 } from "./format";
 import { planPath } from "./plans";
+import { SupportIcon, useContactSupport } from "./ContactSupport";
 import { UpgradeDialog } from "./UpgradeDialog";
 
 const ACTIVE: MenuTranslator = { t: activeT, tn: activeTn, formatNumber };
@@ -240,6 +241,8 @@ interface CardBodyProps {
   onUpgrade: () => void;
   onManage: () => void;
   onSignOut: () => Promise<void> | void;
+  /** Opens Contact support; there is no row without it (outside a SupportProvider). */
+  onSupport?: () => void;
   external: boolean;
   translator: MenuTranslator;
   /** "menuitem" in the avatar menu; plain buttons in the settings. */
@@ -261,6 +264,7 @@ function CardBody({
   onUpgrade,
   onManage,
   onSignOut,
+  onSupport,
   external,
   translator,
   itemRole,
@@ -340,6 +344,17 @@ function CardBody({
         <span className="account-menu-grow">{t("Manage account")}</span>
         {external && <ExternalIcon />}
       </button>
+      {onSupport && (
+        <button
+          type="button"
+          role={itemRole}
+          className="account-menu-item"
+          onClick={onSupport}
+        >
+          <SupportIcon />
+          <span className="account-menu-grow">{t("Contact support…")}</span>
+        </button>
+      )}
       <button
         type="button"
         role={itemRole}
@@ -385,6 +400,7 @@ export function AccountMenu({
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const menuId = useId();
+  const contactSupport = useContactSupport();
 
   useEffect(() => {
     if (!open) return;
@@ -507,6 +523,14 @@ export function AccountMenu({
               setOpen(false);
             }}
             onSignOut={onSignOut}
+            onSupport={
+              contactSupport
+                ? () => {
+                    setOpen(false);
+                    contactSupport();
+                  }
+                : undefined
+            }
             external={external}
             translator={translator}
             itemRole="menuitem"

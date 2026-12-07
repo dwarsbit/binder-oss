@@ -451,3 +451,219 @@
 .upgrade-dialog-compare:hover {
   text-decoration: underline;
 }
+
+/* The help button next to Settings, and its menu above it: the guide and Contact support. */
+.help-menu {
+  position: relative;
+  flex: none;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.help-menu-trigger {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+.help-menu-trigger:hover,
+.help-menu-trigger[aria-expanded="true"] {
+  background: var(--accent);
+  color: inherit;
+}
+.help-menu-trigger:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.help-menu-pop {
+  position: absolute;
+  z-index: 40;
+  bottom: calc(100% + 6px);
+  left: 0;
+  width: 15rem;
+  max-width: calc(100vw - 1rem);
+  padding: 4px;
+  border-radius: 8px;
+  background: var(--popover, var(--card));
+  color: var(--popover-foreground, var(--card-foreground));
+  box-shadow: var(--pop-shadow, 0 8px 24px oklch(0 0 0 / 12%), 0 0 0 1px var(--border));
+  text-align: left;
+}
+.help-menu[data-align="end"] .help-menu-pop {
+  right: 0;
+  left: auto;
+}
+.help-menu[data-align="side"] .help-menu-pop {
+  bottom: 0;
+  left: calc(100% + 8px);
+}
+.help-menu[data-align="side"] .help-menu-trigger {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+}
+
+/* Contact support: the upgrade dialog's frame, with a form. */
+.support-form {
+  display: grid;
+  gap: 14px;
+  padding: 24px;
+}
+.support-head {
+  margin-bottom: 2px;
+}
+.support-field {
+  display: grid;
+  gap: 6px;
+}
+.support-field > span:first-child {
+  font-weight: 550;
+}
+.support-field input,
+.support-field select,
+.support-field textarea {
+  width: 100%;
+  min-height: 32px;
+  padding: 6px 10px;
+  border: 1px solid var(--input, var(--border));
+  border-radius: 7px;
+  background: var(--background, var(--card));
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+}
+.support-field textarea {
+  min-height: 120px;
+  resize: vertical;
+  line-height: 1.5;
+}
+.support-field input:focus-visible,
+.support-field select:focus-visible,
+.support-field textarea:focus-visible {
+  border-color: var(--primary-fill, var(--primary));
+  outline: 2px solid
+    color-mix(in oklab, var(--primary-fill, var(--primary)) 25%, transparent);
+  outline-offset: 0;
+}
+.support-select {
+  position: relative;
+  display: block;
+}
+.support-select select {
+  padding-right: 32px;
+  appearance: none;
+  cursor: pointer;
+}
+.support-select-icon {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  color: var(--muted-foreground);
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+.support-check {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+}
+.support-check input {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--primary-fill, var(--primary));
+}
+.support-details {
+  display: grid;
+  gap: 6px;
+}
+.support-dialog .support-details-line {
+  padding: 6px 10px;
+  margin-left: 21px;
+  border-radius: 7px;
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.support-hint {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.support-dialog .support-problem {
+  color: var(--destructive, var(--warning));
+  font-weight: 500;
+}
+.support-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+.support-foot .support-hint {
+  flex: 1;
+  min-width: 0;
+}
+.support-button {
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--background, var(--card));
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.support-button:hover {
+  background: var(--accent);
+}
+.support-button[data-primary] {
+  border-color: var(--primary-edge, var(--primary-fill, var(--primary)));
+  background: var(--primary-fill, var(--primary));
+  color: var(--primary-foreground);
+}
+.support-button[data-primary]:hover {
+  opacity: 0.9;
+}
+.support-button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.support-button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.support-sent {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 32px 24px 24px;
+  text-align: center;
+}
+.support-sent p {
+  max-width: 22rem;
+  color: var(--muted-foreground);
+}
+.support-sent-icon {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  margin-bottom: 4px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--success, oklch(0.6 0.13 160)) 16%, transparent);
+  color: var(--success, oklch(0.55 0.13 160));
+}
+.support-sent .support-button {
+  margin-top: 8px;
+}
+.support-sent .upgrade-dialog-title {
+  padding-right: 0;
+}

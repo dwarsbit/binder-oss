@@ -1,4 +1,8 @@
-import { UpgradeProvider } from "@scholarkit/account-menu";
+import {
+  SupportProvider,
+  systemDetails,
+  UpgradeProvider,
+} from "@scholarkit/account-menu";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import App from "@/App";
 import {
@@ -399,11 +403,19 @@ export function Web() {
   const id = ADDRESS.idIn(path);
   return (
     <UpgradeProvider onUpgrade={(page) => window.location.assign(page)}>
-      {id ? (
-        <OpenBinder key={id} id={id} account={account} />
-      ) : (
-        <NewBinder account={account} />
-      )}
+      <SupportProvider
+        app="binder"
+        account={account}
+        plan={account.plan}
+        details={systemDetails(__APP_VERSION__, "web")}
+        send={(message) => server.contactSupport(message)}
+      >
+        {id ? (
+          <OpenBinder key={id} id={id} account={account} />
+        ) : (
+          <NewBinder account={account} />
+        )}
+      </SupportProvider>
     </UpgradeProvider>
   );
 }

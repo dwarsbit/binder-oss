@@ -13,6 +13,7 @@ import {
   Tag,
 } from "lucide-react";
 import { useRef, useState } from "react";
+import { HelpMenu } from "@scholarkit/account-menu";
 import { cn } from "@scholarkit/editor/lib/cn";
 import { dragWindow } from "@scholarkit/editor/lib/platform";
 import { startPointerDrag } from "@scholarkit/editor/lib/pointer-drag";
@@ -580,11 +581,21 @@ export function Sidebar(props: SidebarProps) {
 
       <div className="flex-none border-t pt-1">
         {props.assistantStatus}
-        <NavRow
-          icon={<Settings className={ICON} aria-hidden />}
-          label={t("Settings")}
-          onClick={props.onSettings}
-        />
+        <div className="flex items-center gap-1">
+          <div className="min-w-0 flex-1">
+            <NavRow
+              icon={<Settings className={ICON} aria-hidden />}
+              label={t("Settings")}
+              onClick={props.onSettings}
+            />
+          </div>
+          <HelpMenu
+            guide={{
+              label: t("Binder on scholarkit.app"),
+              url: "https://scholarkit.app/binder",
+            }}
+          />
+        </div>
       </div>
       <Resizer width={props.width} onResize={props.onResize} />
     </aside>

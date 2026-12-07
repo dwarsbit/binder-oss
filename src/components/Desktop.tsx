@@ -1,4 +1,9 @@
-import { UpgradeProvider } from "@scholarkit/account-menu";
+import {
+  SupportProvider,
+  systemDetails,
+  UpgradeProvider,
+} from "@scholarkit/account-menu";
+import { contactSupportSignedOut } from "@scholarkit/editor/lib/account";
 import { folderMemoryId, memoryAt } from "@scholarkit/editor/lib/memory";
 import { invoke } from "@tauri-apps/api/core";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -553,52 +558,65 @@ export function Desktop() {
       onUpgrade={signedIn ? openAccountPage : null}
       openLink={openExternal}
     >
-      <App
-        onPlans={() => openAccountPage("/account#plan")}
-        key={session.id}
-        store={session.appStore}
-        onSwitchBinder={closeBinder}
-        onRenameBinder={renameBinder}
-        status={status}
-        account={accountMenu("header")}
-        accountSettings={signedIn === null ? undefined : accountMenu("settings")}
-        share={<People people={others} onShare={share} />}
-        readOnly={reader ? { owner: info.owner.name } : undefined}
-        me={account?.name}
-        shared={others.length > 0}
-      />
-      {accountDialog}
-      {sharing === "link" && (
-        <ConfirmDialog
-          title={t("Sync this binder first?")}
-          body={t(
-            "To share a binder, it syncs with your Scholarkit account, so the people you invite can open it. Files over 50 MB stay on this computer.",
-          )}
-          confirmLabel={t("Sync and share")}
-          tone="go"
-          onConfirm={() =>
-            void link().then(
-              () => setSharing("dialog"),
-              () => setSharing(null),
-            )
-          }
-          onCancel={() => setSharing(null)}
+      <SupportProvider
+        app="binder"
+        account={signedIn ? account : null}
+        plan={account?.plan}
+        details={systemDetails(__APP_VERSION__, "desktop")}
+        send={async (message) =>
+          signedIn
+            ? server.contactSupport(message)
+            : contactSupportSignedOut(await invoke<string>("account_server"), message)
+        }
+        openLink={openExternal}
+      >
+        <App
+          onPlans={() => openAccountPage("/account#plan")}
+          key={session.id}
+          store={session.appStore}
+          onSwitchBinder={closeBinder}
+          onRenameBinder={renameBinder}
+          status={status}
+          account={accountMenu("header")}
+          accountSettings={signedIn === null ? undefined : accountMenu("settings")}
+          share={<People people={others} onShare={share} />}
+          readOnly={reader ? { owner: info.owner.name } : undefined}
+          me={account?.name}
+          shared={others.length > 0}
         />
-      )}
-      {sharing === "dialog" && info && account && (
-        <ShareDialog
-          shared="binder"
-          server={server}
-          project={info}
-          me={account}
-          onLeft={() => void leave()}
-          openPlans={() => openAccountPage("/account#plan")}
-          onClose={() => {
-            setSharing(null);
-            reload();
-          }}
-        />
-      )}
+        {accountDialog}
+        {sharing === "link" && (
+          <ConfirmDialog
+            title={t("Sync this binder first?")}
+            body={t(
+              "To share a binder, it syncs with your Scholarkit account, so the people you invite can open it. Files over 50 MB stay on this computer.",
+            )}
+            confirmLabel={t("Sync and share")}
+            tone="go"
+            onConfirm={() =>
+              void link().then(
+                () => setSharing("dialog"),
+                () => setSharing(null),
+              )
+            }
+            onCancel={() => setSharing(null)}
+          />
+        )}
+        {sharing === "dialog" && info && account && (
+          <ShareDialog
+            shared="binder"
+            server={server}
+            project={info}
+            me={account}
+            onLeft={() => void leave()}
+            openPlans={() => openAccountPage("/account#plan")}
+            onClose={() => {
+              setSharing(null);
+              reload();
+            }}
+          />
+        )}
+      </SupportProvider>
     </UpgradeProvider>
   );
 }

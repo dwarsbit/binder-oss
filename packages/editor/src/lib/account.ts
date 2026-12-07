@@ -191,6 +191,14 @@ export class AccountServer {
   }
 
   /**
+   * Sends a message to Scholarkit support (POST /api/support): from the account when signed in,
+   * else with the address in it. Throws a ServerError with the message to show.
+   */
+  async contactSupport(message: object): Promise<void> {
+    await this.call("POST", "/api/support", { json: message });
+  }
+
+  /**
    * Looks a work up by its DOI, ISBN, arXiv or PubMed ID on the server,
    * which asks Crossref, DataCite, Open Library or PubMed. Null when
    * there is no such work; signed in only.
@@ -559,3 +567,31 @@ export const browserSaveFile: SaveFile = async (path, name) => {
   link.click();
   link.remove();
 };
+
+/**
+ * Sends a message to Scholarkit support from a desktop app nobody is signed in to: straight from
+ * the window, without the account's token, to `server` (the app's account server).
+ */
+export async function contactSupportSignedOut(
+  server: string,
+  message: object,
+): Promise<void> {
+  await new AccountServer(async (method, path, body) => {
+    let response: Response;
+    try {
+      response = await fetch(`${server}${path}`, {
+        method,
+        credentials: "omit",
+        headers: { "content-type": "application/json" },
+        body: body && "json" in body ? JSON.stringify(body.json) : undefined,
+      });
+    } catch {
+      throw new ServerError(
+        0,
+        "offline",
+        t("The server can't be reached. Check your connection."),
+      );
+    }
+    return { status: response.status, body: await response.text() };
+  }, "cursive").contactSupport(message);
+}

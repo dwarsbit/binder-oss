@@ -47,3 +47,19 @@ export {
   paperSearchOffer,
   sharingOffer,
 } from "./offers";
+export {
+  ContactSupportDialog,
+  detailsLine,
+  HelpMenu,
+  SUPPORT_MESSAGE_MAX,
+  SupportIcon,
+  SupportProvider,
+  systemDetails,
+  useContactSupport,
+  type ContactSupportProps,
+  type HelpMenuProps,
+  type SupportApp,
+  type SupportDetails,
+  type SupportMessage,
+  type SupportTopic,
+} from "./ContactSupport";

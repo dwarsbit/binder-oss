@@ -214,6 +214,56 @@ export const newsSubscribeRequest = z.object({
 });
 export type NewsSubscribeRequest = z.infer<typeof newsSubscribeRequest>;
 
+/** What a support message is about, as the Contact support form offers it. */
+export const supportTopic = z.enum([
+  "question",
+  "problem",
+  "billing",
+  "privacy",
+  "idea",
+]);
+export type SupportTopic = z.infer<typeof supportTopic>;
+
+/** Where a support message was sent from: an app, the account pages or the website. */
+export const supportSource = z.enum([
+  "polemic",
+  "cursive",
+  "binder",
+  "outline",
+  "account",
+  "website",
+]);
+export type SupportSource = z.infer<typeof supportSource>;
+
+/** The longest support message, in characters. */
+export const SUPPORT_MESSAGE_MAX = 5000;
+
+/**
+ * POST /api/support: a message for Scholarkit support. email is the reply address when nobody
+ * is signed in; a signed-in sender's account address is used instead. details is left out
+ * when the sender turned "Include details about the app" off. website is a field people don't
+ * see: a bot that fills it in gets the usual answer, and nothing is sent.
+ */
+export const supportRequest = z.object({
+  email: z.string().trim().toLowerCase().pipe(z.email().max(254)).optional(),
+  topic: supportTopic,
+  message: z.string().trim().min(1).max(SUPPORT_MESSAGE_MAX),
+  app: supportSource,
+  details: z
+    .object({
+      version: z.string().trim().max(40).optional(),
+      platform: z.enum(["desktop", "web"]).optional(),
+      /** Such as "macOS 15.1" or "Windows 11". */
+      os: z.string().trim().max(80).optional(),
+      /** In the browser only, such as "Firefox 147". */
+      browser: z.string().trim().max(60).optional(),
+    })
+    .nullable()
+    .optional(),
+  website: z.string().max(200).optional(),
+});
+export type SupportRequest = z.infer<typeof supportRequest>;
+
 /** POST /api/news/confirm and /api/news/leave: the token from the link in the email. */
 export const newsTokenRequest = z.object({ token: z.string().min(16).max(128) });
 export type NewsTokenRequest = z.infer<typeof newsTokenRequest>;
