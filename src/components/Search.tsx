@@ -5,169 +5,35 @@ import {
   ChevronRight,
   ChevronUp,
   FileText,
-  Search as SearchIcon,
+  Globe,
+  Layers,
+  Lightbulb,
   X,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   findTarget,
   onFindTarget,
   type FindQuery,
   type FindState,
 } from "@scholarkit/editor/lib/find";
-import { searchProject, type SearchResult } from "@scholarkit/editor/lib/search";
+import type { SearchGroup } from "@scholarkit/editor/lib/search-engine";
 import { cn } from "@scholarkit/editor/lib/cn";
 import { t, tn } from "@scholarkit/i18n";
 
-/**
- * Search across the binder's items: titles, details and notes, and the
- * text of their files by page, case and accents aside. Choosing a result
- * opens the item, or its file in the reader, on what was searched.
- */
-export function SearchDialog({
-  pages,
-  initial = "",
-  onOpen,
-  onClose,
-}: {
-  pages: Record<string, string>;
-  initial?: string;
-  onOpen: (path: string, query: string) => void;
-  onClose: () => void;
-}) {
-  const ref = useRef<HTMLDialogElement>(null);
-  const list = useRef<HTMLDivElement>(null);
-  const [query, setQuery] = useState(initial);
-  const [selected, setSelected] = useState(0);
-  const results = useMemo(() => searchProject(pages, query), [pages, query]);
-  const index = Math.min(selected, Math.max(0, results.length - 1));
-
-  useEffect(() => {
-    const dialog = ref.current;
-    if (dialog && !dialog.open) dialog.showModal();
-  }, []);
-  useEffect(() => {
-    list.current
-      ?.querySelector('[aria-selected="true"]')
-      ?.scrollIntoView({ block: "nearest" });
-  }, [index, query]);
-
-  const pick = (result: SearchResult) => onOpen(result.path, query.trim());
-
-  return (
-    <dialog
-      ref={ref}
-      className="confirm search-dialog"
-      aria-label={t("Search the binder")}
-      onCancel={(event) => {
-        event.preventDefault();
-        onClose();
-      }}
-      onClick={(event) => {
-        if (event.target === ref.current) onClose();
-      }}
-    >
-      <div className="flex h-11 items-center gap-2 border-b px-3">
-        <SearchIcon className="size-4 flex-none text-muted-foreground" aria-hidden />
-        <input
-          autoFocus
-          value={query}
-          className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none"
-          placeholder={t("reading on screen")}
-          aria-label={t("Search the binder")}
-          role="combobox"
-          aria-expanded={results.length > 0}
-          aria-controls="search-results"
-          onChange={(event) => {
-            setQuery(event.target.value);
-            setSelected(0);
-          }}
-          onKeyDown={(event) => {
-            if (event.key === "ArrowDown" && results.length) {
-              event.preventDefault();
-              setSelected((index + 1) % results.length);
-            } else if (event.key === "ArrowUp" && results.length) {
-              event.preventDefault();
-              setSelected((index + results.length - 1) % results.length);
-            } else if (event.key === "Enter" && results[index]) {
-              event.preventDefault();
-              pick(results[index]);
-            }
-          }}
-        />
-      </div>
-      <div
-        ref={list}
-        id="search-results"
-        role="listbox"
-        aria-label={t("Items")}
-        className="max-h-[min(26rem,60vh)] overflow-y-auto p-1"
-      >
-        {query.trim() && results.length === 0 && (
-          <p className="px-3 py-3 text-[13px] text-muted-foreground">
-            {t("No items match “{query}”", { query: query.trim() })}
-          </p>
-        )}
-        {!query.trim() && (
-          <p className="px-3 py-3 text-[13px] text-muted-foreground">
-            {t(
-              "Search the titles, details and notes of every item, and the text of its PDF or kept page.",
-            )}
-          </p>
-        )}
-        {results.map((result, at) => {
-          return (
-            <button
-              key={result.path}
-              type="button"
-              role="option"
-              aria-selected={at === index}
-              className={cn(
-                "flex w-full flex-col gap-0.5 rounded-md px-2.5 py-1.5 text-left",
-                at === index && "bg-accent",
-              )}
-              onMouseEnter={() => setSelected(at)}
-              onClick={() => pick(result)}
-            >
-              <span className="flex w-full items-center gap-2 text-[13px] font-medium">
-                {result.path.includes("#page=") ? (
-                  <BookOpenText
-                    className="size-3.5 flex-none text-muted-foreground"
-                    aria-hidden
-                  />
-                ) : (
-                  <FileText
-                    className="size-3.5 flex-none text-muted-foreground"
-                    aria-hidden
-                  />
-                )}
-                <span className="min-w-0 flex-1 truncate">{result.title}</span>
-                {result.count > 1 && (
-                  <span className="flex-none text-2xs font-normal text-muted-foreground tabular-nums">
-                    {tn(result.count, "{count} match", "{count} matches")}
-                  </span>
-                )}
-              </span>
-              {result.excerpts.map((excerpt, line) => (
-                <span
-                  key={line}
-                  className="block truncate pl-5.5 text-xs text-muted-foreground"
-                >
-                  {excerpt.before}
-                  <mark className="search-hit">{excerpt.match}</mark>
-                  {excerpt.after}
-                </span>
-              ))}
-            </button>
-          );
-        })}
-      </div>
-      <div className="flex justify-between border-t px-3 py-1.5 text-2xs text-muted-foreground">
-        <span>{t("↑↓ to choose, ↵ to open")}</span>
-        <span>{t("Esc to close")}</span>
-      </div>
-    </dialog>
-  );
+/** The icon before a search result: a source, a note, a thought or a topic. */
+export function SearchIconOf({ group }: { group: SearchGroup }) {
+  const Icon =
+    group.scope === "topics"
+      ? Layers
+      : group.kind === "thought"
+        ? Lightbulb
+        : group.kind === "note"
+          ? FileText
+          : group.kind === "webpage"
+            ? Globe
+            : BookOpenText;
+  return <Icon className="size-3.5 flex-none text-muted-foreground" aria-hidden />;
 }
 
 const ICON_BUTTON =

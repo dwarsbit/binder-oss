@@ -1517,8 +1517,8 @@
   background: oklch(72% 0.15 70 / 55%);
 }
 .confirm.search-dialog {
-  width: min(36rem, calc(100vw - 2rem));
-  margin-top: 12vh;
+  width: min(44rem, calc(100vw - 2rem));
+  margin-top: 10vh;
 }
 .search-hit {
   border-radius: 2px;

@@ -22,7 +22,13 @@ import { ExportDialog } from "@/components/ExportDialog";
 import { Board, ItemList } from "@/components/ItemList";
 import { ItemView } from "@/components/ItemView";
 import { Reader, type ReaderTarget } from "@/components/Reader";
-import { FindBar, SearchDialog } from "@/components/Search";
+import { FindBar, SearchIconOf } from "@/components/Search";
+import {
+  SearchDialog,
+  type SearchFilterOptions,
+} from "@scholarkit/editor/components/SearchDialog";
+import { MemorySearch } from "@scholarkit/editor/lib/memory-search";
+import { searchEntries } from "@/lib/search-entries";
 import { SettingsDialog } from "@/components/SettingsDialog";
 import { Mark } from "@/components/Mark";
 import { AppLoading } from "@scholarkit/editor/components/AppShell";
@@ -116,6 +122,10 @@ import {
   zoteroKeyOf,
   zoteroLink,
   isOwnWriting,
+  KINDS,
+  kindLabel,
+  STATUSES,
+  statusLabel,
   type Item,
   type ItemChanges,
   type NewItem,
@@ -125,7 +135,6 @@ import {
   inView,
   itemOfReference,
   sameWork,
-  searchablePages,
   titleOfUrl,
   urlOf,
   viewCounts,
@@ -160,7 +169,6 @@ import {
   isEpub,
   isPaged,
   isReadable,
-  normalize,
   readText,
   updateIndex,
   type TextIndex,
@@ -2051,29 +2059,42 @@ export default function App({
     }),
     [pageList, index, selected, fileSet, filesVersion, store],
   );
-  const searchPages = useMemo(() => {
-    if (!project) return {};
-    const found = searchablePages(project);
-    for (const entry of items) {
-      const text = entry.file ? textIndex?.[entry.file] : undefined;
-      if (!text || !entry.file) continue;
-      const paged = isPaged(entry.file);
-      const epub = isEpub(entry.file);
-      text.pages.forEach((words, at) => {
-        if (!words.trim()) return;
-        found[`${entry.path}#page=${at + 1}`] = writePage({
-          title: epub
-            ? t("{title}, ch. {chapter}", { title: entry.title, chapter: at + 1 })
-            : paged
-              ? t("{title}, p. {page}", { title: entry.title, page: at + 1 })
-              : t("{title}, kept page", { title: entry.title }),
-          properties: "",
-          markdown: `${normalize(words)}\n`,
-        });
-      });
-    }
-    return found;
-  }, [project, items, textIndex]);
+  // Search: the binder as entries, in an index kept in memory.
+  const searchFilters = useMemo<SearchFilterOptions>(
+    () => ({
+      kinds: [
+        { value: "", label: t("Any kind") },
+        ...KINDS.map((kind) => ({ value: kind.id, label: kindLabel(kind.id) })),
+      ],
+      statuses: [
+        { value: "", label: t("Any status") },
+        ...STATUSES.map((status) => ({
+          value: status.id,
+          label: statusLabel(status.id),
+        })),
+      ],
+      tags: [...new Set(items.flatMap((entry) => entry.tags))].sort((a, b) =>
+        a.localeCompare(b),
+      ),
+      years: items.some((entry) => entry.year),
+    }),
+    [items],
+  );
+  const searchEngine = useMemo(() => new MemorySearch(), []);
+  const [searchVersion, setSearchVersion] = useState(0);
+  const searchEntriesNow = useMemo(
+    () => (project ? searchEntries(project, textIndex) : []),
+    [project, textIndex],
+  );
+  useEffect(() => {
+    let current = true;
+    void searchEngine.set(searchEntriesNow).then(() => {
+      if (current) setSearchVersion((version) => version + 1);
+    });
+    return () => {
+      current = false;
+    };
+  }, [searchEngine, searchEntriesNow]);
 
   // The text of every PDF and kept page, for search: read in the background.
   const readable = useMemo(() => (files ?? []).filter(isReadable), [files]);
@@ -2996,17 +3017,51 @@ export default function App({
       )}
       {searching !== null && (
         <SearchDialog
-          pages={searchPages}
+          engine={searchEngine}
+          version={searchVersion}
           initial={searching}
+          label={t("Search the binder")}
+          placeholder={t("reading on screen")}
+          hint={t(
+            "Search the titles, details and notes of every item, its highlights, topics, and the text of its PDF, EPUB or kept page. Words in any order.",
+          )}
+          none={(query) => t("No items match “{query}”", { query })}
+          scopes={["sources", "notes", "highlights", "topics"]}
+          filters={searchFilters}
+          status={
+            readable.length > Object.keys(textIndex ?? {}).length
+              ? t("Reading the text of {done} of {count} files…", {
+                  done: Object.keys(textIndex ?? {}).length,
+                  count: readable.length,
+                })
+              : undefined
+          }
+          iconOf={(group) => <SearchIconOf group={group} />}
           onClose={() => setSearching(null)}
-          onOpen={(path, query) => {
+          onOpen={(group, hit, query) => {
             setSearching(null);
-            const inFile = /^(.*)#page=(\d+)$/.exec(path);
-            if (inFile) {
-              const page = Number(inFile[2]);
-              const found = items.find((entry) => entry.path === inFile[1]);
-              readSource(inFile[1], {
-                page: found?.file && isPaged(found.file) ? page : null,
+            const place = hit?.place ?? { kind: "details" as const };
+            if (place.kind === "topic") {
+              setReading(null);
+              showView({ kind: "topic", name: place.name });
+              return;
+            }
+            if (place.kind === "highlight") {
+              readSource(group.item, {
+                page: place.n,
+                highlight: place.id,
+                find: null,
+                passage: null,
+              });
+              return;
+            }
+            if (
+              place.kind === "page" ||
+              place.kind === "chapter" ||
+              place.kind === "webpage"
+            ) {
+              readSource(group.item, {
+                page: place.kind === "webpage" ? null : place.n,
                 highlight: null,
                 find: query,
                 passage: null,
@@ -3014,7 +3069,7 @@ export default function App({
               return;
             }
             setReading(null);
-            showItem(path);
+            showItem(group.item);
             requestAnimationFrame(() => openFind(query));
           }}
         />

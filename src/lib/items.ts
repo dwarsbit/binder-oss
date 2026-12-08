@@ -1,13 +1,7 @@
 import type { Reference, ReferenceType } from "@scholarkit/editor/references/reference";
 import type { FoundWork, Lookup } from "@scholarkit/editor/references/lookup";
-import { writePage } from "@scholarkit/editor/lib/page-file";
-import type { Project } from "@scholarkit/editor/lib/paths";
 import {
-  BINDER_FILE,
   isOwnWriting,
-  itemsOf,
-  kindLabel,
-  statusLabel,
   type Item,
   type Kind,
   type NewItem,
@@ -185,39 +179,4 @@ export function urlOf(text: string): string | null {
   } catch {
     return null;
   }
-}
-
-/**
- * The binder's items as pages for the search: each item's details go
- * on a line before its notes, so a search finds an author, a journal,
- * a DOI or a tag as well as a word in the notes.
- */
-export function searchablePages(project: Project): Record<string, string> {
-  const pages: Record<string, string> = {};
-  for (const item of itemsOf(project)) {
-    const details = [
-      item.authors.join("; "),
-      item.year,
-      item.publishedIn,
-      item.publisher,
-      item.doi,
-      item.isbn,
-      item.arxiv,
-      item.pmid,
-      item.url,
-      kindLabel(item.kind),
-      item.status ? statusLabel(item.status) : "",
-      item.tags.join(", "),
-      item.topics.join(", "),
-    ]
-      .filter(Boolean)
-      .join(" · ");
-    pages[item.path] = writePage({
-      title: item.title,
-      properties: "",
-      markdown: `${details}\n\n${item.markdown}`,
-    });
-  }
-  delete pages[BINDER_FILE];
-  return pages;
 }
