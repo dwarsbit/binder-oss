@@ -5,7 +5,7 @@
 # its own Caddy, on the account app's origin. Build from the repository root:
 #   docker build -f apps/binder/docker/web/Dockerfile .
 
-FROM node:26-alpine AS build
+FROM node:26-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS build
 # Node 25 and later ship without Corepack: install the pnpm that package.json names.
 RUN --mount=type=bind,source=package.json,target=/tmp/package.json \
   npm install --global "$(node -p "require('/tmp/package.json').packageManager")" \
@@ -55,7 +55,7 @@ RUN --mount=type=secret,id=sentry_auth_token,env=SENTRY_AUTH_TOKEN \
 # Tesseract's language files, for recognizing the text of scanned PDFs (src/lib/ocr.ts): the
 # "fast" models, from a fixed commit, checked against tessdata.sha256. The desktop app fetches
 # them from here too.
-FROM alpine:3.24 AS tessdata
+FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS tessdata
 ARG TESSDATA_COMMIT=87416418657359cb625c412a48b6e1d6d41c29bd
 WORKDIR /tessdata
 COPY apps/binder/docker/web/tessdata.sha256 ./
@@ -66,7 +66,7 @@ RUN apk add --no-cache curl \
  && sha256sum -c tessdata.sha256 \
  && rm tessdata.sha256
 
-FROM caddy:2-alpine
+FROM caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
 COPY apps/binder/docker/web/Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /repo/apps/binder/dist-web /srv/binder
 COPY --from=tessdata /tessdata /srv/binder/tessdata

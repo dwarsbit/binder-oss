@@ -45,8 +45,26 @@ allowBuilds:
   tesseract.js: false
 
 # Versions forced past a security advisory where a dependency pins an older one: vitest picks
-# happy-dom as an optional peer, and serve pins compression. Drop an entry once the dependency
-# asks for the fixed version itself.
+# happy-dom as an optional peer, serve pins compression, pptxgenjs image-size, eslint
+# cross-spawn, happy-dom ws, typescript-eslint minimatch, Sentry's build plugin glob and
+# drizzle-kit's old loader esbuild. Drop an entry once the dependency asks for the fixed version
+# itself. Left alone: zod 3 in the shadcn CLI (Polemic's dev tools; shadcn needs zod 3's API and
+# never runs in a build or the app).
 overrides:
   happy-dom: ^21.0.4
   compression: ^1.8.2
+  image-size@<2.0.3: ^2.3.0
+  cross-spawn@<7.1.1: ^7.1.2
+  ws@>=8 <8.23.0: ^8.23.1
+  minimatch@>=7 <11.0.10: ^11.0.11
+  glob@>=13.0.5 <14.0.6: ^14.0.6
+  "@esbuild-kit/core-utils>esbuild": ^0.25.12
+
+# Advisories pnpm audit leaves out, each for a reason above.
+auditConfig:
+  ignoreGhsas:
+    # zod 3 in the shadcn CLI.
+    - GHSA-mrhx-c7xc-m3w5
+
+minimumReleaseAgeExclude:
+  - minimatch@11.0.11
