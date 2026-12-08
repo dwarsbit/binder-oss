@@ -2,6 +2,7 @@
 
 ## 0.13.1 (unreleased)
 
+- The desktop app reads only the BibTeX files you add under **Settings**, **Sources**, **BibTeX files**, and no longer follows a link from one of them to another file. A file you added before this version says it can't be read: click the arrows next to it and choose the file again, once.
 - An invite to a shared project now works only for the email address it was sent to. Signed in with another account, the invite page says whose invite it is and lets you switch accounts, so a link forwarded by mistake opens nothing.
 
 ## 0.13.0 (2026-12-07)

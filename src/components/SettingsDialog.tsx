@@ -2,7 +2,7 @@ import { languageCodes } from "@/lib/languages";
 import { Mark } from "./Mark";
 import { assistantIntro } from "./AssistantSettings";
 import { BinderSources } from "@scholarkit/editor/components/BinderSources";
-import { open } from "@tauri-apps/plugin-dialog";
+import { invoke } from "@tauri-apps/api/core";
 import type { OpenAlexKeyStore } from "@/lib/store";
 import { PaperSearchSettings } from "./PaperSearchSettings";
 import {
@@ -529,6 +529,8 @@ function BibFiles() {
   );
   const [counts, setCounts] = useState<Record<string, string>>({});
   const [problem, setProblem] = useState<string | null>(null);
+  /** Files the desktop app couldn't read: refreshing one picks it again. */
+  const [unread, setUnread] = useState<Record<string, boolean>>({});
   const input = useRef<HTMLInputElement>(null);
   const replacing = useRef<BibSource | null>(null);
 
@@ -539,7 +541,9 @@ function BibFiles() {
         ...prev,
         [file.id]: tn(refs.length, "{count} work", "{count} works"),
       }));
+      setUnread((prev) => ({ ...prev, [file.id]: false }));
     } catch (error) {
+      setUnread((prev) => ({ ...prev, [file.id]: true }));
       setCounts((prev) => ({
         ...prev,
         [file.id]: error instanceof Error ? error.message : String(error),
@@ -554,14 +558,31 @@ function BibFiles() {
     return () => clearTimeout(timer);
   }, [files, count]);
 
+  const pick = async (): Promise<string | null> => {
+    try {
+      return await invoke<string | null>("bibtex_pick");
+    } catch (error) {
+      setProblem(error instanceof Error ? error.message : String(error));
+      return null;
+    }
+  };
+
+  /** Picks a file again, for one the app may no longer read. */
+  const pickAgain = async (file: BibSource) => {
+    setProblem(null);
+    const picked = await pick();
+    if (!picked) return;
+    const next = { ...file, name: fileNameOf(picked), path: picked };
+    await saveSource(next);
+    void count(next);
+  };
+
   const add = async () => {
     setProblem(null);
     if (isDesktop) {
-      const picked = await open({
-        title: t("Add a BibTeX file"),
-        filters: [{ name: "BibTeX", extensions: ["bib"] }],
-      });
-      if (typeof picked !== "string") return;
+      // The desktop app reads only files picked in its own dialog.
+      const picked = await pick();
+      if (!picked) return;
       await saveSource({
         id: crypto.randomUUID(),
         kind: "bibtex",
@@ -627,16 +648,23 @@ function BibFiles() {
                 type="button"
                 className={ICON}
                 title={
-                  isDesktop
-                    ? t("Read the file again")
-                    : t("Replace with a newer copy of the file")
+                  !isDesktop
+                    ? t("Replace with a newer copy of the file")
+                    : unread[file.id]
+                      ? t("Choose the file again")
+                      : t("Read the file again")
                 }
                 aria-label={
-                  isDesktop ? t("Read the file again") : t("Replace the file")
+                  !isDesktop
+                    ? t("Replace the file")
+                    : unread[file.id]
+                      ? t("Choose the file again")
+                      : t("Read the file again")
                 }
                 onClick={() => {
                   if (isDesktop) {
-                    void count(file);
+                    if (unread[file.id]) void pickAgain(file);
+                    else void count(file);
                   } else {
                     replacing.current = file;
                     input.current?.click();

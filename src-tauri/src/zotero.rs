@@ -176,26 +176,97 @@ fn is_bib(path: &std::path::Path) -> bool {
         .is_some_and(|ext| ext.eq_ignore_ascii_case("bib"))
 }
 
-/// The text of a BibTeX file the reader picked in Settings. It is read
-/// again on each search, so a file a reference manager keeps exporting
-/// stays current. Only `.bib` files are read.
+/// The BibTeX files the reader picked in Settings, kept on this side: the
+/// page names a file to read, but only the system's file dialog adds one.
+fn picked_file(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
+    use tauri::Manager;
+    Ok(app
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())?
+        .join("bib-files.json"))
+}
+
+fn picked(app: &tauri::AppHandle) -> Vec<std::path::PathBuf> {
+    picked_file(app)
+        .ok()
+        .and_then(|file| std::fs::read(file).ok())
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .unwrap_or_default()
+}
+
+/// Asks for a BibTeX file in the system's file dialog and remembers it, so
+/// `bibtex_read` will read it. Gives its path, or nothing when the reader
+/// cancels.
 #[tauri::command]
-pub fn bibtex_read(path: String) -> Result<String, String> {
+pub async fn bibtex_pick(app: tauri::AppHandle) -> Result<Option<String>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let Some(chosen) = app
+        .dialog()
+        .file()
+        .set_title("Add a BibTeX file")
+        .add_filter("BibTeX", &["bib"])
+        .blocking_pick_file()
+    else {
+        return Ok(None);
+    };
+    let path = chosen
+        .into_path()
+        .map_err(|_| "Binder can't read a file from there.".to_string())?;
+    if !is_bib(&path) {
+        return Err("Only a .bib file can be read.".into());
+    }
+    // Kept as the file it is in the end, links resolved.
+    let real = std::fs::canonicalize(&path).map_err(|e| e.to_string())?;
+    let mut known = picked(&app);
+    if !known.contains(&real) {
+        known.push(real);
+        let file = picked_file(&app)?;
+        if let Some(dir) = file.parent() {
+            std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+        }
+        let json = serde_json::to_vec(&known).map_err(|e| e.to_string())?;
+        std::fs::write(file, json).map_err(|e| e.to_string())?;
+    }
+    Ok(Some(path.display().to_string()))
+}
+
+/// What a picked BibTeX file holds. A path that doesn't lead to a file
+/// picked in Settings, a link included, is refused: the page can only name
+/// files the reader chose.
+fn read_picked(known: &[std::path::PathBuf], path: &str) -> Result<String, String> {
     let path = std::path::PathBuf::from(path);
     if !path.is_absolute() || !is_bib(&path) {
         return Err("Only a .bib file can be read.".into());
     }
-    let meta = std::fs::metadata(&path).map_err(|_| {
+    let gone = || {
         format!(
             "{} is gone. Pick the file again in Settings.",
             path.display()
         )
-    })?;
+    };
+    let meta = std::fs::symlink_metadata(&path).map_err(|_| gone())?;
+    let real = std::fs::canonicalize(&path).map_err(|_| gone())?;
+    if meta.file_type().is_symlink() || !known.contains(&real) {
+        return Err(NOT_PICKED.into());
+    }
     if !meta.is_file() || meta.len() > BIB_LIMIT {
         return Err("This file is too large to read.".into());
     }
-    let bytes = std::fs::read(&path).map_err(|e| e.to_string())?;
+    let bytes = std::fs::read(&real).map_err(|e| e.to_string())?;
     Ok(String::from_utf8_lossy(&bytes).into_owned())
+}
+
+/// Why a file isn't read: it wasn't picked in Settings with this version.
+pub const NOT_PICKED: &str =
+    "Choose this file again with the arrows next to it: Binder reads only files you pick in Settings.";
+
+/// The text of a BibTeX file the reader picked in Settings. It is read
+/// again on each search, so a file a reference manager keeps exporting
+/// stays current.
+#[tauri::command]
+pub fn bibtex_read(app: tauri::AppHandle, path: String) -> Result<String, String> {
+    read_picked(&picked(&app), &path)
 }
 
 #[cfg(test)]
@@ -232,19 +303,29 @@ mod tests {
     }
 
     #[test]
-    fn reads_only_bib_files() {
+    fn reads_only_picked_bib_files() {
         let dir = std::env::temp_dir().join(format!("binder-bib-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let bib = dir.join("library.bib");
         std::fs::write(&bib, "@book{a, title = {A}}").unwrap();
-        let other = dir.join("notes.txt");
-        std::fs::write(&other, "secret").unwrap();
-        assert_eq!(
-            bibtex_read(bib.display().to_string()).unwrap(),
-            "@book{a, title = {A}}"
-        );
-        assert!(bibtex_read(other.display().to_string()).is_err());
-        assert!(bibtex_read("library.bib".into()).is_err());
+        let other = dir.join("other.bib");
+        std::fs::write(&other, "@book{b, title = {B}}").unwrap();
+        let notes = dir.join("notes.txt");
+        std::fs::write(&notes, "secret").unwrap();
+        let real = |path: &std::path::Path| std::fs::canonicalize(path).unwrap();
+        let known = vec![real(&bib), real(&notes)];
+        let read = |path: &std::path::Path| read_picked(&known, &path.display().to_string());
+        assert_eq!(read(&bib).unwrap(), "@book{a, title = {A}}");
+        assert_eq!(read(&other).unwrap_err(), NOT_PICKED);
+        assert!(read(&notes).is_err());
+        assert!(read_picked(&known, "library.bib").is_err());
+        #[cfg(unix)]
+        {
+            // A picked file that became a link to another one is refused.
+            std::fs::remove_file(&bib).unwrap();
+            std::os::unix::fs::symlink(&other, &bib).unwrap();
+            assert_eq!(read(&bib).unwrap_err(), NOT_PICKED);
+        }
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

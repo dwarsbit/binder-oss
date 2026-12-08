@@ -60,6 +60,7 @@ pub fn run() {
             zotero::zotero_cloud_fetch,
             zotero::zotero_key_set,
             zotero::zotero_key_delete,
+            zotero::bibtex_pick,
             zotero::bibtex_read,
             export::export_save,
             links::open_in_browser,
