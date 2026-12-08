@@ -20,6 +20,20 @@ const DROPPED_KEYS = new Set([
   "x-forwarded-for",
 ]);
 
+/**
+ * Endings of keys that hold a secret, compared without case, dashes or underscores: password,
+ * api_key, apiKey, sessionToken, client_secret, session. A secret can sit under any name that ends
+ * in one of these.
+ */
+const SECRET_ENDINGS = ["password", "passwd", "token", "secret", "apikey", "session"];
+
+/** Whether a key is dropped from log attributes and event data. */
+export function isDroppedKey(key: string): boolean {
+  if (DROPPED_KEYS.has(key)) return true;
+  const plain = key.toLowerCase().replace(/[-_]/g, "");
+  return SECRET_ENDINGS.some((ending) => plain.endsWith(ending));
+}
+
 const EMAIL = /[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}\b/gi;
 
 /**
@@ -72,7 +86,7 @@ export function scrubValue(value: unknown, key = "", depth = 0): unknown {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(value)) {
     const last = k.split(".").pop()!;
-    if (DROPPED_KEYS.has(last)) continue;
+    if (isDroppedKey(last)) continue;
     out[k] = scrubValue(v, k, depth + 1);
   }
   return out;

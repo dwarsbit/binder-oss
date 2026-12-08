@@ -5,6 +5,7 @@ import {
   scrubLog,
   scrubText,
   scrubUrl,
+  scrubValue,
   startMonitoring,
 } from "../src/index.js";
 
@@ -92,6 +93,27 @@ describe("scrubbing", () => {
     });
     expect(log.message).toBe("sending mail to [email] failed");
     expect(log.attributes).toEqual({ "req.url": "/api/review/[token]", reqId: "r1" });
+  });
+
+  it("drops secrets under any key that names one", () => {
+    expect(
+      scrubValue({
+        password: "p",
+        newPassword: "p",
+        api_key: "k",
+        apiKey: "k",
+        openalexApiKey: "k",
+        token: "t",
+        "x-api-token": "t",
+        sessionToken: "t",
+        client_secret: "s",
+        session: { id: "s" },
+        "err.session": "s",
+        inputTokens: 120,
+        sessions: 2,
+        reqId: "r1",
+      }),
+    ).toEqual({ inputTokens: 120, sessions: 2, reqId: "r1" });
   });
 });
 

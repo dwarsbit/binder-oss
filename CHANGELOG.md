@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.13.1 (unreleased)
+
+- An invite to a shared project now works only for the email address it was sent to. Signed in with another account, the invite page says whose invite it is and lets you switch accounts, so a link forwarded by mistake opens nothing.
+
 ## 0.13.0 (2026-12-07)
 
 - **Sync** is now one switch for all your binders, under **Settings**, **Account**, **Sync**, instead of a choice for each binder. It's on once you're signed in: each binder you open is kept in your account too, so it's in the browser and on your other computers. Turn it off and your binders stay only on this computer. Sharing asks to turn it on when it's off.

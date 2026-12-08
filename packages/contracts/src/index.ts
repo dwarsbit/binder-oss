@@ -1866,6 +1866,102 @@ export const adminUsageResponse = z.object({
 export type AdminUsageResponse = z.infer<typeof adminUsageResponse>;
 
 /**
+ * The backup jobs that report to the API (docs/scaleway.md, "Backups"): the database's WAL
+ * archive, its nightly backup and weekly restore check, the nightly copy of the files bucket to
+ * the backup region, its weekly check, the control server's weekly snapshot, and the restore drill
+ * done by hand every three months.
+ */
+export const backupJob = z.enum([
+  "database_changes",
+  "database_backup",
+  "restore_check",
+  "files_copy",
+  "files_check",
+  "control_snapshot",
+  "restore_drill",
+]);
+export type BackupJob = z.infer<typeof backupJob>;
+
+/** Each backup job's name on the Backups tab and in the alert emails. */
+export const BACKUP_JOB_NAMES: Record<BackupJob, string> = {
+  database_changes: "Database changes",
+  database_backup: "Database backup",
+  restore_check: "Restore check",
+  files_copy: "Files copy",
+  files_check: "Files check",
+  control_snapshot: "Control server snapshot",
+  restore_drill: "Restore drill",
+};
+
+/** A database backup kept in the bucket, as pgBackRest lists it. */
+export const backupPoint = z.object({
+  type: z.enum(["full", "diff", "incr"]),
+  /** When the backup finished: the database can be restored to any minute after the oldest one. */
+  at: z.iso.datetime(),
+});
+export type BackupPoint = z.infer<typeof backupPoint>;
+
+/**
+ * POST /api/admin/backups/report, with BACKUP_REPORT_TOKEN as a bearer token: a job says how its
+ * run went. `detail` is one line for the Backups tab and the alert email.
+ */
+export const backupReportRequest = z.object({
+  job: backupJob,
+  ok: z.boolean(),
+  detail: z.string().trim().max(500).default(""),
+  /** database_backup: the backups the bucket holds after this one. */
+  backups: z.array(backupPoint).max(200).optional(),
+  /** files_copy and files_check: the files in the backup, and their bytes. */
+  files: z.number().int().nonnegative().optional(),
+  bytes: z.number().int().nonnegative().optional(),
+});
+export type BackupReportRequest = z.input<typeof backupReportRequest>;
+
+export const backupJobState = z.enum([
+  /** The last run went well and the next one isn't late. */
+  "ok",
+  /** The last run failed. */
+  "failed",
+  /** No run for half an interval past its time. */
+  "late",
+  /** Never reported, and not late yet. */
+  "waiting",
+]);
+export type BackupJobState = z.infer<typeof backupJobState>;
+
+export const adminBackupJob = z.object({
+  job: backupJob,
+  state: backupJobState,
+  /** How often it runs, in hours. */
+  everyHours: z.number().positive(),
+  lastRunAt: z.iso.datetime().nullable(),
+  lastSuccessAt: z.iso.datetime().nullable(),
+  /** Failed runs in a row, newest first, ending at the last success. */
+  failedRuns: z.number().int().nonnegative(),
+  detail: z.string(),
+});
+export type AdminBackupJob = z.infer<typeof adminBackupJob>;
+
+/** GET /api/admin/backups: what each backup job last reported, for the Backups tab. */
+export const adminBackupsResponse = z.object({
+  /** The server's time when it answered, which the ages on the tab count from. */
+  now: z.iso.datetime(),
+  /** Off while BACKUP_REPORT_TOKEN is unset: nothing reports and no alerts go out. */
+  reporting: z.boolean(),
+  jobs: z.array(adminBackupJob),
+  /** The database backups the bucket holds, oldest first, from the last database_backup report. */
+  backups: z.array(backupPoint),
+  /** The files in the backup region and their bytes, from the last successful files_copy. */
+  files: z.number().int().nonnegative().nullable(),
+  bytes: z.number().int().nonnegative().nullable(),
+  /** Deleted data is gone from every backup within this many days (the privacy policy's promise). */
+  limitDays: z.number().int().positive(),
+  /** Days a backup that pgBackRest removed stays recoverable in the bucket. */
+  protectedDays: z.number().int().nonnegative(),
+});
+export type AdminBackupsResponse = z.infer<typeof adminBackupsResponse>;
+
+/**
  * A clip from the Binder browser extension (`apps/binder/clipper`): a web page
  * saved into a binder, with the highlights made on it. The extension hands this
  * to the Binder web app over window.postMessage; the app validates it with this
