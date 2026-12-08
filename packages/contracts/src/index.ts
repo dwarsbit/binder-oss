@@ -162,6 +162,13 @@ export type SessionsResponse = z.infer<typeof sessionsResponse>;
 export const socialProvider = z.enum(["google", "apple", "microsoft"]);
 export type SocialProvider = z.infer<typeof socialProvider>;
 
+/**
+ * GET /api/mobile/min-version?app=<app> (public): the oldest phone app version this server still
+ * works with, x.y.z. An older app asks to be updated; "0.0.0" while every version works.
+ */
+export const mobileMinVersionResponse = z.object({ min: z.string() });
+export type MobileMinVersionResponse = z.infer<typeof mobileMinVersionResponse>;
+
 /** GET /api/sign-in-methods (public): the providers this server has turned on, in display order. */
 export const signInMethodsResponse = z.object({ providers: z.array(socialProvider) });
 export type SignInMethodsResponse = z.infer<typeof signInMethodsResponse>;
