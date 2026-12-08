@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.14.0 (unreleased)
+## 0.14.0 (2026-12-08)
 
 - **Search** finds words in any order, forgives a typo and finds other forms of a word, such as _students_ for _student_. It now also searches your highlights and topics. Results come one per item, with the places that match: the details, notes, a page or a highlight. Tabs narrow it to sources, notes, highlights or topics, and filters to a kind, status, tag or year. Put words in “quotes” for a phrase, and type -word to leave a word out. Open a highlight to go straight to it in the reader.
 - In the desktop app, search keeps its index on your computer, so a large binder is ready to search as soon as you open it. It also finds word forms in 17 languages, such as _Studenten_ for _Student_.
