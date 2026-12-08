@@ -1,5 +1,5 @@
 {
-  "about": "Searches every engine of Binder and Cursive must answer the same way: the memory engine (memory-search.test.ts), the desktop index (packages/search-index) and the server index (apps/api). A case with `engines` is only for those engines.",
+  "about": "Searches every engine of Binder and Cursive must answer the same way: the memory engine (memory.test.ts), the desktop index (packages/search-index) and the server index (apps/api). A case with `engines` is only for those engines.",
   "entries": [
     {
       "id": "items/Screen or paper.md",

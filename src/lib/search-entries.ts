@@ -1,5 +1,5 @@
 import { searchText } from "@scholarkit/editor/lib/page-entries";
-import type { SearchEntry } from "@scholarkit/editor/lib/search-engine";
+import type { SearchEntry } from "@scholarkit/search";
 import type { Project } from "@scholarkit/editor/lib/paths";
 import { t } from "@scholarkit/i18n";
 import {
@@ -15,7 +15,7 @@ import { isEpub, isPdf, normalize, type FileText, type TextIndex } from "./text"
 import { topicFiles } from "./topics";
 
 /**
- * A binder as entries for search (see `@scholarkit/editor/lib/search-engine`):
+ * A binder as entries for search (see `@scholarkit/search`):
  * each item's details and notes, each page of its file, each highlight,
  * and each topic's page. The API makes the same entries for the web
  * (apps/api/src/search/entries.ts): change both.

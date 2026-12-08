@@ -17,7 +17,7 @@ import {
   type FindQuery,
   type FindState,
 } from "@scholarkit/editor/lib/find";
-import type { SearchGroup } from "@scholarkit/editor/lib/search-engine";
+import type { SearchGroup } from "@scholarkit/search";
 import { cn } from "@scholarkit/editor/lib/cn";
 import { t, tn } from "@scholarkit/i18n";
 

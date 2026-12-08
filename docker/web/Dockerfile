@@ -19,6 +19,7 @@ COPY packages/contracts/package.json packages/contracts/
 COPY packages/editor/package.json packages/editor/
 COPY packages/i18n/package.json packages/i18n/
 COPY packages/words/package.json packages/words/
+COPY packages/search/package.json packages/search/
 COPY packages/updates/package.json packages/updates/
 COPY packages/settings/package.json packages/settings/
 COPY packages/account-menu/package.json packages/account-menu/
@@ -31,6 +32,7 @@ COPY packages/contracts packages/contracts
 COPY packages/editor packages/editor
 COPY packages/i18n packages/i18n
 COPY packages/words packages/words
+COPY packages/search packages/search
 COPY packages/updates packages/updates
 COPY packages/settings packages/settings
 COPY packages/account-menu packages/account-menu
@@ -38,8 +40,8 @@ COPY packages/monitoring packages/monitoring
 COPY packages/collab packages/collab
 COPY packages/assistant packages/assistant
 COPY apps/binder apps/binder
-# The editor imports @scholarkit/words from its build output (dist/).
-RUN pnpm --filter @scholarkit/words build
+# The editor imports @scholarkit/words and @scholarkit/search from their build output (dist/).
+RUN pnpm --filter @scholarkit/words --filter @scholarkit/search build
 # Error reports (src/lib/monitoring.ts); without it the build sends none.
 ARG VITE_SENTRY_DSN=""
 ENV VITE_SENTRY_DSN=$VITE_SENTRY_DSN

@@ -5,7 +5,7 @@
  * highlights into entries; an engine finds the entries that match a query and
  * groups them by item, with excerpts.
  *
- * The rules all engines keep, checked by `search-cases.json`:
+ * The rules all engines keep, checked by `cases.json` in `@scholarkit/search`:
  * - every word of the query must be in the entry or its item's title, in any order;
  * - case and accents aside, and a word's other forms (study, studies) count;
  * - a word of 5 letters or more may have one letter wrong, of 9 or more two;

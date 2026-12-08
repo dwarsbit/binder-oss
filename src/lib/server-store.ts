@@ -271,6 +271,7 @@ export function serverStore(
       };
     },
     openAccessPdfs: (doi) => server.openAccessPdfs(doi),
+    searchServer: (query) => server.searchBinder(id, query),
     searchPapers: (q) => server.searchPapers(q),
     related: (query) => server.related(query),
     suggestions: (request) => server.suggestions(request),

@@ -1,0 +1,11 @@
+{
+  "name": "@scholarkit/search-index",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The search index of the Binder and Cursive desktop apps: a Rust crate on Tantivy, which the apps' src-tauri use through node_modules.",
+  "license": "MIT",
+  "scripts": {
+    "lint:rust": "cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings",
+    "test:rust": "cargo test --locked"
+  }
+}

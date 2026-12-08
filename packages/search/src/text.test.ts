@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { searchText } from "./page-entries";
+import { searchText } from "./text.js";
 
 describe("searchText", () => {
   it("keeps the words a page shows, a line per block", () => {

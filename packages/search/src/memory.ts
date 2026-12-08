@@ -13,12 +13,12 @@ import {
   type SearchMatch,
   type SearchQuery,
   type SearchResults,
-} from "./search-engine";
+} from "./engine.js";
 
 /**
  * The search engine kept in memory: an index of words by entry, with BM25
  * ranking. It answers while the desktop or server index isn't there yet,
- * and in the demo. It keeps the rules in `search-engine.ts`.
+ * and in the demo. It keeps the rules in `engine.ts` in `@scholarkit/search`.
  */
 
 interface Indexed {
@@ -36,7 +36,7 @@ const WEIGHT = { exact: 1, stem: 0.9, start: 0.8, typo: 0.6 };
 const MOST_VARIANTS = 64;
 
 /** Whether an entry is as it was indexed: its text compared as it is, the rest as JSON. */
-const sameEntry = (a: SearchEntry, b: SearchEntry) =>
+export const sameEntry = (a: SearchEntry, b: SearchEntry) =>
   a.text === b.text &&
   a.title === b.title &&
   a.byline === b.byline &&

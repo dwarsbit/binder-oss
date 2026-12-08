@@ -1,5 +1,6 @@
 import { readPage } from "./page-file";
 import { pageLabel } from "./paths";
+import { lineWords } from "@scholarkit/search/text";
 
 /** A piece of text with the part that matched. */
 export interface Excerpt {
@@ -19,22 +20,8 @@ export interface SearchResult {
   excerpts: Excerpt[];
 }
 
-/** A line of Markdown with its syntax taken out, as the page shows it. */
-export function lineWords(line: string): string {
-  return line
-    .replace(
-      /\[\[([^[\]|\n]+?)(?:\|([^[\]\n]*))?\]\]/g,
-      (_w, target: string, label?: string) => (label || target).trim(),
-    )
-    .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/^\s*(?:>\s?)*(?:\[![a-z]+\])?\s*/i, "")
-    .replace(/^\s*(?:#{1,6}|[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?/, "")
-    .replace(/<\/?(?:details|summary)(?: open)?>/g, "")
-    .replace(/\*\*|__|~~|==|`/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
-}
+// A line of Markdown with its syntax taken out: shared with the server.
+export { lineWords };
 
 const fold = (text: string) =>
   text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase();

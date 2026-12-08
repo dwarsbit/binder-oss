@@ -27,7 +27,9 @@ import {
   SearchDialog,
   type SearchFilterOptions,
 } from "@scholarkit/editor/components/SearchDialog";
-import { MemorySearch } from "@scholarkit/editor/lib/memory-search";
+import { IndexSearch } from "@scholarkit/search/indexed";
+import { MemorySearch } from "@scholarkit/search/memory";
+import { ServerSearch } from "@scholarkit/search/server";
 import { searchEntries } from "@/lib/search-entries";
 import { SettingsDialog } from "@/components/SettingsDialog";
 import { Mark } from "@/components/Mark";
@@ -2080,7 +2082,17 @@ export default function App({
     }),
     [items],
   );
-  const searchEngine = useMemo(() => new MemorySearch(), []);
+  // The index on disk in the desktop app, the server's for a binder in your account in the
+  // browser, else in memory.
+  const searchEngine = useMemo(
+    () =>
+      store.searchIndex
+        ? new IndexSearch(store.searchIndex)
+        : store.searchServer
+          ? new ServerSearch(store.searchServer)
+          : new MemorySearch(),
+    [store],
+  );
   const [searchVersion, setSearchVersion] = useState(0);
   const searchEntriesNow = useMemo(
     () => (project ? searchEntries(project, textIndex) : []),

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import cases from "./search-cases.json";
-import { MemorySearch } from "./memory-search";
+import cases from "./cases.json";
+import { MemorySearch } from "./memory.js";
 import {
   excerptOf,
   parseQuery,
@@ -9,7 +9,7 @@ import {
   type SearchEntry,
   type SearchFilters,
   type SearchScope,
-} from "./search-engine";
+} from "./engine.js";
 
 interface Case {
   about: string;

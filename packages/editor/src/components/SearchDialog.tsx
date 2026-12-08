@@ -12,7 +12,7 @@ import {
   type SearchPlace,
   type SearchResults,
   type SearchScope,
-} from "../lib/search-engine";
+} from "@scholarkit/search";
 import { Select, type SelectOption } from "./Select";
 
 /** What a filter offers: its options, the first being “any”. */
@@ -105,7 +105,7 @@ function yearsOf(span: string): Pick<SearchFilters, "yearFrom" | "yearTo"> {
 /**
  * Search across a binder or a project: words in any order, with typos and
  * other forms of a word, results by item with their best places. Binder
- * and Cursive show it, each with its own engine; see `search-engine.ts`.
+ * and Cursive show it, each with its own engine; see `engine.ts` in `@scholarkit/search`.
  */
 export function SearchDialog({
   engine,

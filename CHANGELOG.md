@@ -3,6 +3,8 @@
 ## 0.14.0 (unreleased)
 
 - **Search** finds words in any order, forgives a typo and finds other forms of a word, such as _students_ for _student_. It now also searches your highlights and topics. Results come one per item, with the places that match: the details, notes, a page or a highlight. Tabs narrow it to sources, notes, highlights or topics, and filters to a kind, status, tag or year. Put words in “quotes” for a phrase, and type -word to leave a word out. Open a highlight to go straight to it in the reader.
+- In the desktop app, search keeps its index on your computer, so a large binder is ready to search as soon as you open it. It also finds word forms in 17 languages, such as _Studenten_ for _Student_.
+- In the browser, a binder in your account is searched on our server, so it's ready at once, with the PDFs' text included, in any browser you sign in to. It finds the same word forms as the desktop app.
 - The desktop app reads only the BibTeX files you add under **Settings**, **Sources**, **BibTeX files**, and no longer follows a link from one of them to another file. A file you added before this version says it can't be read: click the arrows next to it and choose the file again, once.
 - An invite to a shared project now works only for the email address it was sent to. Signed in with another account, the invite page says whose invite it is and lets you switch accounts, so a link forwarded by mistake opens nothing.
 

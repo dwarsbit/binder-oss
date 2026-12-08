@@ -13,6 +13,7 @@ import {
   type Transport,
 } from "@scholarkit/editor/lib/account";
 import { toBase64 } from "@scholarkit/editor/lib/project-doc";
+import type { SearchQuery, SearchResults } from "@scholarkit/search";
 import { t } from "@scholarkit/i18n";
 import type { OpenAlexKeyStore } from "./store";
 
@@ -79,6 +80,22 @@ export class BinderServer extends AccountServer {
       if (error instanceof ServerError && error.status === 404) return [];
       throw error;
     }
+  }
+
+  /**
+   * Searches a binder in the server's index: words in any order, word
+   * forms and typos, results grouped per item (GET /api/binders/:id/search).
+   */
+  searchBinder(id: string, query: SearchQuery): Promise<SearchResults> {
+    const params = new URLSearchParams({ q: query.text });
+    if (query.scope) params.set("scope", query.scope);
+    if (query.limit) params.set("limit", String(query.limit));
+    for (const [key, value] of Object.entries(query.filters ?? {}))
+      if (value !== undefined && value !== "") params.set(key, String(value));
+    return this.call<SearchResults>(
+      "GET",
+      `/api/binders/${encodeURIComponent(id)}/search?${params.toString()}`,
+    );
   }
 
   /**
