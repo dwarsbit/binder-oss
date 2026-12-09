@@ -57,7 +57,7 @@ RUN --mount=type=secret,id=sentry_auth_token,env=SENTRY_AUTH_TOKEN \
 # Tesseract's language files, for recognizing the text of scanned PDFs (src/lib/ocr.ts): the
 # "fast" models, from a fixed commit, checked against tessdata.sha256. The desktop app fetches
 # them from here too.
-FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS tessdata
+FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS tessdata
 ARG TESSDATA_COMMIT=87416418657359cb625c412a48b6e1d6d41c29bd
 WORKDIR /tessdata
 COPY apps/binder/docker/web/tessdata.sha256 ./
