@@ -107,6 +107,8 @@ export interface SearchGroup {
   count: number;
   /** Its best places, the best first: at most three. */
   hits: SearchHit[];
+  /** Found by meaning, not by its words (see `./meaning`). */
+  meaning?: boolean;
 }
 
 export interface SearchResults {
@@ -119,6 +121,12 @@ export interface SearchResults {
 
 export interface SearchEngine {
   search(query: SearchQuery): Promise<SearchResults>;
+  /**
+   * The passages closest in meaning to the query, where the engine can
+   * search by meaning (see `./meaning`). Null when it can't now: without
+   * Plus or Pro, offline, or with the setting off.
+   */
+  searchMeaning?(query: SearchQuery): Promise<SearchResults | null>;
 }
 
 export const NO_RESULTS: SearchResults = { groups: [], scopes: {}, total: 0 };
