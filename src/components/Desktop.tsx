@@ -620,6 +620,7 @@ export function Desktop() {
           accountSettings={signedIn === null ? undefined : accountMenu("settings")}
           sync={sync}
           share={<People people={others} onShare={share} />}
+          people={others}
           readOnly={reader ? { owner: info.owner.name } : undefined}
           me={account?.name}
           shared={others.length > 0}

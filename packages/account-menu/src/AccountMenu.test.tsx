@@ -304,6 +304,12 @@ describe("AccountCard", () => {
     expect(props.onSignOut).toHaveBeenCalledOnce();
   });
 
+  it("links to the account page to add or change the photo", async () => {
+    const props = await card({});
+    await act(async () => button("Add a photo")!.click());
+    expect(props.onManage).toHaveBeenCalledOnce();
+  });
+
   it("says why signing out failed", async () => {
     await card({
       onSignOut: () => Promise.reject(new Error("Offline")),

@@ -248,6 +248,8 @@ interface CardBodyProps {
   translator: MenuTranslator;
   /** "menuitem" in the avatar menu; plain buttons in the settings. */
   itemRole?: "menuitem";
+  /** Opens the account page to add or change the photo; the settings card only. */
+  onChangePhoto?: () => void;
 }
 
 /** Who is signed in, the plan, its usage, the app's rows, Upgrade, the account page, Sign out. */
@@ -269,6 +271,7 @@ function CardBody({
   external,
   translator,
   itemRole,
+  onChangePhoto,
 }: CardBodyProps) {
   const { t } = translator;
   return (
@@ -281,6 +284,16 @@ function CardBody({
           </p>
           {account && (
             <p className="account-menu-email account-menu-truncate">{account.email}</p>
+          )}
+          {account && onChangePhoto && (
+            <button
+              type="button"
+              className="account-menu-photo-link"
+              onClick={onChangePhoto}
+            >
+              {account.photo ? t("Change photo") : t("Add a photo")}
+              {external && <ExternalIcon />}
+            </button>
           )}
         </div>
         {plan && (
@@ -624,6 +637,7 @@ export function AccountCard({
         upgrade={upgrade}
         onUpgrade={() => (upgradeDialog ? setOffer(upgrade) : onUpgrade?.(planPath()))}
         onManage={onManage}
+        onChangePhoto={onManage}
         onSignOut={onSignOut}
         external={external}
         translator={translator}

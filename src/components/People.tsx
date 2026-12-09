@@ -6,6 +6,13 @@ import type { People as Members, ServerProject } from "@scholarkit/editor/lib/ac
 import type { BinderServer } from "@/lib/server";
 import { t } from "@scholarkit/i18n";
 
+/** Someone in a shared binder: their account, name and profile photo. */
+export interface BinderPerson {
+  id: string;
+  name: string;
+  photo?: string | null;
+}
+
 /**
  * Who is in a binder of the account besides you, read when it opens and again on `reload`,
  * as after the Share dialog closes. Empty while unknown, or for a binder only on this computer.
@@ -14,7 +21,7 @@ export function useOthers(
   server: BinderServer,
   project: ServerProject | null,
   me: string | null,
-): { others: Array<{ id: string; name: string }>; reload: () => void } {
+): { others: BinderPerson[]; reload: () => void } {
   const [members, setMembers] = useState<Members | null>(null);
   const [asked, setAsked] = useState(0);
   const id = project?.id ?? null;
@@ -32,8 +39,12 @@ export function useOthers(
   const reload = useCallback(() => setAsked((n) => n + 1), []);
   if (!project || !members) return { others: [], reload };
   const everyone = [
-    { id: project.owner.id, name: project.owner.name },
-    ...members.members.map((member) => ({ id: member.userId, name: member.name })),
+    { id: project.owner.id, name: project.owner.name, photo: project.owner.photo },
+    ...members.members.map((member) => ({
+      id: member.userId,
+      name: member.name,
+      photo: member.photo,
+    })),
   ];
   return { others: everyone.filter((person) => person.id !== me), reload };
 }
@@ -50,7 +61,7 @@ export function People({
   onShare,
 }: {
   /** Everyone in the binder but you. */
-  people: Array<{ id: string; name: string }>;
+  people: BinderPerson[];
   onShare: () => void;
 }) {
   const shown = people.slice(0, SHOWN);

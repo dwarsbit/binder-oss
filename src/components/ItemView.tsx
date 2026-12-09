@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Face } from "@scholarkit/collab";
 import { Editor } from "@scholarkit/editor/components/Editor";
 import { Backlinks } from "@scholarkit/editor/components/PageLinks";
 import { Select } from "@scholarkit/editor/components/Select";
@@ -348,6 +349,8 @@ export interface ItemViewProps {
   readOnly?: boolean;
   /** Who added the item, when it was someone else in a shared binder. */
   addedBy?: string;
+  /** That person, when they are still in the binder: their face shows by the name. */
+  addedByPerson?: { id: string; name: string; photo?: string | null };
   /** Every topic in the binder, for the item's own. */
   topics: string[];
   onOpenTopic: (topic: string) => void;
@@ -678,7 +681,12 @@ export function ItemView({ focusRef, focusEndRef, titleRef, ...props }: ItemView
             {props.addedBy && (
               <>
                 <dt>{t("Added by")}</dt>
-                <dd className="text-muted-foreground">{props.addedBy}</dd>
+                <dd className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
+                  {props.addedByPerson && (
+                    <Face person={props.addedByPerson} size={18} />
+                  )}
+                  <span className="truncate">{props.addedBy}</span>
+                </dd>
               </>
             )}
           </dl>

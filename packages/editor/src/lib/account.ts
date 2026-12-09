@@ -73,7 +73,8 @@ export interface ServerProject {
   id: string;
   name: string;
   role: "owner" | "editor" | "commenter" | "viewer";
-  owner: { id: string; name: string };
+  /** `photo`: the owner's profile photo; missing from older servers. */
+  owner: { id: string; name: string; photo?: string | null };
   writable: boolean;
   updatedAt: string;
 }
@@ -87,6 +88,8 @@ export interface Member {
   name: string;
   /** Only the owner sees members' addresses. */
   email?: string;
+  /** Their profile photo; missing from older servers. */
+  photo?: string | null;
   role: ShareRole;
   addedAt: string;
 }

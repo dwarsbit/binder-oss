@@ -290,6 +290,7 @@ function OpenBinder({ id, account }: { id: string; account: Account }) {
         account={accountMenu(account)}
         accountSettings={accountMenu(account, "settings")}
         share={info && <People people={others} onShare={() => setSharing(true)} />}
+        people={others}
         readOnly={reader ? { owner: info.owner.name } : undefined}
         me={account.name}
         shared={others.length > 0}

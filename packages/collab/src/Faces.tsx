@@ -1,4 +1,5 @@
 import { t } from "@scholarkit/i18n";
+import { useState } from "react";
 import { colorFor, initials, type Person } from "./people";
 
 /** How many faces show before "+N". */
@@ -14,21 +15,43 @@ export function placeOf(
     : person.name;
 }
 
-/** Someone's initials in their own color. */
+/** Someone's profile photo, or their initials in their own color when they have none. */
 export function Face({
   person,
   size = 28,
 }: {
-  person: Pick<Person, "id" | "name">;
+  person: Pick<Person, "id" | "name"> & { photo?: string | null };
   size?: number;
 }) {
+  // The photo that failed to load, so a new one is tried again.
+  const [broken, setBroken] = useState<string | null>(null);
+  const photo = person.photo && person.photo !== broken ? person.photo : null;
   return (
     <span
       className="collab-face"
-      style={{ background: colorFor(person.id), width: size, height: size }}
+      style={{
+        background: colorFor(person.id),
+        width: size,
+        height: size,
+        // Small faces, as by "Added by", keep their initials inside.
+        fontSize: size < 24 ? Math.round(size * 0.45) : undefined,
+      }}
       aria-hidden="true"
     >
-      {initials(person.name)}
+      {photo ? (
+        <img
+          className="collab-face-photo"
+          src={photo}
+          alt=""
+          width={size}
+          height={size}
+          draggable={false}
+          referrerPolicy="no-referrer"
+          onError={() => setBroken(photo)}
+        />
+      ) : (
+        initials(person.name)
+      )}
     </span>
   );
 }

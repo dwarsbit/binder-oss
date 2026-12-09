@@ -252,6 +252,7 @@ import {
 import { keepPage } from "@/lib/webpage";
 import { RelatedPanel } from "@/components/RelatedPanel";
 import { SuggestionsPage } from "@/components/SuggestionsPage";
+import type { BinderPerson } from "@/components/People";
 import {
   connectedPapersUrl,
   inBinder as paperInBinder,
@@ -365,6 +366,7 @@ export default function App({
   accountSettings,
   sync,
   share,
+  people,
   readOnly,
   me,
   shared = false,
@@ -390,6 +392,8 @@ export default function App({
   sync?: { on: boolean; set: (on: boolean) => void };
   /** Share and the faces of the people in the binder, in the header before the account. */
   share?: React.ReactNode;
+  /** Everyone else in the binder, for the face by "Added by". */
+  people?: BinderPerson[];
   /** The binder was shared with you to read, by its owner: nothing in it changes. */
   readOnly?: { owner: string };
   /** Your name, where the app knows it: items someone else added say who did. */
@@ -2542,6 +2546,7 @@ export default function App({
         onDelete={() => setDeleting(item)}
         readOnly={Boolean(readOnly)}
         addedBy={item.addedBy && item.addedBy !== me ? item.addedBy : undefined}
+        addedByPerson={people?.find((person) => person.name === item.addedBy)}
         assistant={assistantPanel}
         topics={topicNames}
         onOpenTopic={(name) => showView({ kind: "topic", name })}

@@ -70,19 +70,21 @@ function RoleSelect({
 function Person({
   userId,
   name,
+  photo,
   email,
   you,
   children,
 }: {
   userId: string;
   name: string;
+  photo?: string | null;
   email?: string;
   you?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <li className="flex items-center gap-2.5">
-      <Face person={{ id: userId, name }} size={24} />
+      <Face person={{ id: userId, name, photo }} size={24} />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[13px] font-medium">
           {name}
@@ -324,13 +326,14 @@ export function ShareDialog({
           <Person
             userId={project.owner.id}
             name={project.owner.name}
+            photo={project.owner.photo}
             email={owner ? me.email : undefined}
             you={owner}
           >
             <span className="text-xs text-muted-foreground">{t("Owner")}</span>
           </Person>
           {mine && (
-            <Person userId={me.id} name={me.name} you>
+            <Person userId={me.id} name={me.name} photo={mine.photo} you>
               <span className="text-xs text-muted-foreground">
                 {ROLE_LABELS[mine.role]}
               </span>
@@ -341,6 +344,7 @@ export function ShareDialog({
               key={member.userId}
               userId={member.userId}
               name={member.name}
+              photo={member.photo}
               email={member.email}
             >
               {owner ? (

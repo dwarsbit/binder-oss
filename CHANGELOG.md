@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.16.0 (unreleased)
+
+- **Profile photos**: the people in a shared binder show with their photo in the header, in **Share** and next to **Added by**, once they add one on their account page. **Settings**, **Account** has a link to add or change yours.
+
 ## 0.15.0 (2026-12-09)
 
 - **Less text**: an empty list shows an icon, one short line and a button to add something. The sidebar drops its helper sentences, key hints show the keys of your own system (⌘N on a Mac, Ctrl+N elsewhere), and the help menu lists **Keyboard shortcuts**.

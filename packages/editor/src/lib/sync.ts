@@ -26,7 +26,7 @@ export interface Presence {
   /** The other windows' states, each with the window's id and its user. */
   others(): Array<{
     clientId: number;
-    user: { id: string; name: string } | null;
+    user: { id: string; name: string; photo?: string | null } | null;
     state: Record<string, unknown>;
   }>;
   /** Whether the live connection is up; while it isn't, your changes wait in this window. */
@@ -127,13 +127,18 @@ function presenceOf(provider: HocuspocusProvider): Presence {
       [...awareness.getStates()].flatMap(([clientId, value]) => {
         if (clientId === awareness.clientID) return [];
         const state = value as { user?: unknown; presence?: unknown };
-        const user = state.user as { id?: unknown; name?: unknown } | undefined;
+        const user = state.user as
+          { id?: unknown; name?: unknown; photo?: unknown } | undefined;
         return [
           {
             clientId,
             user:
               user && typeof user.id === "string"
-                ? { id: user.id, name: typeof user.name === "string" ? user.name : "" }
+                ? {
+                    id: user.id,
+                    name: typeof user.name === "string" ? user.name : "",
+                    photo: typeof user.photo === "string" ? user.photo : null,
+                  }
                 : null,
             state:
               state.presence && typeof state.presence === "object"

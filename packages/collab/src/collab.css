@@ -26,6 +26,14 @@
   user-select: none;
 }
 
+.collab-face-photo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+
 .collab-face-button {
   display: block;
   padding: 0;

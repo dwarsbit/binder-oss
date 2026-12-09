@@ -52,6 +52,8 @@ export interface Person {
   name: string;
   /** The file or page they are on, as the app names it; null when none. */
   where: string | null;
+  /** The address of their profile photo; missing or null when they have none. */
+  photo?: string | null;
 }
 
 /**
@@ -59,7 +61,12 @@ export interface Person {
  * windows, the first one that is on a file or page says where they are.
  */
 export function onePerPerson(
-  windows: Iterable<{ id: string; name: string; where: string | null }>,
+  windows: Iterable<{
+    id: string;
+    name: string;
+    where: string | null;
+    photo?: string | null;
+  }>,
   self: string | null,
 ): Person[] {
   const people = new Map<string, Person>();

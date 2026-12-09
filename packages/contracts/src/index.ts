@@ -541,7 +541,8 @@ export const projectInfo = z.object({
   /** Servers before Cursive leave it out. */
   app: projectApp.default("polemic"),
   role: projectRole,
-  owner: z.object({ id: z.string(), name: z.string() }),
+  /** `photo` is the address of the owner's profile photo (128 px); missing from older servers. */
+  owner: z.object({ id: z.string(), name: z.string(), photo: z.string().nullish() }),
   source: projectSource,
   /** False for commenters and viewers, and in the browser for projects published one way from the desktop app. */
   writable: z.boolean(),
@@ -978,6 +979,8 @@ export const projectMemberInfo = z.object({
   name: z.string(),
   /** Only the owner sees members' addresses. */
   email: z.string().optional(),
+  /** The address of their profile photo (128 px), or null; missing from older servers. */
+  photo: z.string().nullish(),
   role: memberRole,
   addedAt: z.iso.datetime(),
 });
