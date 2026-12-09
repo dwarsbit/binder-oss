@@ -10,7 +10,12 @@ import {
   statusLabel,
   type Item,
 } from "./binder";
-import { extractPathOf, isPicturePath, readExtract } from "@scholarkit/search/extract";
+import {
+  extractPathOf,
+  isPicturePath,
+  readExtract,
+  withExtractPages,
+} from "@scholarkit/search/extract";
 import { highlightsPathOf, readHighlights, unitOf } from "./highlights";
 import { isEpub, isPdf, normalize, type FileText, type TextIndex } from "./text";
 import { topicFiles } from "./topics";
@@ -122,11 +127,19 @@ export function searchEntries(project: Project, text: TextIndex | null): SearchE
         place: { kind: "picture" },
         text: normalize(picture.text),
       });
-    const file = item.file ? text?.[item.file] : undefined;
-    if (!file || !item.file) continue;
+    if (!item.file) continue;
+    const file = text?.[item.file];
     const pdf = isPdf(item.file);
     const epub = isEpub(item.file);
-    pagesOf(file).forEach((words, at) => {
+    // A scan read on our server has its text in a file next to it.
+    const scan = pdf
+      ? readExtract(project.pages[extractPathOf(item.file)] ?? "")
+      : null;
+    const pages = withExtractPages(
+      file ? pagesOf(file) : undefined,
+      scan?.pages?.map((page) => normalize(page)),
+    );
+    pages?.forEach((words, at) => {
       if (!words) return;
       entries.push({
         ...base,

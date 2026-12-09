@@ -86,6 +86,18 @@ export class BinderServer extends AccountServer {
    * Searches a binder in the server's index: words in any order, word
    * forms and typos, results grouped per item (GET /api/binders/:id/search).
    */
+  /**
+   * Asks the server to read the text of a scan or a picture in a binder
+   * (POST /api/binders/:id/recognize). It answers at once; the text comes
+   * into the binder next to the file. Throws a ServerError when the device
+   * should read it instead.
+   */
+  async recognize(id: string, path: string, hash: string): Promise<void> {
+    await this.call("POST", `/api/binders/${encodeURIComponent(id)}/recognize`, {
+      json: { path, hash },
+    });
+  }
+
   searchBinder(id: string, query: SearchQuery): Promise<SearchResults> {
     const params = new URLSearchParams({ q: query.text });
     if (query.scope) params.set("scope", query.scope);

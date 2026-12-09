@@ -5,6 +5,7 @@ import {
   isExtractPath,
   isPicturePath,
   readExtract,
+  withExtractPages,
   writeExtract,
   type Extract,
 } from "./extract.js";
@@ -49,6 +50,32 @@ describe("extracts", () => {
   it("keep a picture without text", () => {
     const empty = { ...extract, text: "" };
     expect(readExtract(writeExtract(empty))).toEqual(empty);
+  });
+
+  it("keep a scan's text by page", () => {
+    const scan = {
+      ...extract,
+      of: "Scan.pdf",
+      readBy: "mistral-ocr",
+      text: "One\n\nThree",
+      pages: ["One", "", "Three"],
+    };
+    const source = writeExtract(scan);
+    expect(source).toContain(
+      "<!-- page 1 -->\n\nOne\n\n<!-- page 2 -->\n\n<!-- page 3 -->\n\nThree\n",
+    );
+    expect(readExtract(source)).toEqual(scan);
+  });
+
+  it("fill the pages of a scan that have no text of their own", () => {
+    const own = ["A page with plenty of its own text on it.", "", "12"];
+    expect(withExtractPages(own, ["Read one", "Read two", "Read three"])).toEqual([
+      own[0],
+      "Read two",
+      "Read three",
+    ]);
+    expect(withExtractPages(own, undefined)).toBe(own);
+    expect(withExtractPages(undefined, ["Read"])).toEqual(["Read"]);
   });
 
   it("aren't other pages", () => {

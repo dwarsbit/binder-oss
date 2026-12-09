@@ -285,9 +285,10 @@ ISBN from the book's own information.
 ## Text recognized in a scan
 
 A scanned PDF holds pictures of its pages and no text. Binder can
-recognize the text, on your computer, and writes it into the PDF as text
-that isn't drawn, over the words where they stand, as OCRmyPDF and
-Tesseract do. The pages look the same, and every app that reads the
+recognize the text on your computer: with the system's own reader on a
+Mac (Apple Vision) and on Windows (Windows OCR), and with Tesseract
+elsewhere. It writes the text into the PDF as text that isn't drawn,
+over the words where they stand, as OCRmyPDF and Tesseract do. The pages look the same, and every app that reads the
 PDF's text, Binder included, finds and selects the words.
 
 - Each page's recognized text is a content stream of its own, marked
@@ -327,18 +328,44 @@ Reading log: week 1–8
 paper vs laptop
 ```
 
-| Property  | Value                                                                                                                                  |
-| --------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `kind`    | `scholarkit-text`. A file with it holds the text of the file it is named after.                                                        |
-| `of`      | The picture's name.                                                                                                                    |
-| `sha256`  | The SHA-256 checksum of the picture's bytes when its text was read, in lowercase hex. When the picture changes, Binder reads it again. |
-| `read-by` | What read the text, and the languages it read in, as Tesseract names them: `tesseract nld+eng`.                                        |
-| `date`    | When the text was read, as `YYYY-MM-DD`.                                                                                               |
+| Property  | Value                                                                                                                                                                               |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `kind`    | `scholarkit-text`. A file with it holds the text of the file it is named after.                                                                                                     |
+| `of`      | The picture's name.                                                                                                                                                                 |
+| `sha256`  | The SHA-256 checksum of the picture's bytes when its text was read, in lowercase hex. When the picture changes, Binder reads it again.                                              |
+| `read-by` | What read the text, and the languages it was asked for, as Tesseract names them: `tesseract nld+eng`, `apple-vision nld+eng` or `windows-ocr nld+eng`; `mistral-ocr` on our server. |
+| `date`    | When the text was read, as `YYYY-MM-DD`.                                                                                                                                            |
 
 The body is the text, line by line as it stands in the picture. A
 picture without text gets a file without a body, so Binder doesn't read
 it again. `@scholarkit/search/extract` reads and writes these files for
 every Scholarkit app.
+
+A scanned PDF read on our server (Plus and Pro, for a binder in your
+account) gets the same file, `Scan.pdf.scholarkit-text.md`, with its
+pages in the body. Each page follows a line `<!-- page N -->`, counted
+from 1. The PDF stays as it is, since the server doesn't know where each
+word stands: search and the assistant read a page's text from this file
+when the PDF has none, and Binder adds the text to the PDF itself when
+you open the scan.
+
+```markdown
+---
+kind: scholarkit-text
+of: "Scan.pdf"
+sha256: 2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae
+read-by: mistral-ocr
+date: 2026-12-09
+---
+
+<!-- page 1 -->
+
+The student as reader
+
+<!-- page 2 -->
+
+Kept a reading log.
+```
 
 ## Highlights
 

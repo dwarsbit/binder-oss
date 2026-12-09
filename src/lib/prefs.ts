@@ -57,6 +57,12 @@ export const loadRecognizeInBackground = () =>
 export const saveRecognizeInBackground = (on: boolean) =>
   remember("binder.recognize-in-background", on ? "on" : "off");
 
+/** Whether our server reads scans and pictures, on Plus and Pro. On at first. */
+export const loadRecognizeOnServer = () =>
+  recall("binder.recognize-on-server") !== "off";
+export const saveRecognizeOnServer = (on: boolean) =>
+  remember("binder.recognize-on-server", on ? "on" : "off");
+
 /** The languages text was last recognized in, as Tesseract names them: "nld+eng". */
 export const loadTextLanguages = () => recall("binder.text-languages");
 export const saveTextLanguages = (languages: string) =>

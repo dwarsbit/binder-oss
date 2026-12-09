@@ -481,6 +481,10 @@
   "Recognizing the text of {name}: page {page} of {total}": "Text von {name} wird erkannt: Seite {page} von {total}",
   "Recognizing the text of {name}": "Text von {name} wird erkannt",
   "Languages": "Sprachen",
+  "{count} files sent to our server since this binder opened. Their text comes in by itself.": {
+    "one": "{count} Datei an unseren Server geschickt, seit dieser Binder offen ist. Ihr Text kommt von selbst.",
+    "other": "{count} Dateien an unseren Server geschickt, seit dieser Binder offen ist. Ihr Text kommt von selbst."
+  },
   "{count} files read since this binder opened. Every scan and picture has its text.": {
     "one": "{count} Datei gelesen, seit dieser Binder offen ist. Jeder Scan und jedes Bild hat seinen Text.",
     "other": "{count} Dateien gelesen, seit dieser Binder offen ist. Jeder Scan und jedes Bild hat seinen Text."
@@ -614,11 +618,16 @@
   "update upgrade new version release download install restart": "update aktualisieren neue version release herunterladen installieren neu starten upgrade new version download install restart",
   "Version": "Version",
   "version about check now latest": "version über jetzt suchen neueste about check now latest",
-  "Search finds the words in scanned PDFs and pictures once their text is recognized. Binder does that by itself, in the background, on this device.": "Die Suche findet die Wörter in gescannten PDFs und Bildern, sobald ihr Text erkannt ist. Binder macht das selbst, im Hintergrund, auf diesem Gerät.",
+  "Search finds the words in scanned PDFs and pictures once their text is recognized. Binder does that by itself, in the background.": "Die Suche findet die Wörter in gescannten PDFs und Bildern, sobald ihr Text erkannt ist. Binder erledigt das selbst, im Hintergrund.",
   "Scans and pictures": "Scans und Bilder",
   "Recognize text in scans and pictures": "Text in Scans und Bildern erkennen",
   "A scan gets its text in the PDF; a picture gets it in a file next to it, which Binder keeps out of sight. Recognized text has mistakes: check a quote against the page before you use it.": "Ein Scan bekommt seinen Text in der PDF, ein Bild in einer Datei daneben, die Binder ausblendet. Erkannter Text hat Fehler: Prüfe ein Zitat an der Seite, bevor du es verwendest.",
   "ocr scan scanned pdf picture photo image text recognize tesseract": "ocr scan gescannt pdf bild foto text erkennen tesseract",
+  "Read on our server": "Auf unserem Server lesen",
+  "Plus": "Plus",
+  "Our server reads them, faster and better than this device. It counts toward the assistant's use for the month.": "Unser Server liest sie, schneller und besser als dieses Gerät. Das zählt zur Nutzung des Assistenten in diesem Monat.",
+  "With Plus or Pro, our server reads them, faster and better than this device. It counts toward the assistant's use for the month.": "Mit Plus oder Pro liest unser Server sie, schneller und besser als dieses Gerät. Das zählt zur Nutzung des Assistenten in diesem Monat.",
+  "ocr server mistral cloud plus pro": "ocr server mistral cloud plus pro",
   "The languages the text is in. More than one makes it slower.": "Die Sprachen des Textes. Mehr als eine macht es langsamer.",
   "ocr language dutch english german french": "ocr sprache niederländisch englisch deutsch französisch",
   "Now": "Jetzt",
@@ -1492,7 +1501,6 @@
   "Send": "Senden",
   "Help": "Hilfe",
   "Free": "Free",
-  "Plus": "Plus",
   "Student": "Student",
   "Get the assistant on our model with Plus": "Der Assistent mit unserem Modell mit Plus",
   "Ask about your work, have it checked and drafted, without a key of your own. Our model runs in the EU and isn't trained on what you send.": "Stell Fragen zu deiner Arbeit, lass sie prüfen und entwerfen, ohne eigenen Schlüssel. Unser Modell läuft in der EU und wird nicht mit dem trainiert, was du sendest.",

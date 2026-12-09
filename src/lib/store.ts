@@ -16,6 +16,7 @@ import type { PaperSearch } from "@scholarkit/editor/references/lookup";
 import { t } from "@scholarkit/i18n";
 import type { SearchQuery, SearchResults } from "@scholarkit/search";
 import type { SearchIndexBackend } from "@scholarkit/search/indexed";
+import type { SystemRead, SystemReader } from "./ocr";
 
 /**
  * Where a binder is kept: a folder on disk in the desktop app, the
@@ -44,6 +45,14 @@ export interface BinderStore {
   openFile(path: string): Promise<void>;
   /** The binder's search index on this computer. Without it, search runs in memory. */
   searchIndex?: SearchIndexBackend;
+  /** The system's own text reader: Apple Vision, Windows OCR. The desktop app's. */
+  systemReader?: SystemReader;
+  /**
+   * Has the server read the text of a scan or a picture, with Mistral OCR,
+   * for Plus and Pro: the binder in your account. Throws when the device
+   * should read it instead.
+   */
+  recognizeOnServer?(path: string, hash: string): Promise<void>;
   /** Searches the binder in the server's index: the binder in your account, in the browser. */
   searchServer?(query: SearchQuery): Promise<SearchResults>;
   /** A file's bytes; null when it can't be read. Also reads `.binder/`. */
@@ -179,6 +188,8 @@ export function desktopStore(
   return {
     place: "disk",
     flush,
+    systemReader: (bytes, languages) =>
+      invoke<SystemRead | null>("ocr_read", bytes, { headers: { languages } }),
     searchIndex: {
       hashes: () => invoke<Record<string, string>>("search_index_hashes", { dir }),
       update: (entries, removed) =>

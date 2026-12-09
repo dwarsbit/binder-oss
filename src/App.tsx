@@ -149,6 +149,8 @@ import {
 import {
   loadLayout,
   loadRecognizeInBackground,
+  loadRecognizeOnServer,
+  saveRecognizeOnServer,
   loadSidebarWidth,
   loadTextLanguages,
   loadView,
@@ -173,8 +175,15 @@ import {
 import { guardWrites, removeFrom, renameIn, type BinderStore } from "@/lib/store";
 import { defaultTextLanguages } from "@/lib/ocr";
 import { RecognitionStatus } from "@/components/Recognition";
-import { extractPathOf, readExtract, writeExtract } from "@scholarkit/search/extract";
 import {
+  extractPathOf,
+  PICTURE_EXTENSIONS,
+  readExtract,
+  withExtractPages,
+  writeExtract,
+} from "@scholarkit/search/extract";
+import {
+  DRAWN_PICTURES,
   IDLE,
   recognizeTodo,
   Recognizer,
@@ -184,6 +193,7 @@ import { applyChanges, type PageChange } from "@scholarkit/editor/lib/project-do
 import {
   isEpub,
   isPaged,
+  isPdf,
   isReadable,
   readText,
   updateIndex,
@@ -333,6 +343,9 @@ function freeFilePath(project: Project, dir: string, name: string): string {
 }
 
 /** The file part of a path without its extension. */
+/** Whether the system's reader opens every kind of picture: Apple Vision and Windows OCR do. */
+const systemReadsAll =
+  typeof navigator !== "undefined" && /Mac|Windows/.test(navigator.userAgent);
 const stemOf = (path: string) => baseName(path).replace(/\.[^.]*$/, "");
 
 export default function App({
@@ -1391,16 +1404,19 @@ export default function App({
         // A picture's text is its one page, once Binder recognized it.
         const picture = file && fresh.current?.pages[extractPathOf(file)];
         const read = picture ? readExtract(picture) : null;
-        if (read) return read.text ? [read.text] : null;
+        if (read && !read.pages) return read.text ? [read.text] : null;
         if (!file || !isReadable(file) || !fileSet.has(file)) return null;
+        // A scan read on our server: its text fills the pages without any.
+        const withScan = (pages: string[] | null) =>
+          withExtractPages(pages ?? undefined, read?.pages) ?? null;
         const known = indexed.current?.[file]?.pages;
-        if (known?.length) return known;
+        if (known?.length) return withScan(known);
         let text = readTexts.current.get(file);
         if (!text) {
           text = readText(store, file);
           readTexts.current.set(file, text);
         }
-        return text;
+        return read?.pages ? withScan(await text) : text;
       },
       searchPapers: store.searchPapers,
       lookUp: (kind, id) => lookUp({ kind, id }, []),
@@ -2226,9 +2242,23 @@ export default function App({
   const recognizedName = (path: string) =>
     items.find((item) => item.file === path)?.title ??
     path.slice(path.lastIndexOf("/") + 1);
-  const recognizeWith = useRef({ saveRecognized, markFormat, writeSource });
+  // Our server reads them on Plus and Pro, for a binder in your account.
+  const [recognizeServerOn, setRecognizeServerOn] = useState(loadRecognizeOnServer);
+  const usagePlan = chatState.usage?.plan;
+  const serverAllowed = usagePlan === "plus" || usagePlan === "pro";
+  // Before the plan is known, the server is asked: it says no on Free.
+  const readsOnServer =
+    Boolean(store.recognizeOnServer) &&
+    recognizeServerOn &&
+    (usagePlan === undefined || serverAllowed);
+  const recognizeWith = useRef({
+    saveRecognized,
+    markFormat,
+    writeSource,
+    readsOnServer,
+  });
   useEffect(() => {
-    recognizeWith.current = { saveRecognized, markFormat, writeSource };
+    recognizeWith.current = { saveRecognized, markFormat, writeSource, readsOnServer };
   });
   const canRecognize = recognizeOn && !readOnly && Boolean(project);
   useEffect(() => {
@@ -2242,6 +2272,14 @@ export default function App({
         recognizeWith.current.writeSource(path, source);
       },
       languages: () => loadTextLanguages() ?? defaultTextLanguages(),
+      system: store.systemReader,
+      server: store.recognizeOnServer
+        ? async (path, hash) => {
+            // Turned off in Settings: this device reads it.
+            if (!recognizeWith.current.readsOnServer) throw new Error("off");
+            await store.recognizeOnServer?.(path, hash);
+          }
+        : undefined,
     });
     const off = next.subscribe(setRecognition);
     setRecognizer(next);
@@ -2260,13 +2298,22 @@ export default function App({
     ).then((hashes) => {
       if (!cancelled)
         recognizer.update(
-          recognizeTodo(files ?? [], textIndex, pages, hashes, recognizer.tried),
+          recognizeTodo(
+            files ?? [],
+            textIndex,
+            pages,
+            hashes,
+            recognizer.tried,
+            (store.systemReader && systemReadsAll) || readsOnServer
+              ? PICTURE_EXTENSIONS
+              : DRAWN_PICTURES,
+          ),
         );
     });
     return () => {
       cancelled = true;
     };
-  }, [store, recognizer, files, pages, textIndex]);
+  }, [store, recognizer, files, pages, textIndex, readsOnServer]);
 
   if (!project) {
     return (
@@ -2516,6 +2563,11 @@ export default function App({
       quoteOf={(highlight) => quoteOf(readingItem, highlight)}
       onSaveFile={(bytes) => saveRecognized(readingItem.file ?? "", bytes)}
       recognizesScans={canRecognize}
+      scanReadOnServer={Boolean(
+        readingItem.file &&
+        isPdf(readingItem.file) &&
+        readExtract(project.pages[extractPathOf(readingItem.file)] ?? "")?.pages,
+      )}
       onAddToNotes={(highlight) => {
         const editor = notesEditor.current;
         if (!editor) return;
@@ -3125,6 +3177,16 @@ export default function App({
                   state: recognition,
                   pause: (paused) => recognizer?.pause(paused),
                   nameOf: recognizedName,
+                  server: store.recognizeOnServer
+                    ? {
+                        on: recognizeServerOn,
+                        setOn: (on) => {
+                          saveRecognizeOnServer(on);
+                          setRecognizeServerOn(on);
+                        },
+                        allowed: serverAllowed,
+                      }
+                    : undefined,
                 }
           }
           assistantOn={info.assistant}

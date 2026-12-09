@@ -7,12 +7,14 @@ import {
 import { extensionOf } from "./binder";
 import { openPdf } from "./pdf";
 import {
+  linesText,
   RecognizeError,
   recognizePicture,
   recognizeText,
   scanStateOf,
   startWorker,
   type Recognizing,
+  type SystemReader,
 } from "./ocr";
 import { isPdf, type TextIndex } from "./text";
 
@@ -25,7 +27,7 @@ import { isPdf, type TextIndex } from "./text";
  */
 
 /** Pictures the browser can draw: the ones Tesseract reads here. */
-const DRAWN = [".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"];
+export const DRAWN_PICTURES = [".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"];
 
 /** A page with fewer characters than this has no text of its own (as in ocr.ts). */
 const MIN_CHARACTERS = 20;
@@ -59,6 +61,8 @@ export function recognizeTodo(
   pages: Record<string, string>,
   hashes: Record<string, string> | null,
   settled: ReadonlySet<string>,
+  /** The pictures that can be read here, by extension: more with the system's reader. */
+  readable: readonly string[] = DRAWN_PICTURES,
 ): RecognizeTodo[] {
   const todo: RecognizeTodo[] = [];
   for (const path of [...files].sort()) {
@@ -66,10 +70,15 @@ export function recognizeTodo(
     if (settled.has(`${path} ${hash}`)) continue;
     if (isPdf(path)) {
       const known = text?.[path];
+      const source = pages[extractPathOf(path)];
+      const had = source === undefined ? null : readExtract(source);
+      // Read on the server: its text is in a file next to it, and the
+      // device adds the layer when the scan is opened.
+      if (had && (!hash || had.sha256 === hash)) continue;
       // A PDF is looked at once its text is read, and only when it has none.
       if (known && (!hash || known.hash === hash) && looksScanned(known.pages))
         todo.push({ kind: "scan", path, hash });
-    } else if (isPicturePath(path) && DRAWN.includes(extensionOf(path))) {
+    } else if (isPicturePath(path) && readable.includes(extensionOf(path))) {
       const source = pages[extractPathOf(path)];
       const had = source === undefined ? null : readExtract(source);
       // Without checksums, a picture with a text file has been read.
@@ -88,6 +97,8 @@ export interface RecognitionState {
   current: { path: string; progress: Recognizing } | null;
   /** Files read since the binder opened. */
   read: number;
+  /** Files sent to the server to read since the binder opened. */
+  sent: number;
   /** Why it waits: you paused it, or the computer runs on its battery. */
   paused: "you" | "battery" | null;
   /** Why it stopped: the language files didn't download. */
@@ -98,6 +109,7 @@ export const IDLE: RecognitionState = {
   waiting: [],
   current: null,
   read: 0,
+  sent: 0,
   paused: null,
   error: null,
 };
@@ -111,7 +123,29 @@ export interface RecognizeWork {
   savePicture(path: string, source: string): Promise<void>;
   /** The languages to read in, as Tesseract names them: "nld+eng". */
   languages(): string;
+  /** The system's own reader, on desktop. */
+  system?: SystemReader;
+  /**
+   * Has the server read a file (Mistral OCR, Plus and Pro). Throws with
+   * the answer's status when the device should read it instead.
+   */
+  server?(path: string, hash: string): Promise<void>;
 }
+
+/**
+ * The server's answers that hold for every file: no Plus or Pro, the
+ * assistant's use for the month is used up, reading on the server is off.
+ * The device reads the rest of the session's files itself.
+ */
+const SERVER_OFF = new Set([402, 403, 503]);
+
+const statusOf = (problem: unknown): number | null =>
+  problem &&
+  typeof problem === "object" &&
+  "status" in problem &&
+  typeof problem.status === "number"
+    ? problem.status
+    : null;
 
 interface Battery extends EventTarget {
   charging: boolean;
@@ -148,6 +182,7 @@ export class Recognizer {
   private wake: (() => void) | null = null;
   private pictures: Awaited<ReturnType<typeof startWorker>> | null = null;
   private picturesIn = "";
+  private serverOff = false;
 
   constructor(private readonly work: RecognizeWork) {}
 
@@ -227,6 +262,11 @@ export class Recognizer {
       if (!file || this.stop.signal.aborted) break;
       this.set({ current: { path: file.path, progress: { done: 0, total: 0 } } });
       try {
+        if (await this.send(file)) {
+          this.set({ sent: this.state.sent + 1 });
+          this.settle(file);
+          continue;
+        }
         const done =
           file.kind === "scan" ? await this.scan(file) : await this.picture(file);
         if (done) this.set({ read: this.state.read + 1 });
@@ -239,15 +279,34 @@ export class Recognizer {
         }
         // A file that can't be read, such as a protected PDF, is left as it is.
       }
-      this.settled.add(`${file.path} ${file.hash}`);
-      this.set({
-        current: null,
-        waiting: this.state.waiting.filter((other) => other.path !== file.path),
-      });
+      this.settle(file);
     }
     // Nothing left: the picture reader goes until there is more.
     void this.pictures?.worker.terminate();
     this.pictures = null;
+  }
+
+  private settle(file: RecognizeTodo) {
+    this.settled.add(`${file.path} ${file.hash}`);
+    this.set({
+      current: null,
+      waiting: this.state.waiting.filter((other) => other.path !== file.path),
+    });
+  }
+
+  /**
+   * Has the server read the file, where it can: its text comes into the
+   * binder in a file next to it. False when the device reads it instead.
+   */
+  private async send(file: RecognizeTodo): Promise<boolean> {
+    if (!this.work.server || this.serverOff || !file.hash) return false;
+    try {
+      await this.work.server(file.path, file.hash);
+      return true;
+    } catch (problem) {
+      if (SERVER_OFF.has(statusOf(problem) ?? 0)) this.serverOff = true;
+      return false;
+    }
   }
 
   private async scan(file: RecognizeTodo): Promise<boolean> {
@@ -263,6 +322,7 @@ export class Recognizer {
         again: false,
         date: today(),
         signal: this.stop.signal,
+        system: this.work.system,
         onProgress: (progress) => this.set({ current: { path: file.path, progress } }),
         beforePage: () => this.hold(),
       });
@@ -280,24 +340,37 @@ export class Recognizer {
     const bytes = await this.work.readBytes(file.path);
     if (!bytes) return false;
     const languages = this.work.languages();
-    if (this.pictures && this.picturesIn !== languages) {
-      void this.pictures.worker.terminate();
-      this.pictures = null;
-    }
-    if (!this.pictures) {
-      this.pictures = await startWorker(languages);
-      this.picturesIn = languages;
-    }
     this.set({ current: { path: file.path, progress: { done: 0, total: 1 } } });
-    const text = await recognizePicture(bytes, this.pictures);
-    if (this.stop.signal.aborted) return false;
+    // The system's reader opens the picture itself, HEIC and TIFF too.
+    const system = this.work.system
+      ? await this.work.system(new Uint8Array(bytes), languages).catch(() => null)
+      : null;
+    let text: string | null;
+    let readBy: string;
+    if (system) {
+      text = linesText(system);
+      readBy = `${system.reader} ${languages}`;
+    } else {
+      if (this.pictures && this.picturesIn !== languages) {
+        void this.pictures.worker.terminate();
+        this.pictures = null;
+      }
+      if (!this.pictures) {
+        this.pictures = await startWorker(languages);
+        this.picturesIn = languages;
+      }
+      text = await recognizePicture(bytes, this.pictures);
+      readBy = `tesseract ${languages}`;
+    }
+    // A picture this device can't open is left as it is.
+    if (text === null || this.stop.signal.aborted) return false;
     const name = file.path.slice(file.path.lastIndexOf("/") + 1);
     await this.work.savePicture(
       extractPathOf(file.path),
       writeExtract({
         of: name,
         sha256: await sha256(bytes),
-        readBy: `tesseract ${languages}`,
+        readBy,
         date: today(),
         text,
       }),

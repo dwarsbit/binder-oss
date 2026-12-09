@@ -7,6 +7,7 @@ mod files;
 mod history;
 mod link;
 mod links;
+mod ocr;
 mod project;
 mod projects;
 mod search;
@@ -29,6 +30,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             search::search_index_hashes,
+            ocr::ocr_read,
             search::search_index_update,
             search::search_index_query,
             crash::take_last_crash,

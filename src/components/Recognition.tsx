@@ -14,6 +14,13 @@ export interface RecognitionControls {
   pause: (paused: boolean) => void;
   /** An item's title for a file of the binder. */
   nameOf: (path: string) => string;
+  /** Reading on our server, for a binder in your account. */
+  server?: {
+    on: boolean;
+    setOn: (on: boolean) => void;
+    /** Whether your plan has it: Plus and Pro. */
+    allowed: boolean;
+  };
 }
 
 /**
@@ -115,13 +122,19 @@ export function RecognitionNow({ controls }: { controls: RecognitionControls }) 
   const { state } = controls;
   const line =
     recognitionLine(state, controls.nameOf) ??
-    (state.read
+    (state.sent
       ? tn(
-          state.read,
-          "{count} file read since this binder opened. Every scan and picture has its text.",
-          "{count} files read since this binder opened. Every scan and picture has its text.",
+          state.sent,
+          "{count} file sent to our server since this binder opened. Its text comes in by itself.",
+          "{count} files sent to our server since this binder opened. Their text comes in by itself.",
         )
-      : t("Every scan and picture has its text."));
+      : state.read
+        ? tn(
+            state.read,
+            "{count} file read since this binder opened. Every scan and picture has its text.",
+            "{count} files read since this binder opened. Every scan and picture has its text.",
+          )
+        : t("Every scan and picture has its text."));
   const busy = state.waiting.length > 0 && !state.error;
   return (
     <div className="flex items-center gap-3">

@@ -749,12 +749,15 @@ function ScanBar({
   bytes,
   onSave,
   background,
+  readOnServer,
 }: {
   doc: PdfDocument;
   bytes: ArrayBuffer;
   onSave: (bytes: Uint8Array) => Promise<void>;
   /** Whether Binder recognizes the text of scans by itself, in the background. */
   background: boolean;
+  /** Our server read its text: it's added to the PDF as soon as it opens. */
+  readOnServer: boolean;
 }) {
   const [found, setFound] = useState<{ doc: PdfDocument; state: ScanState } | null>(
     null,
@@ -812,6 +815,16 @@ function ScanBar({
       setProgress(null);
     }
   };
+
+  // Search finds the server's text already; the PDF gets it to highlight.
+  const started = useRef<PdfDocument | null>(null);
+  useEffect(() => {
+    if (!readOnServer || state?.kind !== "scan" || started.current === doc) return;
+    started.current = doc;
+    void run(false);
+    // run is the same for the open document.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [readOnServer, state, doc]);
 
   if (!state || state.kind === "text") return null;
   const picker = (
@@ -1099,6 +1112,11 @@ export interface ReaderProps {
   onSaveFile?: (bytes: Uint8Array) => Promise<void>;
   /** Whether Binder recognizes the text of scans by itself, in the background. */
   recognizesScans?: boolean;
+  /**
+   * Our server read the scan's text, without places for its words: the
+   * device adds the text to the PDF when it opens, so it can be highlighted.
+   */
+  scanReadOnServer?: boolean;
   /** At the end of the bar, such as the Ask button. */
   actions?: React.ReactNode;
   /**
@@ -1457,6 +1475,7 @@ export function Reader(props: ReaderProps) {
               doc={pdfDoc}
               bytes={data}
               background={Boolean(props.recognizesScans)}
+              readOnServer={Boolean(props.recognizesScans && props.scanReadOnServer)}
               onSave={async (next) => {
                 await props.onSaveFile!(next);
                 setTexts(null);

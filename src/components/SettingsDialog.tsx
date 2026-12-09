@@ -1011,7 +1011,7 @@ export function SettingsDialog({
       label: t("Search"),
       icon: <ScanText />,
       intro: t(
-        "Search finds the words in scanned PDFs and pictures once their text is recognized. Binder does that by itself, in the background, on this device.",
+        "Search finds the words in scanned PDFs and pictures once their text is recognized. Binder does that by itself, in the background.",
       ),
       cards: [
         {
@@ -1032,6 +1032,28 @@ export function SettingsDialog({
                   checked={recognition.on}
                   onChange={recognition.setOn}
                   label={t("Recognize text in scans and pictures")}
+                />
+              ) : null,
+            },
+            {
+              id: "recognize-server",
+              label: t("Read on our server"),
+              badge: recognition?.server?.allowed ? undefined : t("Plus"),
+              description: recognition?.server?.allowed
+                ? t(
+                    "Our server reads them, faster and better than this device. It counts toward the assistant's use for the month.",
+                  )
+                : t(
+                    "With Plus or Pro, our server reads them, faster and better than this device. It counts toward the assistant's use for the month.",
+                  ),
+              keywords: t("ocr server mistral cloud plus pro"),
+              hidden: !recognition?.on || !recognition.server,
+              control: recognition?.server ? (
+                <Switch
+                  checked={recognition.server.on && recognition.server.allowed}
+                  disabled={!recognition.server.allowed}
+                  onChange={recognition.server.setOn}
+                  label={t("Read on our server")}
                 />
               ) : null,
             },

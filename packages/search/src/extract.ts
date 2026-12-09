@@ -16,6 +16,9 @@
 // `sha256` is the checksum of the picture's bytes when its text was read: when the picture
 // changes, the app reads it again. `read-by` names the reader, and the languages it read in when
 // it was told them. The body is the text, line by line as it stands in the picture.
+//
+// A scanned PDF read on the server has one too (`Scan.pdf.scholarkit-text.md`): its body is the
+// text of each page after a line `<!-- page N -->`, from 1.
 
 /** What every extract's name ends with. */
 export const EXTRACT_SUFFIX = ".scholarkit-text.md";
@@ -64,9 +67,14 @@ export interface Extract {
   readBy: string;
   /** When the text was read, as YYYY-MM-DD. */
   date: string;
-  /** The text, line by line; empty when the picture has none. */
+  /** The text, line by line; empty when the picture has none. All pages' text for a PDF. */
   text: string;
+  /** A PDF's text by page, from page 1; absent for a picture. */
+  pages?: string[];
 }
+
+/** The line before each page's text in a PDF's extract. */
+const PAGE_MARK = /^<!-- page (\d+) -->[ \t]*$/gm;
 
 /** A value in the front matter: quoted when it could be read as something else. */
 const value = (text: string) =>
@@ -84,7 +92,16 @@ export function writeExtract(extract: Extract): string {
     "---",
     "",
   ];
-  const text = extract.text.replace(/\r\n?/g, "\n").trim();
+  const tidy = (text: string) => text.replace(/\r\n?/g, "\n").trim();
+  if (extract.pages) {
+    const body = extract.pages
+      .map((page, at) =>
+        [`<!-- page ${at + 1} -->`, tidy(page)].filter(Boolean).join("\n\n"),
+      )
+      .join("\n\n");
+    return lines.join("\n") + (body ? `\n${body}\n` : "");
+  }
+  const text = tidy(extract.text);
   return lines.join("\n") + (text ? `\n${text}\n` : "");
 }
 
@@ -110,11 +127,47 @@ export function readExtract(source: string): Extract | null {
     properties.set(line.slice(0, at).trim().toLowerCase(), parsed);
   }
   if (properties.get("kind") !== EXTRACT_KIND) return null;
-  return {
+  const body = match[2]!;
+  const extract: Extract = {
     of: properties.get("of") ?? "",
     sha256: (properties.get("sha256") ?? "").toLowerCase(),
     readBy: properties.get("read-by") ?? "",
     date: properties.get("date") ?? "",
-    text: match[2]!.trim(),
+    text: body.trim(),
   };
+  const marks = [...body.matchAll(PAGE_MARK)];
+  if (!marks.length) return extract;
+  const pages: string[] = [];
+  marks.forEach((mark, at) => {
+    const n = Number(mark[1]);
+    const end = marks[at + 1]?.index ?? body.length;
+    while (pages.length < n - 1) pages.push("");
+    pages[n - 1] = body.slice(mark.index + mark[0].length, end).trim();
+  });
+  return {
+    ...extract,
+    text: pages.filter(Boolean).join("\n\n"),
+    pages,
+  };
+}
+
+/** A page with fewer characters than this has no text of its own: a scanned page. */
+const MIN_PAGE_CHARACTERS = 20;
+
+/**
+ * A PDF's text by page, with the pages that have no text of their own
+ * taken from its extract: the text the server read in a scan.
+ */
+export function withExtractPages(
+  own: string[] | undefined,
+  read: string[] | undefined,
+): string[] | undefined {
+  if (!read) return own;
+  const count = Math.max(own?.length ?? 0, read.length);
+  return Array.from({ length: count }, (_, at) => {
+    const page = own?.[at] ?? "";
+    return page.replace(/\s+/g, "").length >= MIN_PAGE_CHARACTERS
+      ? page
+      : read[at] || page;
+  });
 }

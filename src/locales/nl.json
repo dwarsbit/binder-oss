@@ -481,6 +481,10 @@
   "Recognizing the text of {name}: page {page} of {total}": "Tekst van {name} herkennen: pagina {page} van {total}",
   "Recognizing the text of {name}": "Tekst van {name} herkennen",
   "Languages": "Talen",
+  "{count} files sent to our server since this binder opened. Their text comes in by itself.": {
+    "one": "{count} bestand naar onze server gestuurd sinds deze binder openging. De tekst komt vanzelf binnen.",
+    "other": "{count} bestanden naar onze server gestuurd sinds deze binder openging. Hun tekst komt vanzelf binnen."
+  },
   "{count} files read since this binder opened. Every scan and picture has its text.": {
     "one": "{count} bestand gelezen sinds deze binder openging. Elke scan en afbeelding heeft zijn tekst.",
     "other": "{count} bestanden gelezen sinds deze binder openging. Elke scan en afbeelding heeft zijn tekst."
@@ -614,11 +618,16 @@
   "update upgrade new version release download install restart": "update bijwerken nieuwe versie release downloaden installeren herstarten upgrade new version download install restart",
   "Version": "Versie",
   "version about check now latest": "versie over nu zoeken nieuwste version about check now latest",
-  "Search finds the words in scanned PDFs and pictures once their text is recognized. Binder does that by itself, in the background, on this device.": "Zoeken vindt de woorden in gescande pdf’s en afbeeldingen zodra hun tekst is herkend. Binder doet dat zelf, op de achtergrond, op dit apparaat.",
+  "Search finds the words in scanned PDFs and pictures once their text is recognized. Binder does that by itself, in the background.": "Zoeken vindt de woorden in gescande pdf’s en afbeeldingen zodra hun tekst is herkend. Binder doet dat zelf, op de achtergrond.",
   "Scans and pictures": "Scans en afbeeldingen",
   "Recognize text in scans and pictures": "Tekst in scans en afbeeldingen herkennen",
   "A scan gets its text in the PDF; a picture gets it in a file next to it, which Binder keeps out of sight. Recognized text has mistakes: check a quote against the page before you use it.": "Een scan krijgt zijn tekst in de pdf; een afbeelding in een bestand ernaast, dat Binder verborgen houdt. Herkende tekst bevat fouten: controleer een citaat op de pagina voor je het gebruikt.",
   "ocr scan scanned pdf picture photo image text recognize tesseract": "ocr scan gescand pdf afbeelding foto plaatje tekst herkennen tesseract",
+  "Read on our server": "Lezen op onze server",
+  "Plus": "Plus",
+  "Our server reads them, faster and better than this device. It counts toward the assistant's use for the month.": "Onze server leest ze, sneller en beter dan dit apparaat. Het telt mee voor het gebruik van de assistent deze maand.",
+  "With Plus or Pro, our server reads them, faster and better than this device. It counts toward the assistant's use for the month.": "Met Plus of Pro leest onze server ze, sneller en beter dan dit apparaat. Het telt mee voor het gebruik van de assistent deze maand.",
+  "ocr server mistral cloud plus pro": "ocr server mistral cloud plus pro",
   "The languages the text is in. More than one makes it slower.": "De talen waarin de tekst staat. Meer dan één maakt het trager.",
   "ocr language dutch english german french": "ocr taal nederlands engels duits frans",
   "Now": "Nu",
@@ -1492,7 +1501,6 @@
   "Send": "Versturen",
   "Help": "Help",
   "Free": "Free",
-  "Plus": "Plus",
   "Student": "Student",
   "Get the assistant on our model with Plus": "De assistent op ons model met Plus",
   "Ask about your work, have it checked and drafted, without a key of your own. Our model runs in the EU and isn't trained on what you send.": "Stel vragen over je werk, laat het nakijken en opzetten, zonder eigen sleutel. Ons model draait in de EU en wordt niet getraind op wat je stuurt.",

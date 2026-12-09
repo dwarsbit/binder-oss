@@ -481,6 +481,10 @@
   "Recognizing the text of {name}: page {page} of {total}": "Recognizing the text of {name}: page {page} of {total}",
   "Recognizing the text of {name}": "Recognizing the text of {name}",
   "Languages": "Languages",
+  "{count} files sent to our server since this binder opened. Their text comes in by itself.": {
+    "one": "{count} file sent to our server since this binder opened. Its text comes in by itself.",
+    "other": "{count} files sent to our server since this binder opened. Their text comes in by itself."
+  },
   "{count} files read since this binder opened. Every scan and picture has its text.": {
     "one": "{count} file read since this binder opened. Every scan and picture has its text.",
     "other": "{count} files read since this binder opened. Every scan and picture has its text."
@@ -614,11 +618,16 @@
   "update upgrade new version release download install restart": "update upgrade new version release download install restart",
   "Version": "Version",
   "version about check now latest": "version about check now latest",
-  "Search finds the words in scanned PDFs and pictures once their text is recognized. Binder does that by itself, in the background, on this device.": "Search finds the words in scanned PDFs and pictures once their text is recognized. Binder does that by itself, in the background, on this device.",
+  "Search finds the words in scanned PDFs and pictures once their text is recognized. Binder does that by itself, in the background.": "Search finds the words in scanned PDFs and pictures once their text is recognized. Binder does that by itself, in the background.",
   "Scans and pictures": "Scans and pictures",
   "Recognize text in scans and pictures": "Recognize text in scans and pictures",
   "A scan gets its text in the PDF; a picture gets it in a file next to it, which Binder keeps out of sight. Recognized text has mistakes: check a quote against the page before you use it.": "A scan gets its text in the PDF; a picture gets it in a file next to it, which Binder keeps out of sight. Recognized text has mistakes: check a quote against the page before you use it.",
   "ocr scan scanned pdf picture photo image text recognize tesseract": "ocr scan scanned pdf picture photo image text recognize tesseract",
+  "Read on our server": "Read on our server",
+  "Plus": "Plus",
+  "Our server reads them, faster and better than this device. It counts toward the assistant's use for the month.": "Our server reads them, faster and better than this device. It counts toward the assistant's use for the month.",
+  "With Plus or Pro, our server reads them, faster and better than this device. It counts toward the assistant's use for the month.": "With Plus or Pro, our server reads them, faster and better than this device. It counts toward the assistant's use for the month.",
+  "ocr server mistral cloud plus pro": "ocr server mistral cloud plus pro",
   "The languages the text is in. More than one makes it slower.": "The languages the text is in. More than one makes it slower.",
   "ocr language dutch english german french": "ocr language dutch english german french",
   "Now": "Now",
@@ -1492,7 +1501,6 @@
   "Send": "Send",
   "Help": "Help",
   "Free": "Free",
-  "Plus": "Plus",
   "Student": "Student",
   "Get the assistant on our model with Plus": "Get the assistant on our model with Plus",
   "Ask about your work, have it checked and drafted, without a key of your own. Our model runs in the EU and isn't trained on what you send.": "Ask about your work, have it checked and drafted, without a key of your own. Our model runs in the EU and isn't trained on what you send.",

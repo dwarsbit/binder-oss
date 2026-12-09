@@ -136,12 +136,38 @@ export async function startWorker(
 const DPI = 300;
 const MAX_SIDE = 4200;
 
-/** The words Tesseract found on one page, in the page's own coordinates. */
-async function recognizePage(
-  doc: PdfDocument,
-  n: number,
-  { worker, failed }: Awaited<ReturnType<typeof startWorker>>,
-): Promise<PlacedWord[]> {
+/** A word the system's reader found, as fractions of the picture from its top left. */
+export interface SystemWord {
+  text: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** What the system's reader found: its name ("apple-vision") and the lines, each a list of words. */
+export interface SystemRead {
+  reader: string;
+  lines: SystemWord[][];
+}
+
+/**
+ * The system's own reader, on desktop: Apple Vision on macOS, Windows OCR
+ * on Windows. Null when it has none for the languages: Tesseract reads then.
+ */
+export type SystemReader = (
+  bytes: Uint8Array,
+  languages: string,
+) => Promise<SystemRead | null>;
+
+/** A page drawn as a picture, white behind it, and how it was drawn. */
+interface DrawnPage {
+  canvas: HTMLCanvasElement;
+  viewport: ReturnType<Awaited<ReturnType<PdfDocument["getPage"]>>["getViewport"]>;
+  scale: number;
+}
+
+async function drawPage(doc: PdfDocument, n: number): Promise<DrawnPage | null> {
   const page = await doc.getPage(n);
   const natural = page.getViewport({ scale: 1 });
   const scale = Math.min(DPI / 72, MAX_SIDE / Math.max(natural.width, natural.height));
@@ -150,15 +176,67 @@ async function recognizePage(
   canvas.width = Math.floor(viewport.width);
   canvas.height = Math.floor(viewport.height);
   const context = canvas.getContext("2d");
-  if (!context) return [];
+  if (!context) return null;
   context.fillStyle = "white";
   context.fillRect(0, 0, canvas.width, canvas.height);
   await page.render({ canvas, viewport }).promise;
+  return { canvas, viewport, scale };
+}
+
+/** A drawn picture as PNG bytes, for the system's reader. */
+async function pngOf(canvas: HTMLCanvasElement): Promise<Uint8Array | null> {
+  const blob = await new Promise<Blob | null>((resolve) =>
+    canvas.toBlob(resolve, "image/png"),
+  );
+  return blob ? new Uint8Array(await blob.arrayBuffer()) : null;
+}
+
+/** The words the system's reader found on a drawn page, in the page's own coordinates. */
+export function systemWords(
+  read: SystemRead,
+  {
+    canvas,
+    viewport,
+    scale,
+  }: Pick<DrawnPage, "viewport" | "scale"> & {
+    canvas: { width: number; height: number };
+  },
+): PlacedWord[] {
+  const words: PlacedWord[] = [];
+  read.lines.forEach((line, at) => {
+    for (const word of line) {
+      const text = word.text.trim();
+      if (!text) continue;
+      // The baseline is taken as the bottom of the word's box.
+      const bottom = (word.y + word.height) * canvas.height;
+      const [x0, y0] = viewport.convertToPdfPoint(word.x * canvas.width, bottom);
+      const [x1, y1] = viewport.convertToPdfPoint(
+        (word.x + word.width) * canvas.width,
+        bottom,
+      );
+      words.push({
+        text,
+        x: x0,
+        y: y0,
+        width: Math.hypot(x1 - x0, y1 - y0),
+        angle: Math.atan2(y1 - y0, x1 - x0),
+        size: (word.height * canvas.height) / scale,
+        line: at + 1,
+      });
+    }
+  });
+  return words;
+}
+
+/** The words Tesseract found on a drawn page, in the page's own coordinates. */
+async function tesseractWords(
+  { canvas, viewport, scale }: DrawnPage,
+  { worker, failed }: Awaited<ReturnType<typeof startWorker>>,
+): Promise<PlacedWord[]> {
   const { data } = await Promise.race([
     worker.recognize(canvas, {}, { blocks: true, text: false }),
     failed,
   ]);
-  canvas.width = 0;
   const words: PlacedWord[] = [];
   let lineCount = 0;
   for (const block of data.blocks ?? [])
@@ -192,26 +270,32 @@ async function recognizePage(
   return words;
 }
 
+/** The text of a reader's lines, a line each. */
+export const linesText = (read: SystemRead) =>
+  tidyText(
+    read.lines.map((line) => line.map((word) => word.text).join(" ")).join("\n"),
+  );
+
 /** Pictures are read at their own size, and never wider or taller than this. */
 const MAX_PICTURE_SIDE = 4200;
 
 /**
  * The text of a picture, line by line, read with a worker from
- * `startWorker`. Empty when it has none, or when the browser can't open
+ * `startWorker`. Empty when it has none; null when the browser can't open
  * the picture.
  */
 export async function recognizePicture(
   bytes: ArrayBuffer,
   { worker, failed }: Awaited<ReturnType<typeof startWorker>>,
-): Promise<string> {
+): Promise<string | null> {
   const bitmap = await createImageBitmap(new Blob([bytes])).catch(() => null);
-  if (!bitmap) return "";
+  if (!bitmap) return null;
   const scale = Math.min(1, MAX_PICTURE_SIDE / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(bitmap.width * scale));
   canvas.height = Math.max(1, Math.round(bitmap.height * scale));
   const context = canvas.getContext("2d");
-  if (!context) return "";
+  if (!context) return null;
   // A picture with see-through parts reads as dark letters on white.
   context.fillStyle = "white";
   context.fillRect(0, 0, canvas.width, canvas.height);
@@ -255,6 +339,8 @@ export async function recognizeText(
     onProgress: (progress: Recognizing) => void;
     /** Waited on before each page: what holds the work while it's paused. */
     beforePage?: () => Promise<void>;
+    /** The system's own reader, on desktop. */
+    system?: SystemReader;
   },
 ): Promise<Uint8Array | null> {
   const todo: number[] = [];
@@ -267,18 +353,39 @@ export async function recognizeText(
     for (const n of own) todo.splice(todo.indexOf(n), 1);
   }
   if (!todo.length || options.signal.aborted) return null;
-  const tesseract = await startWorker(options.languages);
   options.onProgress({ done: 0, total: todo.length });
   const pages = new Map<number, PlacedWord[]>();
+  // The system's reader first; Tesseract once the system has none for the languages.
+  let system = options.system ?? null;
+  let tesseract: Awaited<ReturnType<typeof startWorker>> | null = null;
   try {
     for (const n of todo) {
       await options.beforePage?.();
       if (options.signal.aborted) break;
-      pages.set(n - 1, await recognizePage(doc, n, tesseract));
+      const drawn = await drawPage(doc, n);
+      if (!drawn) continue;
+      try {
+        let words: PlacedWord[] | null = null;
+        if (system) {
+          const png = await pngOf(drawn.canvas);
+          const read = png
+            ? await system(png, options.languages).catch(() => null)
+            : null;
+          if (read) words = systemWords(read, drawn);
+          else system = null;
+        }
+        if (!words) {
+          tesseract ??= await startWorker(options.languages);
+          words = await tesseractWords(drawn, tesseract);
+        }
+        pages.set(n - 1, words);
+      } finally {
+        drawn.canvas.width = 0;
+      }
       options.onProgress({ done: pages.size, total: todo.length });
     }
   } finally {
-    void tesseract.worker.terminate();
+    void tesseract?.worker.terminate();
   }
   if (!pages.size) return null;
   const { addTextLayer } = await import("./text-layer");
