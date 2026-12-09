@@ -59,12 +59,15 @@ const sections: SectionDef[] = [
   {
     id: "general",
     label: "General",
-    intro: "Language and projects.",
     cards: [
       {
         title: "Projects",
         rows: [
-          row("reopen", "Reopen the last project", { keywords: "startup launch" }),
+          row("reopen", "Reopen the last project", {
+            keywords: "startup launch",
+            description: "On launch, open the project you worked on last.",
+            note: "Only in the desktop app.",
+          }),
           row("root", "Projects folder", { hidden: true }),
         ],
       },
@@ -166,10 +169,42 @@ describe("Settings", () => {
     expect(el.querySelector(".sk-settings-group")?.textContent).toBe("Polemic");
     expect(el.querySelector(".sk-settings-footer")?.textContent).toBe("Polemic 1.0");
     expect(el.querySelector("h3")?.textContent).toBe("General");
-    expect(el.querySelector(".sk-settings-intro")?.textContent).toBe(
-      "Language and projects.",
-    );
     expect(el.textContent).not.toContain("Projects folder");
+  });
+
+  it("keeps a row's explanation behind its info button, and its note in view", () => {
+    const el = mount(<Harness />);
+    expect(el.querySelector(".sk-settings-row-note")?.textContent).toBe(
+      "Only in the desktop app.",
+    );
+    expect(el.textContent).not.toContain("On launch, open the project");
+    const info = el.querySelector<HTMLButtonElement>(".sk-settings-info")!;
+    expect(info.getAttribute("aria-label")).toBe("About “Reopen the last project”");
+    expect(info.getAttribute("aria-expanded")).toBe("false");
+
+    act(() => info.click());
+    const tip = el.querySelector("[role=tooltip]");
+    expect(tip?.textContent).toBe("On launch, open the project you worked on last.");
+    expect(info.getAttribute("aria-expanded")).toBe("true");
+    expect(info.getAttribute("aria-describedby")).toBe(tip?.id);
+
+    act(() => {
+      info.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "Escape",
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    });
+    expect(el.querySelector("[role=tooltip]")).toBeNull();
+
+    act(() => info.click());
+    expect(el.querySelector("[role=tooltip]")).not.toBeNull();
+    act(() => {
+      document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    });
+    expect(el.querySelector("[role=tooltip]")).toBeNull();
   });
 
   it("opens a section from the list", () => {

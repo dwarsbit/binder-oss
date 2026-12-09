@@ -194,13 +194,6 @@
 .sk-settings-heading + .sk-settings-empty {
   margin-top: 12px;
 }
-.sk-settings-intro {
-  max-width: 520px;
-  margin: 2px 0 16px !important;
-  color: var(--muted-foreground);
-  font-size: 12px;
-  text-wrap: pretty;
-}
 .sk-settings-empty {
   padding: 4px 0;
   color: var(--muted-foreground);
@@ -240,8 +233,15 @@
   background: var(--sk-settings-card);
   box-shadow: 0 0 0 1px var(--border);
 }
+.sk-settings-card-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 10px 0 2px;
+}
 .sk-settings-card-title {
-  margin: 10px 0 2px !important;
+  margin: 0 !important;
   color: var(--muted-foreground);
   font-size: 12px;
   font-weight: 500;
@@ -259,17 +259,72 @@
   gap: 24px;
 }
 .sk-settings-row-text {
+  position: relative;
   min-width: 0;
   flex: 1;
 }
+.sk-settings-row-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
 .sk-settings-row-label {
+  min-width: 0;
   font-weight: 500;
 }
-.sk-settings-row-description {
+/* What has to stay in view: a state, a warning, where the text goes. */
+.sk-settings-row-note {
   margin-top: 1px;
   color: var(--muted-foreground);
   font-size: 12px;
   text-wrap: pretty;
+}
+/* The explanation, one hover or tap away. */
+.sk-settings-info {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  flex: none;
+  place-items: center;
+  margin: -2px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted-foreground);
+  cursor: help;
+  opacity: 0.6;
+}
+.sk-settings-info:hover,
+.sk-settings-info:focus-visible,
+.sk-settings-info[aria-expanded="true"] {
+  color: var(--foreground);
+  opacity: 1;
+}
+.sk-settings-info-text {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 4px);
+  left: 0;
+  width: max-content;
+  max-width: min(320px, 100%);
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--foreground);
+  box-shadow: 0 6px 20px oklch(0 0 0 / 18%);
+  color: var(--background);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.sk-settings-info-text[data-side="above"] {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
+.sk-settings-info-text a {
+  color: inherit;
+  text-decoration: underline;
 }
 .sk-settings-row-control {
   display: flex;

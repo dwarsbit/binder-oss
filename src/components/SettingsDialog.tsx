@@ -1,6 +1,5 @@
 import { languageCodes } from "@/lib/languages";
 import { Mark } from "./Mark";
-import { assistantIntro } from "./AssistantSettings";
 import { BinderSources } from "@scholarkit/editor/components/BinderSources";
 import { invoke } from "@tauri-apps/api/core";
 import type { OpenAlexKeyStore } from "@/lib/store";
@@ -192,14 +191,9 @@ function ZoteroSources() {
   const hasApp = sources.some((source) => source.kind === "app");
 
   return (
-    <div className="pt-2.5 pb-3">
-      <p className="text-xs text-muted-foreground">
-        {t(
-          "Add works and whole collections from these libraries to your binder, and type @ in a note to cite a work from them.",
-        )}
-      </p>
+    <div className="pt-1.5 pb-3">
       {sources.length > 0 && (
-        <ul className="mt-2.5 divide-y border-y">
+        <ul className="divide-y border-b">
           {sources.map((source) => {
             const status: Status = source.enabled
               ? (statuses[source.id] ?? "checking")
@@ -620,21 +614,9 @@ function BibFiles() {
   };
 
   return (
-    <div className="pt-2.5 pb-3">
-      <p className="text-xs text-muted-foreground">
-        {t(
-          "Type @ in a note to cite a work from these files by its key, as LaTeX and Pandoc do.",
-        )}{" "}
-        {isDesktop
-          ? t(
-              "Each file is read again when you search, so an export that keeps itself up to date stays current.",
-            )
-          : t(
-              "This browser keeps a copy of each file. Replace it when the file changes.",
-            )}
-      </p>
+    <div className="pt-1.5 pb-3">
       {files.length > 0 && (
-        <ul className="mt-2.5 divide-y border-y">
+        <ul className="divide-y border-b">
           {files.map((file) => (
             <li key={file.id} className="flex items-center gap-2.5 py-2">
               <span className="grid size-7 flex-none place-items-center rounded-md bg-accent">
@@ -774,7 +756,6 @@ export function SettingsDialog({
       id: "general",
       label: t("General"),
       icon: <SlidersHorizontal />,
-      intro: t("The language of the interface, and what Binder sends when it fails."),
       cards: [
         {
           title: t("Language"),
@@ -808,7 +789,6 @@ export function SettingsDialog({
       id: "appearance",
       label: t("Appearance"),
       icon: <Palette />,
-      intro: t("How Binder looks on this device."),
       cards: [
         {
           title: t("Theme"),
@@ -830,7 +810,6 @@ export function SettingsDialog({
       id: "assistant",
       label: t("Assistant"),
       icon: <Sparkles />,
-      intro: assistantIntro(account),
       cards: [
         {
           title: t("Answers"),
@@ -889,12 +868,12 @@ export function SettingsDialog({
       id: "sources",
       label: t("Sources"),
       icon: <BookOpen />,
-      intro: t(
-        "Where works come from: your binders, Zotero and BibTeX files. To add a work by its DOI or ISBN, paste it in Add to binder. In a note, type a DOI or an ISBN after @ to cite it.",
-      ),
       cards: [
         {
           title: t("Your binders"),
+          description: t(
+            "Type @ to cite a work from the binders in your Scholarkit account, and those shared with you. The page keeps its own copy of each work and says when it changed in Binder.",
+          ),
           rows: [
             {
               id: "binders",
@@ -907,6 +886,9 @@ export function SettingsDialog({
         },
         {
           title: t("Zotero"),
+          description: t(
+            "Add works and whole collections from these libraries to your binder, and type @ in a note to cite a work from them.",
+          ),
           rows: [
             {
               id: "zotero",
@@ -919,6 +901,20 @@ export function SettingsDialog({
         },
         {
           title: t("BibTeX files"),
+          description: (
+            <>
+              {t(
+                "Type @ in a note to cite a work from these files by its key, as LaTeX and Pandoc do.",
+              )}{" "}
+              {isDesktop
+                ? t(
+                    "Each file is read again when you search, so an export that keeps itself up to date stays current.",
+                  )
+                : t(
+                    "This browser keeps a copy of each file. Replace it when the file changes.",
+                  )}
+            </>
+          ),
           rows: [
             {
               id: "bibtex",
@@ -936,9 +932,6 @@ export function SettingsDialog({
       hidden: !accountCard,
       label: t("Account"),
       icon: <UserRound />,
-      intro: t(
-        "Your Scholarkit account: your plan, what you've used, and what Binder keeps in it.",
-      ),
       cards: [
         {
           title: t("Scholarkit account"),
@@ -982,7 +975,6 @@ export function SettingsDialog({
       hidden: !updater,
       label: t("Updates"),
       icon: <RefreshCw />,
-      intro: t("New versions of Binder, and when it looks for them."),
       cards: [
         {
           title: t("Updates"),
@@ -1013,13 +1005,6 @@ export function SettingsDialog({
       hidden: !recognition && !meaning,
       label: t("Search"),
       icon: <ScanText />,
-      intro: meaning
-        ? t(
-            "What search finds in this binder: the text of scans and pictures, and passages by their meaning.",
-          )
-        : t(
-            "Search finds the words in scanned PDFs and pictures once their text is recognized. Binder does that by itself, in the background.",
-          ),
       cards: [
         {
           title: t("Scans and pictures"),
@@ -1127,9 +1112,6 @@ export function SettingsDialog({
       hidden: !openAlexKey,
       label: t("Paper search"),
       icon: <Search />,
-      intro: t(
-        "Find papers by their title or authors in Add to binder. Plus finds their titles and authors; Pro also shows each paper's year, journal and free PDF. On any plan you can use your own OpenAlex key instead: it's free at openalex.org and shows every detail.",
-      ),
       cards: [
         {
           title: t("Your OpenAlex key"),

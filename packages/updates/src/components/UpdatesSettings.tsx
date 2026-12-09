@@ -34,7 +34,7 @@ export function UpdatesSettings({ updater, app }: { updater: Updater; app: strin
       />
       <SettingsRow
         label={`${app} ${state.current ?? ""}`}
-        description={<span role="status">{statusText(state, app)}</span>}
+        note={<span role="status">{statusText(state, app)}</span>}
         control={
           state.phase === "ready" ? (
             <button

@@ -43,18 +43,13 @@ export function BinderSources() {
   }, [source, asks]);
 
   return (
-    <div className="pt-2.5 pb-3">
-      <p className="text-xs text-muted-foreground">
-        {t(
-          "Type @ to cite a work from the binders in your Scholarkit account, and those shared with you. The page keeps its own copy of each work and says when it changed in Binder.",
-        )}
-      </p>
+    <div className="pt-1 pb-2">
       {!source ? (
-        <p className="mt-2 text-xs text-muted-foreground">
+        <p className="pb-1 text-xs text-muted-foreground">
           {t("Sign in to your Scholarkit account to cite from your binders.")}
         </p>
       ) : (
-        <ul className="mt-2.5 divide-y border-t">
+        <ul className="divide-y">
           <li className="flex items-center gap-2.5 py-2">
             <span className="grid size-7 flex-none place-items-center rounded-md bg-accent">
               <Library className="size-3.5" aria-hidden />

@@ -156,7 +156,9 @@ export function MemorySettings({
   const seePlans = upgrade ? () => upgrade(memoryOffer()) : onPlans;
   return (
     <section className="sk-settings-card" aria-label={t("Memory")}>
-      <h4 className="sk-settings-card-title">{t("Memory")}</h4>
+      <div className="sk-settings-card-head">
+        <h4 className="sk-settings-card-title">{t("Memory")}</h4>
+      </div>
       {state && !allowed ? (
         <div className="sk-settings-row">
           <div className="sk-settings-row-line">
@@ -164,7 +166,7 @@ export function MemorySettings({
               <p className="sk-settings-row-label">
                 {t("Remember things across conversations")}
               </p>
-              <div className="sk-settings-row-description">
+              <div className="sk-settings-row-note">
                 {t("Assistant memory comes with Plus and Pro.")}
               </div>
             </div>
@@ -185,7 +187,7 @@ export function MemorySettings({
                 <p className="sk-settings-row-label">
                   {t("In {app}", { app: appName })}
                 </p>
-                <div className="sk-settings-row-description">
+                <div className="sk-settings-row-note">
                   {accountOn
                     ? t(
                         "Your account has memory on. {app} follows it, unless you choose here.",
@@ -225,7 +227,7 @@ export function MemorySettings({
                   <p className="sk-settings-row-label">
                     {binder ? t("In this binder") : t("In this project")}
                   </p>
-                  <div className="sk-settings-row-description">
+                  <div className="sk-settings-row-note">
                     {projectName ? `${projectName}. ` : ""}
                     {binder
                       ? t("Only for you, also when the binder is shared.")
@@ -260,7 +262,7 @@ export function MemorySettings({
         <div className="sk-settings-row-line">
           <div className="sk-settings-row-text">
             <p className="sk-settings-row-label">{t("Clear memory")}</p>
-            <div className="sk-settings-row-description">
+            <div className="sk-settings-row-note">
               {t("What the assistant remembers. It can't be shown or undone.")}
             </div>
           </div>

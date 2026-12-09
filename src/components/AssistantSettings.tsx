@@ -33,26 +33,6 @@ const FIELD =
   "h-7 w-full rounded-md border bg-background px-2 text-[13px] outline-none focus:border-ring";
 const OTHER = "__other__";
 
-/** The Assistant section's line under its title: what it does, and where it answers from. */
-export function assistantIntro(account: boolean): string {
-  return [
-    t(
-      "Ask the assistant about all your sources: it answers with quotes it checked against them, finds papers and proposes notes, properties and highlights for you to keep. It also reads new sources in the background.",
-    ),
-    account
-      ? t(
-          "It runs on our model with Plus and Pro, or on your own provider or a model on this computer.",
-        )
-      : isDesktop
-        ? t(
-            "Without a Scholarkit account, it runs on your own provider or a model on this computer.",
-          )
-        : t(
-            "In the browser it works with a model on this computer; for a provider, use the desktop app.",
-          ),
-  ].join(" ");
-}
-
 type Loaded =
   | { state: "idle" }
   | { state: "loading" }
@@ -225,9 +205,7 @@ export function AssistantSettings({
         {ours && (
           <SettingsRow
             label={t("Where your text goes")}
-            description={t(
-              "What the assistant reads for your question goes to our model, hosted by Mistral in the EU. It isn't used for training.",
-            )}
+            note={t("Mistral, in the EU. Not used for training.")}
           />
         )}
       </SettingsCard>
@@ -414,7 +392,7 @@ export function AssistantSettings({
                   )}
                 </span>
               }
-              description={
+              note={
                 <>
                   {!isDesktop && !isLocalUrl(settings.baseUrl)
                     ? t(

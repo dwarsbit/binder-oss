@@ -1,10 +1,13 @@
 import type { ReactNode } from "react";
 
-/** One setting: a label and a line of explanation on the left, the control on the right. */
+/** One setting: a label on the left, the control on the right. */
 export interface RowDef {
   id: string;
   label: string;
+  /** The explanation, behind the row's info button. */
   description?: ReactNode;
+  /** A line that stays in view under the label: a state, a warning, where the text goes. */
+  note?: ReactNode;
   /** Extra words the search finds the row by. */
   keywords?: string;
   /** A small pill after the label, such as "New". */
@@ -23,17 +26,18 @@ export interface RowDef {
  */
 export interface CardDef {
   title: string;
+  /** What the card is for, behind the info button after its title. */
+  description?: ReactNode;
   rows: RowDef[];
   content?: ReactNode;
   bare?: boolean;
   hidden?: boolean;
 }
 
-/** A page in the section list: its icon, a one-line intro and its cards. */
+/** A page in the section list: its icon and its cards. */
 export interface SectionDef {
   id: string;
   label: string;
-  intro?: string;
   icon?: ReactNode;
   cards: CardDef[];
   /** One of the app's own sections, listed under the app's name after the shared ones. */
@@ -129,7 +133,7 @@ export function searchSections(sections: SectionDef[], query: string): SearchHit
         row,
         score: matchScore(
           trimmed,
-          `${row.label} ${section.label} ${typeof row.description === "string" ? row.description : ""} ${row.keywords ?? ""}`,
+          `${row.label} ${section.label} ${typeof row.description === "string" ? row.description : ""} ${typeof row.note === "string" ? row.note : ""} ${row.keywords ?? ""}`,
         ),
       }))
       .filter((hit): hit is { row: RowDef; score: number } => hit.score !== null)

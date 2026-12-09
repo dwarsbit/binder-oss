@@ -1,6 +1,6 @@
 # @scholarkit/settings
 
-The settings dialog of every app: Polemic, Cursive and Binder. The sections are listed on the left, with a search that finds a setting in any of them, and the section's cards are on the right. Every setting is one row: a label and a line of explanation on the left, the control on the right.
+The settings dialog of every app: Polemic, Cursive and Binder. The sections are listed on the left, with a search that finds a setting in any of them, and the section's cards are on the right. Every setting is one row: a label on the left, the control on the right. A row's explanation (`description`) waits behind an info button after the label; a `note` stays in view under it, for a state, a warning or where the reader's text goes.
 
 - `src/Settings.tsx`: the dialog's body (`Settings`), and `SettingsCard` and `SettingsRow` for a section that draws its own cards.
 - `src/sections.ts`: the section, card and row definitions, the shared order and the search.

@@ -1,6 +1,6 @@
 import { t } from "@scholarkit/i18n";
-import { useState, type ReactNode } from "react";
-import { BackIcon, CloseIcon, NextIcon, SearchIcon } from "./icons";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { BackIcon, CloseIcon, InfoIcon, NextIcon, SearchIcon } from "./icons";
 import {
   searchSections,
   visibleSections,
@@ -10,18 +10,124 @@ import {
 } from "./sections";
 
 /**
- * One setting: the label and a line of explanation on the left, the control on the right.
- * `children` go under it.
+ * The explanation of a setting, behind an info button after its label: it shows on hover and
+ * on focus, and a click or a tap keeps it open until the next click or Escape.
+ */
+function RowInfo({ label, children }: { label: ReactNode; children: ReactNode }) {
+  const [hovered, setHovered] = useState(false);
+  const [pinned, setPinned] = useState(false);
+  const [above, setAbove] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const tip = useRef<HTMLDivElement>(null);
+  const leave = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const id = useId();
+  const shown = hovered || pinned;
+
+  // Above the label when the section's scroll area has no room left under it.
+  const place = () => {
+    const at = button.current?.getBoundingClientRect();
+    if (!at) return;
+    const area = button.current?.closest(".sk-settings-main")?.getBoundingClientRect();
+    const bottom = area?.bottom ?? window.innerHeight;
+    const top = area?.top ?? 0;
+    setAbove(bottom - at.bottom < 132 && at.top - top > bottom - at.bottom);
+  };
+  const show = () => {
+    clearTimeout(leave.current);
+    place();
+    setHovered(true);
+  };
+  // A moment to move from the button onto the text, which may hold a link.
+  const hide = () => {
+    clearTimeout(leave.current);
+    leave.current = setTimeout(() => setHovered(false), 120);
+  };
+  useEffect(() => () => clearTimeout(leave.current), []);
+
+  // Escape closes the explanation, not the dialog around it: caught on the window, ahead of a
+  // dialog that listens on the document.
+  useEffect(() => {
+    if (!shown) return;
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      setPinned(false);
+      setHovered(false);
+    };
+    window.addEventListener("keydown", escape, true);
+    return () => window.removeEventListener("keydown", escape, true);
+  }, [shown]);
+
+  useEffect(() => {
+    if (!pinned) return;
+    const outside = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (button.current?.contains(target) || tip.current?.contains(target)) return;
+      setPinned(false);
+      setHovered(false);
+    };
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  }, [pinned]);
+
+  return (
+    <>
+      <button
+        ref={button}
+        type="button"
+        className="sk-settings-info"
+        aria-label={
+          typeof label === "string"
+            ? t("About “{setting}”", { setting: label })
+            : t("About this setting")
+        }
+        aria-expanded={shown}
+        aria-describedby={shown ? id : undefined}
+        onPointerEnter={(event) => event.pointerType === "mouse" && show()}
+        onPointerLeave={hide}
+        onFocus={show}
+        onBlur={() => setHovered(false)}
+        onClick={() => {
+          place();
+          setPinned(!pinned);
+        }}
+      >
+        <InfoIcon />
+      </button>
+      {shown && (
+        <div
+          ref={tip}
+          id={id}
+          role="tooltip"
+          className="sk-settings-info-text"
+          data-side={above ? "above" : "below"}
+          onPointerEnter={() => clearTimeout(leave.current)}
+          onPointerLeave={hide}
+        >
+          {children}
+        </div>
+      )}
+    </>
+  );
+}
+
+/**
+ * One setting: the label on the left, the control on the right. Its explanation
+ * (`description`) waits behind an info button; a `note` stays in view under the label, for what
+ * the reader has to see: a state, a warning, where their text goes. `children` go under it.
  */
 export function SettingsRow({
   label,
   description,
+  note,
   badge,
   control,
   children,
 }: {
   label: ReactNode;
   description?: ReactNode;
+  note?: ReactNode;
   badge?: string;
   /** null or left out for a row whose content goes below it. */
   control?: ReactNode;
@@ -31,13 +137,14 @@ export function SettingsRow({
     <div className="sk-settings-row">
       <div className="sk-settings-row-line">
         <div className="sk-settings-row-text">
-          <p className="sk-settings-row-label">
-            {label}
-            {badge && <span className="sk-settings-badge">{badge}</span>}
-          </p>
-          {description && (
-            <div className="sk-settings-row-description">{description}</div>
-          )}
+          <div className="sk-settings-row-head">
+            <p className="sk-settings-row-label">
+              {label}
+              {badge && <span className="sk-settings-badge">{badge}</span>}
+            </p>
+            {description && <RowInfo label={label}>{description}</RowInfo>}
+          </div>
+          {note && <div className="sk-settings-row-note">{note}</div>}
         </div>
         {control !== null && control !== undefined && (
           <div className="sk-settings-row-control">{control}</div>
@@ -48,20 +155,30 @@ export function SettingsRow({
   );
 }
 
-/** A card of rows with its title above them. */
+/**
+ * A card of rows with its title above them. What the card as a whole is for (`description`)
+ * waits behind an info button after the title.
+ */
 export function SettingsCard({
   title,
+  description,
   children,
   label,
 }: {
   title?: ReactNode;
+  description?: ReactNode;
   children: ReactNode;
   /** For screen readers, when the card has no title. */
   label?: string;
 }) {
   return (
     <section className="sk-settings-card" aria-label={label}>
-      {title && <h4 className="sk-settings-card-title">{title}</h4>}
+      {title && (
+        <div className="sk-settings-card-head">
+          <h4 className="sk-settings-card-title">{title}</h4>
+          {description && <RowInfo label={title}>{description}</RowInfo>}
+        </div>
+      )}
       {children}
     </section>
   );
@@ -72,6 +189,7 @@ function Row({ row }: { row: RowDef }) {
     <SettingsRow
       label={row.label}
       description={row.description}
+      note={row.note}
       badge={row.badge}
       control={row.control}
     >
@@ -83,7 +201,7 @@ function Row({ row }: { row: RowDef }) {
 function Card({ card }: { card: CardDef }) {
   if (card.content !== undefined && card.bare) return <>{card.content}</>;
   return (
-    <SettingsCard title={card.title}>
+    <SettingsCard title={card.title} description={card.description}>
       {card.content !== undefined
         ? card.content
         : card.rows.map((row) => <Row key={row.id} row={row} />)}
@@ -234,7 +352,6 @@ export function Settings({
                 </button>
                 <h3>{active.label}</h3>
               </div>
-              {active.intro && <p className="sk-settings-intro">{active.intro}</p>}
               {active.cards.map((card) => (
                 <Card key={card.title} card={card} />
               ))}
