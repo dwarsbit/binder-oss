@@ -84,6 +84,11 @@
   height: 36px;
   font-size: 13px;
 }
+.account-menu-avatar[data-size="lg"] {
+  width: 56px;
+  height: 56px;
+  font-size: 20px;
+}
 .account-menu-avatar[data-size="xs"] svg {
   width: 12px;
   height: 12px;
@@ -92,6 +97,10 @@
 .account-menu-avatar[data-size="md"] svg {
   width: 16px;
   height: 16px;
+}
+.account-menu-avatar[data-size="lg"] svg {
+  width: 24px;
+  height: 24px;
 }
 
 .account-menu-card {

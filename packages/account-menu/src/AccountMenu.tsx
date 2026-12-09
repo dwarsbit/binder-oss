@@ -113,11 +113,12 @@ export function Avatar({
 }: {
   name?: string;
   photo?: string | null;
-  /** xs 20px (a list row), sm 28px (a header), md 36px (the menu). */
-  size?: "xs" | "sm" | "md";
+  /** xs 20px (a list row), sm 28px (a header), md 36px (the menu), lg 56px (the account page). */
+  size?: "xs" | "sm" | "md" | "lg";
 }) {
-  const [broken, setBroken] = useState(false);
-  if (photo && !broken) {
+  // The photo that failed to load; a new one is tried again.
+  const [broken, setBroken] = useState<string | null>(null);
+  if (photo && broken !== photo) {
     return (
       <img
         src={photo}
@@ -125,7 +126,7 @@ export function Avatar({
         className="account-menu-avatar"
         data-size={size}
         referrerPolicy="no-referrer"
-        onError={() => setBroken(true)}
+        onError={() => setBroken(photo)}
       />
     );
   }

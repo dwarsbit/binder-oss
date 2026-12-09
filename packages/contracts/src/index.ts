@@ -27,6 +27,9 @@ export type PaidPlan = z.infer<typeof paidPlan>;
 export const accountLanguage = z.enum(["en", "de", "es", "fr", "nl"]);
 export type AccountLanguage = z.infer<typeof accountLanguage>;
 
+/** The longest account name the account page takes. */
+export const MAX_NAME_LENGTH = 100;
+
 export const meResponse = z.object({
   id: z.string(),
   name: z.string(),
@@ -34,7 +37,10 @@ export const meResponse = z.object({
   emailVerified: z.boolean(),
   createdAt: z.iso.datetime(),
   plan,
-  /** Profile photo from Google, Apple or Microsoft sign-in (a URL or a data: URL); null for email accounts. */
+  /**
+   * The profile photo's address (512 px), or null: the initials show. A photo from Google, Apple
+   * or Microsoft sign-in can be the provider's address or a data: URL until the API copies it.
+   */
   image: z.string().nullable(),
   /** The interface language chosen for the account pages and emails; null follows the browser. */
   language: accountLanguage.nullable().optional(),
