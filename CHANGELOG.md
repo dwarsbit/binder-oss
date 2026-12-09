@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.16.0 (unreleased)
+## 0.16.0 (2026-12-09)
 
 - **Profile photos**: the people in a shared binder show with their photo in the header, in **Share** and next to **Added by**, once they add one on their account page. **Settings**, **Account** has a link to add or change yours.
 
