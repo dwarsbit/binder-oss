@@ -6,6 +6,7 @@ import {
 } from "@scholarkit/editor/lib/properties";
 import { baseName, join, parentOf, type Project } from "@scholarkit/editor/lib/paths";
 import { t } from "@scholarkit/i18n";
+import { isExtractPath } from "@scholarkit/search/extract";
 import { highlightsPathOf, readHighlights } from "./highlights";
 
 /**
@@ -15,7 +16,7 @@ import { highlightsPathOf, readHighlights } from "./highlights";
  */
 
 /** The newest version of the format this Binder reads and writes. */
-export const FORMAT = 2;
+export const FORMAT = 3;
 /**
  * The version a binder keeps until it gets its first topic: Binder 0.9
  * and older read it, and can't read the highlights of version 2.
@@ -23,6 +24,8 @@ export const FORMAT = 2;
 export const FIRST_FORMAT = 1;
 /** The version that brought topics. */
 export const TOPICS_FORMAT = 2;
+/** The version that brought the text of pictures, in a file next to each. */
+export const PICTURE_TEXT_FORMAT = 3;
 /** The file that makes a folder a binder and holds its research question. */
 export const BINDER_FILE = "binder.md";
 /** The folder new items are written to. */
@@ -403,9 +406,12 @@ export function writeBinderFormat(source: string | undefined, version: number): 
   return writePage({ ...page, properties: formatProperties(next) });
 }
 
-/** Files next to an item that aren't items: its highlights and what the assistant wrote. */
+/**
+ * Files next to an item that aren't items: its highlights, what the assistant wrote and the text
+ * read from its picture.
+ */
 export const isCompanionPath = (path: string) =>
-  /\.(?:highlights|assistant)\.md$/i.test(path);
+  /\.(?:highlights|assistant)\.md$/i.test(path) || isExtractPath(path);
 
 /** Whether a file is a topic: `kind: topic` in its front matter. */
 export function isTopicSource(source: string): boolean {

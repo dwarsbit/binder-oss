@@ -97,7 +97,7 @@ type Worker = import("tesseract.js").Worker;
  * failure in the worker, such as a language file that doesn't download,
  * rejects `failed`, which every step waits on beside its own work.
  */
-async function startWorker(
+export async function startWorker(
   languages: string,
 ): Promise<{ worker: Worker; failed: Promise<never> }> {
   const [tesseract, workerUrl, coreUrl] = await Promise.all([
@@ -192,6 +192,47 @@ async function recognizePage(
   return words;
 }
 
+/** Pictures are read at their own size, and never wider or taller than this. */
+const MAX_PICTURE_SIDE = 4200;
+
+/**
+ * The text of a picture, line by line, read with a worker from
+ * `startWorker`. Empty when it has none, or when the browser can't open
+ * the picture.
+ */
+export async function recognizePicture(
+  bytes: ArrayBuffer,
+  { worker, failed }: Awaited<ReturnType<typeof startWorker>>,
+): Promise<string> {
+  const bitmap = await createImageBitmap(new Blob([bytes])).catch(() => null);
+  if (!bitmap) return "";
+  const scale = Math.min(1, MAX_PICTURE_SIDE / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  const context = canvas.getContext("2d");
+  if (!context) return "";
+  // A picture with see-through parts reads as dark letters on white.
+  context.fillStyle = "white";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  try {
+    const { data } = await Promise.race([worker.recognize(canvas), failed]);
+    return data.confidence < 30 ? "" : tidyText(data.text);
+  } finally {
+    canvas.width = 0;
+  }
+}
+
+/** Lines as Tesseract reads them, without the empty ones and the stray spaces. */
+export const tidyText = (text: string) =>
+  text
+    .split("\n")
+    .map((line) => line.replace(/\s+/g, " ").trim())
+    .filter(Boolean)
+    .join("\n");
+
 export interface Recognizing {
   /** Pages done, and how many there are to do. */
   done: number;
@@ -212,6 +253,8 @@ export async function recognizeText(
     date: string;
     signal: AbortSignal;
     onProgress: (progress: Recognizing) => void;
+    /** Waited on before each page: what holds the work while it's paused. */
+    beforePage?: () => Promise<void>;
   },
 ): Promise<Uint8Array | null> {
   const todo: number[] = [];
@@ -229,6 +272,7 @@ export async function recognizeText(
   const pages = new Map<number, PlacedWord[]>();
   try {
     for (const n of todo) {
+      await options.beforePage?.();
       if (options.signal.aborted) break;
       pages.set(n - 1, await recognizePage(doc, n, tesseract));
       options.onProgress({ done: pages.size, total: todo.length });

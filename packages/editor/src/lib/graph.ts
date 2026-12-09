@@ -1,3 +1,4 @@
+import { isExtractPath } from "@scholarkit/search/extract";
 import { citedKeys, pageReferences, type Reference } from "../references/reference";
 import {
   databaseOf,
@@ -135,7 +136,9 @@ export function projectGraph(
   const index = linkIndex(pages);
   const entries = entryFields(pages);
   const read = new Map(
-    Object.entries(pages).map(([path, source]) => [path, readPage(source)]),
+    Object.entries(pages)
+      .filter(([path]) => !isExtractPath(path))
+      .map(([path, source]) => [path, readPage(source)]),
   );
   const refsOf = new Map<string, Reference[]>();
   const refsByKey = new Map<string, Reference>();

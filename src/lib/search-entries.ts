@@ -10,14 +10,15 @@ import {
   statusLabel,
   type Item,
 } from "./binder";
+import { extractPathOf, isPicturePath, readExtract } from "@scholarkit/search/extract";
 import { highlightsPathOf, readHighlights, unitOf } from "./highlights";
 import { isEpub, isPdf, normalize, type FileText, type TextIndex } from "./text";
 import { topicFiles } from "./topics";
 
 /**
  * A binder as entries for search (see `@scholarkit/search`):
- * each item's details and notes, each page of its file, each highlight,
- * and each topic's page. The API makes the same entries for the web
+ * each item's details and notes, each page of its file, the text read
+ * from its picture, each highlight, and each topic's page. The API makes the same entries for the web
  * (apps/api/src/search/entries.ts): change both.
  */
 
@@ -108,6 +109,18 @@ export function searchEntries(project: Project, text: TextIndex | null): SearchE
         scope: "highlights",
         place: { kind: "highlight", id: mark.id, n: mark.page, unit },
         text: mark.text,
+      });
+    const picture =
+      item.file && isPicturePath(item.file)
+        ? readExtract(project.pages[extractPathOf(item.file)] ?? "")
+        : null;
+    if (picture?.text)
+      entries.push({
+        ...base,
+        id: `${item.path}#picture`,
+        scope: "sources",
+        place: { kind: "picture" },
+        text: normalize(picture.text),
       });
     const file = item.file ? text?.[item.file] : undefined;
     if (!file || !item.file) continue;

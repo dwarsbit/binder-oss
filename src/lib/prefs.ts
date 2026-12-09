@@ -51,6 +51,12 @@ export const loadExportFormat = () => recall("binder.export-format");
 export const saveExportFormat = (format: string) =>
   remember("binder.export-format", format);
 
+/** Whether Binder recognizes the text of scans and pictures by itself, in the background. On at first. */
+export const loadRecognizeInBackground = () =>
+  recall("binder.recognize-in-background") !== "off";
+export const saveRecognizeInBackground = (on: boolean) =>
+  remember("binder.recognize-in-background", on ? "on" : "off");
+
 /** The languages text was last recognized in, as Tesseract names them: "nld+eng". */
 export const loadTextLanguages = () => recall("binder.text-languages");
 export const saveTextLanguages = (languages: string) =>

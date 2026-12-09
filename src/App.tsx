@@ -109,6 +109,7 @@ import {
   itemsOf,
   kindOfFile,
   newItemSource,
+  PICTURE_TEXT_FORMAT,
   readBinderInfo,
   readItem,
   setProperties,
@@ -147,9 +148,13 @@ import {
 } from "@/lib/items";
 import {
   loadLayout,
+  loadRecognizeInBackground,
   loadSidebarWidth,
+  loadTextLanguages,
   loadView,
   saveLayout,
+  saveRecognizeInBackground,
+  saveTextLanguages,
   saveSidebarWidth,
   saveView,
 } from "@/lib/prefs";
@@ -166,6 +171,15 @@ import {
   type Highlight,
 } from "@/lib/highlights";
 import { guardWrites, removeFrom, renameIn, type BinderStore } from "@/lib/store";
+import { defaultTextLanguages } from "@/lib/ocr";
+import { RecognitionStatus } from "@/components/Recognition";
+import { extractPathOf, readExtract, writeExtract } from "@scholarkit/search/extract";
+import {
+  IDLE,
+  recognizeTodo,
+  Recognizer,
+  type RecognitionState,
+} from "@/lib/recognize";
 import { applyChanges, type PageChange } from "@scholarkit/editor/lib/project-doc";
 import {
   isEpub,
@@ -667,6 +681,19 @@ export default function App({
     if (carried && file && file !== carried) {
       next = renameIn(next, carried, file);
       void persist(store.rename(carried, file));
+      // A picture's text goes along with it.
+      const extract = extractPathOf(carried);
+      if (extract in next.pages) {
+        const moved = extractPathOf(file);
+        next = renameIn(next, extract, moved);
+        void persist(store.rename(extract, moved));
+        const read = readExtract(next.pages[moved] ?? "");
+        if (read) {
+          const text = writeExtract({ ...read, of: baseName(file) });
+          next = { ...next, pages: { ...next.pages, [moved]: text } };
+          void persist(store.writePage(moved, text));
+        }
+      }
       const moved = setProperties(next.pages[path], { file: baseName(file) });
       next = { ...next, pages: { ...next.pages, [path]: moved } };
       void persist(store.writePage(path, moved));
@@ -1361,6 +1388,10 @@ export default function App({
       },
       pagesOf: async (entry) => {
         const file = entry.file;
+        // A picture's text is its one page, once Binder recognized it.
+        const picture = file && fresh.current?.pages[extractPathOf(file)];
+        const read = picture ? readExtract(picture) : null;
+        if (read) return read.text ? [read.text] : null;
         if (!file || !isReadable(file) || !fileSet.has(file)) return null;
         const known = indexed.current?.[file]?.pages;
         if (known?.length) return known;
@@ -1649,6 +1680,11 @@ export default function App({
     if (ownFile && entry.file) {
       next = removeFrom(next, entry.file);
       void persist(store.remove(entry.file));
+      const extract = extractPathOf(entry.file);
+      if (extract in current.pages) {
+        next = removeFrom(next, extract);
+        void persist(store.remove(extract));
+      }
     }
     for (const companion of [
       highlightsPathOf(entry.path),
@@ -1738,11 +1774,14 @@ export default function App({
    * A binder with topics is a version 2 binder: `binder.md` says so before
    * the first topic is written, so an older Binder opens it read-only.
    */
-  const markTopicsFormat = () => {
+  const markTopicsFormat = () => markFormat(TOPICS_FORMAT);
+
+  /** `binder.md` at this version of the format, before what needs it is written. */
+  const markFormat = (version: number) => {
     const latest = fresh.current;
     if (!latest) return;
     const before = latest.pages[BINDER_FILE];
-    const next = writeBinderFormat(before, TOPICS_FORMAT);
+    const next = writeBinderFormat(before, version);
     if (next !== before) writeSource(BINDER_FILE, next);
   };
 
@@ -2176,6 +2215,59 @@ export default function App({
     setFilesVersion((n) => n + 1);
   };
 
+  // Scans and pictures get their text by themselves, in the background, on this device.
+  const [recognizeOn, setRecognizeOn] = useState(loadRecognizeInBackground);
+  const [recognition, setRecognition] = useState<RecognitionState>(IDLE);
+  const [recognizer, setRecognizer] = useState<Recognizer | null>(null);
+  const [textLanguages, setTextLanguages] = useState(
+    () => loadTextLanguages() ?? defaultTextLanguages(),
+  );
+  /** The title of the item a file belongs to, for what is being recognized. */
+  const recognizedName = (path: string) =>
+    items.find((item) => item.file === path)?.title ??
+    path.slice(path.lastIndexOf("/") + 1);
+  const recognizeWith = useRef({ saveRecognized, markFormat, writeSource });
+  useEffect(() => {
+    recognizeWith.current = { saveRecognized, markFormat, writeSource };
+  });
+  const canRecognize = recognizeOn && !readOnly && Boolean(project);
+  useEffect(() => {
+    if (!canRecognize) return;
+    const next = new Recognizer({
+      readBytes: (path) => store.readBytes(path),
+      saveScan: (path, bytes) => recognizeWith.current.saveRecognized(path, bytes),
+      savePicture: async (path, source) => {
+        // Older Binders don't know these files: they'd show them as items.
+        recognizeWith.current.markFormat(PICTURE_TEXT_FORMAT);
+        recognizeWith.current.writeSource(path, source);
+      },
+      languages: () => loadTextLanguages() ?? defaultTextLanguages(),
+    });
+    const off = next.subscribe(setRecognition);
+    setRecognizer(next);
+    return () => {
+      off();
+      next.close();
+      setRecognizer(null);
+      setRecognition(IDLE);
+    };
+  }, [store, canRecognize]);
+  useEffect(() => {
+    if (!recognizer || !pages) return;
+    let cancelled = false;
+    void (
+      store.fileHashes ? store.fileHashes().catch(() => null) : Promise.resolve(null)
+    ).then((hashes) => {
+      if (!cancelled)
+        recognizer.update(
+          recognizeTodo(files ?? [], textIndex, pages, hashes, recognizer.tried),
+        );
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [store, recognizer, files, pages, textIndex]);
+
   if (!project) {
     return (
       <AppLoading
@@ -2423,6 +2515,7 @@ export default function App({
       onDismissProposed={(id) => dismissProposed(readingItem, id)}
       quoteOf={(highlight) => quoteOf(readingItem, highlight)}
       onSaveFile={(bytes) => saveRecognized(readingItem.file ?? "", bytes)}
+      recognizesScans={canRecognize}
       onAddToNotes={(highlight) => {
         const editor = notesEditor.current;
         if (!editor) return;
@@ -3015,6 +3108,25 @@ export default function App({
           memory={store.assistantMemory}
           binderName={project.name}
           onPlans={onPlans}
+          recognition={
+            readOnly
+              ? undefined
+              : {
+                  on: recognizeOn,
+                  setOn: (on) => {
+                    saveRecognizeInBackground(on);
+                    setRecognizeOn(on);
+                  },
+                  languages: textLanguages,
+                  setLanguages: (languages) => {
+                    saveTextLanguages(languages);
+                    setTextLanguages(languages);
+                  },
+                  state: recognition,
+                  pause: (paused) => recognizer?.pause(paused),
+                  nameOf: recognizedName,
+                }
+          }
           assistantOn={info.assistant}
           onAssistantOn={(on) => {
             const latestProject = fresh.current;
@@ -3041,12 +3153,14 @@ export default function App({
           scopes={["sources", "notes", "highlights", "topics"]}
           filters={searchFilters}
           status={
-            readable.length > Object.keys(textIndex ?? {}).length
-              ? t("Reading the text of {done} of {count} files…", {
-                  done: Object.keys(textIndex ?? {}).length,
-                  count: readable.length,
-                })
-              : undefined
+            readable.length > Object.keys(textIndex ?? {}).length ? (
+              t("Reading the text of {done} of {count} files…", {
+                done: Object.keys(textIndex ?? {}).length,
+                count: readable.length,
+              })
+            ) : recognition.current || recognition.paused ? (
+              <RecognitionStatus state={recognition} nameOf={recognizedName} />
+            ) : undefined
           }
           iconOf={(group) => <SearchIconOf group={group} />}
           onClose={() => setSearching(null)}

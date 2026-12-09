@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.15.0 (unreleased)
+
+- **Scans and pictures** get their text by themselves now, in the background, on this device: search finds the words in a scanned PDF and in a photo, such as one of a whiteboard or a page, and the assistant reads them. A scan gets its text in the PDF, as **Recognize the text** did; a picture gets it in a file next to it that Binder keeps out of sight. **Settings**, **Search** sets the languages, shows what is being read and pauses it, or turns it off. It waits while your computer runs on its battery, where the system says so. Binder 0.14 and older can't open a binder once one of its pictures has its text: update Binder on your other computers.
+
 ## 0.14.0 (2026-12-08)
 
 - **Search** finds words in any order, forgives a typo and finds other forms of a word, such as _students_ for _student_. It now also searches your highlights and topics. Results come one per item, with the places that match: the details, notes, a page or a highlight. Tabs narrow it to sources, notes, highlights or topics, and filters to a kind, status, tag or year. Put words in “quotes” for a phrase, and type -word to leave a word out. Open a highlight to go straight to it in the reader.

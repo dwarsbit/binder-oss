@@ -748,10 +748,13 @@ function ScanBar({
   doc,
   bytes,
   onSave,
+  background,
 }: {
   doc: PdfDocument;
   bytes: ArrayBuffer;
   onSave: (bytes: Uint8Array) => Promise<void>;
+  /** Whether Binder recognizes the text of scans by itself, in the background. */
+  background: boolean;
 }) {
   const [found, setFound] = useState<{ doc: PdfDocument; state: ScanState } | null>(
     null,
@@ -866,9 +869,13 @@ function ScanBar({
           <span className="min-w-0 flex-1">
             {error ??
               (state.kind === "scan"
-                ? t(
-                    "This PDF is a scan: its pages are pictures, so their text can't be found or highlighted yet.",
-                  )
+                ? background
+                  ? t(
+                      "This PDF is a scan. Binder recognizes its text in the background, so you can find and highlight it soon.",
+                    )
+                  : t(
+                      "This PDF is a scan: its pages are pictures, so their text can't be found or highlighted yet.",
+                    )
                 : t("Recognize the text again, in another language if it needs one."))}
           </span>
           {picker}
@@ -877,7 +884,9 @@ function ScanBar({
             className={READ_BUTTON}
             onClick={() => void run(state.kind === "recognized")}
           >
-            {t("Recognize the text")}
+            {background && state.kind === "scan"
+              ? t("Recognize now")
+              : t("Recognize the text")}
           </button>
           {choosing && (
             <button
@@ -1088,6 +1097,8 @@ export interface ReaderProps {
   notes: React.ReactNode;
   /** Saves the source with recognized text in it; without it, a scan is only read. */
   onSaveFile?: (bytes: Uint8Array) => Promise<void>;
+  /** Whether Binder recognizes the text of scans by itself, in the background. */
+  recognizesScans?: boolean;
   /** At the end of the bar, such as the Ask button. */
   actions?: React.ReactNode;
   /**
@@ -1445,6 +1456,7 @@ export function Reader(props: ReaderProps) {
             <ScanBar
               doc={pdfDoc}
               bytes={data}
+              background={Boolean(props.recognizesScans)}
               onSave={async (next) => {
                 await props.onSaveFile!(next);
                 setTexts(null);

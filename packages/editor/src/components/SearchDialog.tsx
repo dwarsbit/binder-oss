@@ -69,6 +69,8 @@ export function placeLabel(place: SearchPlace): string {
       return t("ch. {chapter}", { chapter: place.n });
     case "webpage":
       return t("Kept page");
+    case "picture":
+      return t("Picture");
     case "highlight":
       return t("Highlighted");
     case "topic":

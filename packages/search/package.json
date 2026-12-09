@@ -2,7 +2,7 @@
   "name": "@scholarkit/search",
   "version": "0.1.0",
   "private": true,
-  "description": "Search for Binder and Cursive, shared with the server: the search contract (entries in, results grouped per item out), the memory engine, the engine on an index that keeps the entries, and the searches every engine must answer alike.",
+  "description": "Search for Binder and Cursive, shared with the server: the search contract (entries in, results grouped per item out), the memory engine, the engine on an index that keeps the entries, the searches every engine must answer alike, and the files that keep the text of a picture next to it (`.scholarkit-text.md`), which every app hides.",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
@@ -28,6 +28,10 @@
     "./text": {
       "types": "./dist/text.d.ts",
       "default": "./dist/text.js"
+    },
+    "./extract": {
+      "types": "./dist/extract.d.ts",
+      "default": "./dist/extract.js"
     },
     "./cases.json": "./src/cases.json"
   },

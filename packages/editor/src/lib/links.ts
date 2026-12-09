@@ -1,4 +1,5 @@
 import { readPage, writePage } from "./page-file";
+import { isExtractPath } from "@scholarkit/search/extract";
 import { baseName, pageLabel, parentOf, withoutMd, type Project } from "./paths";
 
 /**
@@ -373,6 +374,7 @@ export function linkablePages(
   project: Project,
 ): Array<{ path: string; title: string }> {
   return Object.entries(project.pages)
+    .filter(([path]) => !isExtractPath(path))
     .map(([path, source]) => ({ path, title: pageLabel(path, source) }))
     .sort((a, b) =>
       a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: "base" }),

@@ -197,6 +197,8 @@ describe("the binder file", () => {
         "items/A.md": "---\ntitle: A\n---\n",
         "items/A.highlights.md": "---\nhighlights-of: A.md\n---\n",
         "items/A.assistant.md": "---\nassistant-of: A.md\n---\n",
+        "items/A.jpg.scholarkit-text.md":
+          "---\nkind: scholarkit-text\n---\n\nWhiteboard",
       },
     });
     expect(items.map((i) => i.path)).toEqual(["items/A.md"]);

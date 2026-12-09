@@ -5,11 +5,13 @@ them. Binder reads and writes it, and any other tool can too: an item is
 a Markdown file with its properties in the front matter, as Cursive and
 Obsidian read them. This page says what Binder writes and what it reads.
 
-This is version 2 of the format. Version 1 has been used since Binder
-0.1; version 2 adds [topics](#topics), from Binder 0.10. Binder writes
-version 2 only once a binder has its first topic, so a binder without
-topics stays at version 1 and older Binders keep opening it. Nothing in
-a version 1 binder changes when it moves to version 2. The format may
+This is version 3 of the format. Version 1 has been used since Binder
+0.1; version 2 adds [topics](#topics), from Binder 0.10; version 3 adds
+[the text of a picture](#text-recognized-in-a-picture), from Binder
+0.15. Binder writes a newer version only once a binder has what needs
+it: its first topic, or its first picture's text. Until then a binder
+stays at the version it has, and older Binders keep opening it. Nothing
+in a binder changes when it moves to a newer version. The format may
 still change before Binder 1.0. When it does, Binder brings an older
 binder along the first time it opens it, and says so.
 
@@ -26,6 +28,9 @@ Thesis/
     ├── The reading student.md
     ├── Where students read.md
     ├── Where students read.html
+    ├── Whiteboard after seminar 3.md
+    ├── Whiteboard after seminar 3.jpg
+    ├── Whiteboard after seminar 3.jpg.scholarkit-text.md
     └── Does an e-reader count as a screen.md
 └── topics/
     ├── Recall.md
@@ -292,6 +297,48 @@ PDF's text, Binder included, finds and selects the words.
   languages the text was recognized in, as Tesseract names them (such as
   `nld+eng`), a space, and the date, as `YYYY-MM-DD`.
 - Text in the PDF from anywhere else stays as it is.
+
+Binder recognizes the text of every scan in a binder by itself, in the
+background, unless **Settings**, **Search** turns that off. It reads a
+PDF only when half of its pages or more have no text, and leaves a PDF
+with a `BinderText` entry alone.
+
+## Text recognized in a picture
+
+A picture, such as a photo of a whiteboard or of a page, gets its text
+in a Markdown file next to it, named after the picture's whole name with
+`.scholarkit-text.md` after it: `Whiteboard.jpg` gets
+`Whiteboard.jpg.scholarkit-text.md`. Binder writes it in the background,
+as it does for scans. The file is not an item: Binder, Cursive and
+Polemic keep it out of sight, and it moves and goes away with its
+picture. Search and the assistant read it as the picture's text. From
+version 3.
+
+```markdown
+---
+kind: scholarkit-text
+of: "Whiteboard.jpg"
+sha256: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+read-by: tesseract nld+eng
+date: 2026-12-09
+---
+
+Reading log: week 1–8
+paper vs laptop
+```
+
+| Property  | Value                                                                                                                                  |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `kind`    | `scholarkit-text`. A file with it holds the text of the file it is named after.                                                        |
+| `of`      | The picture's name.                                                                                                                    |
+| `sha256`  | The SHA-256 checksum of the picture's bytes when its text was read, in lowercase hex. When the picture changes, Binder reads it again. |
+| `read-by` | What read the text, and the languages it read in, as Tesseract names them: `tesseract nld+eng`.                                        |
+| `date`    | When the text was read, as `YYYY-MM-DD`.                                                                                               |
+
+The body is the text, line by line as it stands in the picture. A
+picture without text gets a file without a body, so Binder doesn't read
+it again. `@scholarkit/search/extract` reads and writes these files for
+every Scholarkit app.
 
 ## Highlights
 

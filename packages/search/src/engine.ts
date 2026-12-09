@@ -36,6 +36,8 @@ export type SearchPlace =
   | { kind: "chapter"; n: number }
   /** The text of a kept web page. */
   | { kind: "webpage" }
+  /** The text read from a picture, kept next to it (see `./extract`). */
+  | { kind: "picture" }
   /** A highlight, by its id, on a page or chapter when it has one. */
   | { kind: "highlight"; id: string; n: number | null; unit: "page" | "chapter" }
   /** A topic's page. */

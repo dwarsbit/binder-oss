@@ -15,6 +15,7 @@ import {
   Pencil,
   Plus,
   RefreshCw,
+  ScanText,
   Search,
   SlidersHorizontal,
   Sparkles,
@@ -69,6 +70,11 @@ import {
 import { LanguageSettings } from "./LanguageSettings";
 import { ErrorReportSettings } from "./ErrorReportSettings";
 import { reportsBuiltIn } from "@/lib/monitoring";
+import {
+  RecognitionNow,
+  TextLanguageSelect,
+  type RecognitionControls,
+} from "./Recognition";
 
 type Status = "checking" | "ok" | "error" | "off";
 
@@ -731,6 +737,7 @@ export function SettingsDialog({
   memory,
   binderName,
   onPlans,
+  recognition,
 }: {
   onClose: () => void;
   /** Whether a Scholarkit account is signed in: the assistant's own model needs one. */
@@ -754,6 +761,8 @@ export function SettingsDialog({
   binderName?: string;
   /** Opens the plans. */
   onPlans?: () => void;
+  /** Recognizing the text of scans and pictures in the background. */
+  recognition?: RecognitionControls;
 }) {
   const [section, setSection] = useState(start);
   const mode = useTheme(theme);
@@ -992,6 +1001,64 @@ export function SettingsDialog({
           ],
           content: updater ? <UpdatesSettings updater={updater} app="Binder" /> : null,
           bare: true,
+        },
+      ],
+    },
+    {
+      id: "search",
+      own: true,
+      hidden: !recognition,
+      label: t("Search"),
+      icon: <ScanText />,
+      intro: t(
+        "Search finds the words in scanned PDFs and pictures once their text is recognized. Binder does that by itself, in the background, on this device.",
+      ),
+      cards: [
+        {
+          title: t("Scans and pictures"),
+          rows: [
+            {
+              id: "recognize",
+              label: t("Recognize text in scans and pictures"),
+              badge: t("New"),
+              description: t(
+                "A scan gets its text in the PDF; a picture gets it in a file next to it, which Binder keeps out of sight. Recognized text has mistakes: check a quote against the page before you use it.",
+              ),
+              keywords: t(
+                "ocr scan scanned pdf picture photo image text recognize tesseract",
+              ),
+              control: recognition ? (
+                <Switch
+                  checked={recognition.on}
+                  onChange={recognition.setOn}
+                  label={t("Recognize text in scans and pictures")}
+                />
+              ) : null,
+            },
+            {
+              id: "recognize-languages",
+              label: t("Languages"),
+              description: t(
+                "The languages the text is in. More than one makes it slower.",
+              ),
+              keywords: t("ocr language dutch english german french"),
+              hidden: !recognition?.on,
+              control: recognition ? (
+                <TextLanguageSelect
+                  value={recognition.languages}
+                  onChange={recognition.setLanguages}
+                />
+              ) : null,
+            },
+            {
+              id: "recognize-now",
+              label: t("Now"),
+              keywords: t("ocr progress pause"),
+              hidden: !recognition?.on,
+              control: null,
+              after: recognition ? <RecognitionNow controls={recognition} /> : null,
+            },
+          ],
         },
       ],
     },
