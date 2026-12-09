@@ -1,3 +1,4 @@
+import { EmptyState } from "@scholarkit/editor/components/EmptyState";
 import { Layers, LayoutGrid, Upload } from "lucide-react";
 import { authorsShort } from "@/lib/binder";
 import type { OverviewRow } from "@/lib/topics";
@@ -52,13 +53,14 @@ export function TopicsOverview({
       </header>
       <div className="min-h-0 flex-1 overflow-auto p-4">
         {rows.length === 0 ? (
-          <p className="px-2 text-[13px] leading-[1.5] text-muted-foreground">
-            {topics.length
-              ? t(
-                  "No source is on a topic yet. Put highlights on topics in the reader, and they show here side by side.",
-                )
-              : t("No topics in this binder yet. Add one with + next to Topics.")}
-          </p>
+          <div className="flex h-full">
+            <EmptyState
+              icon={<Layers aria-hidden />}
+              title={
+                topics.length ? t("No sources on a topic yet") : t("No topics yet")
+              }
+            />
+          </div>
         ) : (
           <>
             <table className="topics-overview">

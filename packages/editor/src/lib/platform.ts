@@ -12,6 +12,33 @@ export const isMac =
   /Mac/.test(navigator.platform || navigator.userAgent);
 
 /**
+ * A shortcut as the reader's keyboard shows it, from a spec like
+ * "Mod+Shift+F": "⇧⌘F" on macOS (symbols in Apple's order) and
+ * "Ctrl+Shift+F" elsewhere. "Mod" is Cmd on macOS and Ctrl elsewhere.
+ */
+export function shortcut(spec: string, mac: boolean = isMac): string {
+  const parts = spec.split("+");
+  const key = parts.pop() ?? "";
+  const mods = new Set(parts.map((part) => part.toLowerCase()));
+  if (mac) {
+    return (
+      (mods.has("alt") ? "⌥" : "") +
+      (mods.has("shift") ? "⇧" : "") +
+      (mods.has("mod") ? "⌘" : "") +
+      key
+    );
+  }
+  return [
+    mods.has("mod") ? "Ctrl" : "",
+    mods.has("alt") ? "Alt" : "",
+    mods.has("shift") ? "Shift" : "",
+    key,
+  ]
+    .filter(Boolean)
+    .join("+");
+}
+
+/**
  * The macOS window has no title bar: its three window buttons sit over
  * the top left of the app, which keeps that corner free for them.
  */

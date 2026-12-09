@@ -215,7 +215,7 @@ export function BinderPicker({
             </p>
           ) : recent.length === 0 ? (
             <p className="px-1.5 py-1.5 text-sm text-muted-foreground">
-              {t("No binders yet. Create one above or open a folder.")}
+              {t("No binders yet")}
             </p>
           ) : (
             <ul className="-mx-1 space-y-0.5">

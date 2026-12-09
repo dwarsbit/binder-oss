@@ -190,9 +190,7 @@ export function StartSection({
 }) {
   return (
     <section className="mt-5">
-      <h2 className="mb-1.5 text-2xs font-semibold tracking-wider text-muted-foreground uppercase">
-        {title}
-      </h2>
+      <h2 className="mb-1.5 text-2xs font-semibold text-muted-foreground">{title}</h2>
       {children}
     </section>
   );

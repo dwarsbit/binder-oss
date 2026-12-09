@@ -75,7 +75,7 @@ Plain, precise and calm, for researchers and students who write papers.
 | passkey | WebAuthn, security key, FIDO | Signs in with a fingerprint, face or device PIN, without a password |
 | trusted browser | remembered device | A browser that skips the code for 30 days |
 | PDF, DOI, arXiv | pdf, Arxiv | |
-| Cmd/Ctrl + S | ⌘S, Command-S | Mac and Windows/Linux together, in `<kbd>` on the web |
+| Cmd/Ctrl + S | Command-S | In docs and on the website: Mac and Windows/Linux together, in `<kbd>`. In an app: the keys of the reader's own system, "⌘S" on a Mac and "Ctrl+S" elsewhere |
 
 Add a row whenever a new name comes up. Use one term per concept in every surface: if the editor says "snapshot", the docs and the website say "snapshot".
 
@@ -83,7 +83,7 @@ Add a row whenever a new name comes up. Use one term per concept in every surfac
 
 - **UI labels in bold** when docs refer to them: "open **Document settings**". Write the label exactly as the interface shows it.
 - **Code font** for files, folders, commands, packages and macros: `main.tex`, `build/`, `latexmk`, `fontspec`, `\section`.
-- **Keys** as `<kbd>Cmd/Ctrl</kbd> + <kbd>S</kbd>` on the web; "Cmd/Ctrl + S" in plain text.
+- **Keys** as `<kbd>Cmd/Ctrl</kbd> + <kbd>S</kbd>` on the web; "Cmd/Ctrl + S" in plain text. An app shows the keys of the reader's own system instead: "⌘S" on a Mac, "Ctrl+S" elsewhere.
 - **Lists**: numbered for steps in order, bullets for everything else. Items are parallel (all verbs or all nouns). Items that are full sentences end with a full stop; fragments do not.
 - **Links** say where they go ("see [comments](/docs/guides/comments)"), never "click here" or a bare URL in prose.
 
@@ -99,10 +99,10 @@ Add a row whenever a new name comes up. Use one term per concept in every surfac
 - **Buttons and menu items start with a verb** and say what happens: "Insert table", "Share for review", "Delete row". Not "OK", "Yes" or "Submit" when a verb fits.
 - **Confirmations name the action** in the title and the button: "Delete chapter2.tex?" with **Delete** and **Cancel**. State what cannot be undone.
 - **Errors** say what happened and what the reader can do next, in that order, without blame or internal detail: "This link is invalid or has expired. Ask the author for a new one." Codes and stack traces go in the log, not the message.
-- **Empty states** are a short label without a full stop ("No comments yet"), optionally followed by a sentence that says how to fill it ("Select text and press Cmd/Ctrl + M to comment.").
+- **Empty states** are a short label without a full stop ("No comments yet"). An empty view shows an icon, the label and at most one button that fills it; add a sentence only when no button can say how ("Type [[ to link a page, or @ to cite a work.").
 - **Placeholders** show an example, not an instruction: "10.1000/xyz123", not "Enter a DOI here".
 - **Status and progress**: present participle with an ellipsis ("Compiling…"), then a plain result ("Compiled in 1.2 s", "3 errors").
-- **Tooltips** name the control and its shortcut ("Bold (Cmd/Ctrl + B)"); no full stop.
+- **Tooltips** name the control and its shortcut ("Bold (⌘B)" on a Mac, "Bold (Ctrl+B)" elsewhere); no full stop.
 
 ## The website and docs
 

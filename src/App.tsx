@@ -1,12 +1,18 @@
 import {
+  BookOpen,
   Eye,
+  Inbox,
   LayoutGrid,
   Library,
   List,
+  ListFilter,
+  NotebookPen,
   PanelLeft,
   Sparkles,
+  Tag,
   Upload,
 } from "lucide-react";
+import { EmptyState } from "@scholarkit/editor/components/EmptyState";
 import {
   useCallback,
   useEffect,
@@ -64,7 +70,7 @@ import {
   type SavedList,
 } from "@/lib/lists";
 import type { Editor as TiptapEditor } from "@tiptap/core";
-import { HEADER_BUTTON } from "@scholarkit/editor/components/Dialog";
+import { HEADER_BUTTON, PRIMARY_BUTTON } from "@scholarkit/editor/components/Dialog";
 import { Editor } from "@scholarkit/editor/components/Editor";
 import { cn } from "@scholarkit/editor/lib/cn";
 import { openFind } from "@scholarkit/editor/lib/find";
@@ -2389,16 +2395,45 @@ export default function App({
   };
 
   const title = viewTitle(view);
-  const emptyText =
-    view.kind === "inbox"
-      ? t("Your inbox is empty. What you add to the binder lands here first.")
-      : view.kind === "reading"
-        ? t("Nothing on your reading list yet. Move items here from your inbox.")
-        : view.kind === "notes"
-          ? t("No notes yet.")
-          : view.kind === "list"
-            ? t("No items pass these filters.")
-            : t("No items with this tag.");
+  // A view with nothing in it: an icon, a few words and, in the inbox, the way to fill it.
+  const emptyView = (
+    <EmptyState
+      icon={
+        view.kind === "inbox" ? (
+          <Inbox aria-hidden />
+        ) : view.kind === "reading" ? (
+          <BookOpen aria-hidden />
+        ) : view.kind === "notes" ? (
+          <NotebookPen aria-hidden />
+        ) : view.kind === "list" ? (
+          <ListFilter aria-hidden />
+        ) : (
+          <Tag aria-hidden />
+        )
+      }
+      title={
+        view.kind === "inbox"
+          ? t("Inbox is empty")
+          : view.kind === "reading"
+            ? t("Nothing to read yet")
+            : view.kind === "notes"
+              ? t("No notes yet")
+              : view.kind === "list"
+                ? t("No items match")
+                : t("No items with this tag")
+      }
+    >
+      {view.kind === "inbox" && !readOnly && (
+        <button
+          type="button"
+          className={PRIMARY_BUTTON}
+          onClick={() => setAdding(lastAddTab())}
+        >
+          {t("Add to binder")}
+        </button>
+      )}
+    </EmptyState>
+  );
 
   const assistantNote = (entry: Item | null) => {
     const written = entry ? project.pages[assistantPathOf(entry.path)] : undefined;
@@ -2993,10 +3028,12 @@ export default function App({
                       onStatus={readOnly ? undefined : setStatus}
                     />
                   ) : (
-                    <p className="p-4 text-[13px] text-muted-foreground">{emptyText}</p>
+                    emptyView
                   )}
                 </div>
               )
+            ) : shown.length === 0 && !itemView ? (
+              emptyView
             ) : (
               <div className={cn("split", item && "has-item")}>
                 <div className="list-pane" aria-label={title}>
@@ -3005,7 +3042,7 @@ export default function App({
                     selected={selected}
                     groups={view.kind === "reading"}
                     showStatus={view.kind !== "inbox" && view.kind !== "reading"}
-                    empty={emptyText}
+                    empty={null}
                     onOpen={open}
                     proposals={proposals}
                     reading={runs.state.running?.path ?? null}

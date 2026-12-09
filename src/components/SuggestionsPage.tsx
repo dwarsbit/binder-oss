@@ -1,3 +1,4 @@
+import { EmptyState } from "@scholarkit/editor/components/EmptyState";
 import type { FoundPaper, SuggestionsResponse } from "@scholarkit/contracts";
 import { useUpgrade } from "@scholarkit/account-menu";
 import { suggestionsOffer } from "@/lib/upgrade-offers";
@@ -185,14 +186,6 @@ export function SuggestionsPage({
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-[760px] px-8 pt-8 pb-16 max-sm:px-4">
-          <h2 className="text-[28px] leading-tight font-bold tracking-tight">
-            {t("Suggestions")}
-          </h2>
-          <p className="mt-1 text-[13px] text-muted-foreground">
-            {t(
-              "Papers your sources cite, papers that cite them, and papers like them, that aren't in this binder yet. The more of your sources point to a paper, the higher it comes.",
-            )}
-          </p>
           {isLocked ? (
             <div className="mt-6 rounded-lg bg-muted p-5 text-[13px]">
               <p className="flex items-center gap-1.5 font-medium text-tint-foreground">
@@ -215,11 +208,12 @@ export function SuggestionsPage({
               )}
             </div>
           ) : !sources ? (
-            <p className="mt-6 text-[13px] text-muted-foreground">
-              {t(
-                "Add papers with a DOI or PubMed ID, and Suggestions finds the papers around them.",
-              )}
-            </p>
+            <div className="mt-10 flex">
+              <EmptyState
+                icon={<Sparkles aria-hidden />}
+                title={t("Add papers with a DOI first")}
+              />
+            </div>
           ) : state.kind === "loading" ? (
             <p className="mt-6 flex items-center gap-2 text-[13px] text-muted-foreground">
               <Loader2 className="size-3.5 animate-spin" aria-hidden />
@@ -281,9 +275,7 @@ export function SuggestionsPage({
                 </ul>
               ) : (
                 <p className="mt-3 px-2 text-[13px] text-muted-foreground">
-                  {t(
-                    "No suggestions here yet. Add more papers, and Suggestions finds more.",
-                  )}
+                  {t("No suggestions here yet")}
                 </p>
               )}
               {!readOnly && filtered.length > 0 && (

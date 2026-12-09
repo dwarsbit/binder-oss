@@ -13,9 +13,9 @@ import {
   Tag,
 } from "lucide-react";
 import { useRef, useState } from "react";
-import { HelpMenu } from "@scholarkit/account-menu";
+import { HelpButton } from "@scholarkit/editor/components/HelpButton";
 import { cn } from "@scholarkit/editor/lib/cn";
-import { dragWindow } from "@scholarkit/editor/lib/platform";
+import { dragWindow, shortcut } from "@scholarkit/editor/lib/platform";
 import { startPointerDrag } from "@scholarkit/editor/lib/pointer-drag";
 import { HomeMark } from "@scholarkit/editor/components/AppShell";
 import { messageOf } from "@scholarkit/editor/components/Dialog";
@@ -199,7 +199,7 @@ function Question({
           </span>
         ) : (
           <span className="leading-[1.45] text-muted-foreground">
-            {t("Write down what you want to find out.")}
+            {t("Add a question")}
           </span>
         )}
       </button>
@@ -245,7 +245,9 @@ function NavRow({
         </span>
       )}
       {hint && (
-        <span className="text-2xs font-normal text-muted-foreground">{hint}</span>
+        <kbd className="font-sans text-2xs font-normal text-muted-foreground">
+          {hint}
+        </kbd>
       )}
       {badge && (
         <span className="rounded-full bg-tint-soft px-1.5 text-[10px] font-semibold text-tint-foreground">
@@ -425,11 +427,6 @@ function Topics({
           }}
         />
       )}
-      {topics.length === 0 && !adding && (
-        <p className="px-2 py-1 text-xs leading-[1.45] text-muted-foreground">
-          {t("Gather what your sources say on each theme of your question.")}
-        </p>
-      )}
     </nav>
   );
 }
@@ -481,9 +478,9 @@ export function Sidebar(props: SidebarProps) {
           >
             <Plus className={ICON} aria-hidden />
             <span className="flex-1 text-left">{t("Add to binder")}</span>
-            <span className="text-2xs font-normal text-muted-foreground">
-              {t("Cmd/Ctrl + N")}
-            </span>
+            <kbd className="font-sans text-2xs font-normal text-muted-foreground">
+              {shortcut("Mod+N")}
+            </kbd>
           </button>
         )}
         <nav aria-label={t("Lists")} className="flex flex-col gap-px">
@@ -511,7 +508,7 @@ export function Sidebar(props: SidebarProps) {
           <NavRow
             icon={<Search className={ICON} aria-hidden />}
             label={t("Search")}
-            hint={t("Cmd/Ctrl + K")}
+            hint={shortcut("Mod+K")}
             onClick={props.onSearch}
           />
           {props.suggestions && (
@@ -589,11 +586,17 @@ export function Sidebar(props: SidebarProps) {
               onClick={props.onSettings}
             />
           </div>
-          <HelpMenu
+          <HelpButton
             guide={{
               label: t("Binder on scholarkit.app"),
               url: "https://scholarkit.app/binder",
             }}
+            shortcuts={[
+              ["Mod+N", t("Add to binder")],
+              ["Mod+K", t("Search")],
+              ["Mod+F", t("Find in the open item")],
+              ["Mod+J", t("Ask the assistant")],
+            ]}
           />
         </div>
       </div>

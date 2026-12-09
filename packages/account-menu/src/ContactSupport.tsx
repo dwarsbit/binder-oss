@@ -424,6 +424,12 @@ const BuoyIcon = () => (
     <circle cx="12" cy="12" r="4" />
   </svg>
 );
+const KeysIcon = () => (
+  <svg {...ICON} width={14} height={14} strokeWidth={2}>
+    <rect x="2" y="5" width="20" height="14" rx="2" />
+    <path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M18 13h.01M10 13h4M7 16h10" />
+  </svg>
+);
 const ExternalIcon = () => (
   <svg {...ICON} width={14} height={14} strokeWidth={2}>
     <path d="M15 3h6v6" />
@@ -435,6 +441,8 @@ const ExternalIcon = () => (
 export interface HelpMenuProps {
   /** The app's guide on the website: "Polemic documentation" and its address. */
   guide: { label: string; url: string };
+  /** Opens the app's list of keyboard shortcuts; there is no row without it. */
+  onShortcuts?: () => void;
   /**
    * Opens a web address in the browser; the desktop apps pass theirs. Without it, the
    * SupportProvider's, else a new tab.
@@ -451,10 +459,11 @@ export interface HelpMenuProps {
 
 /**
  * The help button next to Settings at the foot of the sidebar, the same in every app: the app's
- * guide on the website and Contact support. Inside a SupportProvider only.
+ * guide on the website, its keyboard shortcuts and Contact support. Inside a SupportProvider only.
  */
 export function HelpMenu({
   guide,
+  onShortcuts,
   openLink: own,
   translator = ACTIVE,
   align = "start",
@@ -517,6 +526,20 @@ export function HelpMenu({
             <span className="account-menu-grow">{guide.label}</span>
             <ExternalIcon />
           </a>
+          {onShortcuts && (
+            <button
+              type="button"
+              role="menuitem"
+              className="account-menu-item"
+              onClick={() => {
+                setOpen(false);
+                onShortcuts();
+              }}
+            >
+              <KeysIcon />
+              <span className="account-menu-grow">{t("Keyboard shortcuts")}</span>
+            </button>
+          )}
           {contact && (
             <>
               <div className="account-menu-sep" />
