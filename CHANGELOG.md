@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.15.0 (unreleased)
+## 0.15.0 (2026-12-09)
 
 - **Less text**: an empty list shows an icon, one short line and a button to add something. The sidebar drops its helper sentences, key hints show the keys of your own system (⌘N on a Mac, Ctrl+N elsewhere), and the help menu lists **Keyboard shortcuts**.
 - **Scans and pictures** get their text by themselves now, in the background, on this device: search finds the words in a scanned PDF and in a photo, such as one of a whiteboard or a page, and the assistant reads them. A scan gets its text in the PDF, as **Recognize the text** did; a picture gets it in a file next to it that Binder keeps out of sight. **Settings**, **Search** sets the languages, shows what is being read and pauses it, or turns it off. It waits while your computer runs on its battery, where the system says so. Binder 0.14 and older can't open a binder once one of its pictures has its text: update Binder on your other computers.
