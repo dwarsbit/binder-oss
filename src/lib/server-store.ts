@@ -272,6 +272,7 @@ export function serverStore(
     },
     openAccessPdfs: (doi) => server.openAccessPdfs(doi),
     searchServer: (query) => server.searchBinder(id, query),
+    searchMeaning: (query) => server.searchBinderMeaning(id, query),
     recognizeOnServer: (path, hash) => server.recognize(id, path, hash),
     searchPapers: (q) => server.searchPapers(q),
     related: (query) => server.related(query),

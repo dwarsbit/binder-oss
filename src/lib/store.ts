@@ -14,7 +14,7 @@ import type {
 } from "@scholarkit/contracts";
 import type { PaperSearch } from "@scholarkit/editor/references/lookup";
 import { t } from "@scholarkit/i18n";
-import type { SearchQuery, SearchResults } from "@scholarkit/search";
+import type { MeaningResults, SearchQuery, SearchResults } from "@scholarkit/search";
 import type { SearchIndexBackend } from "@scholarkit/search/indexed";
 import type { SystemRead, SystemReader } from "./ocr";
 
@@ -55,6 +55,8 @@ export interface BinderStore {
   recognizeOnServer?(path: string, hash: string): Promise<void>;
   /** Searches the binder in the server's index: the binder in your account, in the browser. */
   searchServer?(query: SearchQuery): Promise<SearchResults>;
+  /** Searches the binder by meaning on the server, on Plus and Pro: the binder in your account. */
+  searchMeaning?(query: SearchQuery): Promise<MeaningResults>;
   /** A file's bytes; null when it can't be read. Also reads `.binder/`. */
   readBytes(path: string): Promise<ArrayBuffer | null>;
   /** The checksum of every file, by path; absent where files have none. */

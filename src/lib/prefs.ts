@@ -63,6 +63,11 @@ export const loadRecognizeOnServer = () =>
 export const saveRecognizeOnServer = (on: boolean) =>
   remember("binder.recognize-on-server", on ? "on" : "off");
 
+/** Whether search also finds passages by their meaning, on Plus and Pro. On at first. */
+export const loadSearchByMeaning = () => recall("binder.search-by-meaning") !== "off";
+export const saveSearchByMeaning = (on: boolean) =>
+  remember("binder.search-by-meaning", on ? "on" : "off");
+
 /** The languages text was last recognized in, as Tesseract names them: "nld+eng". */
 export const loadTextLanguages = () => recall("binder.text-languages");
 export const saveTextLanguages = (languages: string) =>

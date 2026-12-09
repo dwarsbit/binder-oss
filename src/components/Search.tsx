@@ -17,7 +17,7 @@ import {
   type FindQuery,
   type FindState,
 } from "@scholarkit/editor/lib/find";
-import type { SearchGroup } from "@scholarkit/search";
+import type { Excerpt, SearchGroup } from "@scholarkit/search";
 import { cn } from "@scholarkit/editor/lib/cn";
 import { t, tn } from "@scholarkit/i18n";
 
@@ -34,6 +34,17 @@ export function SearchIconOf({ group }: { group: SearchGroup }) {
             ? Globe
             : BookOpenText;
   return <Icon className="size-3.5 flex-none text-muted-foreground" aria-hidden />;
+}
+
+/** The words of a result's excerpt that the reader can mark: its first part, without the “…”. */
+export function excerptWords(excerpt: Excerpt): string {
+  const text = excerpt
+    .map((part) => part.text)
+    .join("")
+    .replace(/^…|…$/g, "")
+    .trim();
+  const words = text.split(/\s+/);
+  return words.length > 25 ? words.slice(0, 25).join(" ") : text;
 }
 
 const ICON_BUTTON =

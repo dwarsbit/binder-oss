@@ -13,7 +13,7 @@ import {
   type Transport,
 } from "@scholarkit/editor/lib/account";
 import { toBase64 } from "@scholarkit/editor/lib/project-doc";
-import type { SearchQuery, SearchResults } from "@scholarkit/search";
+import type { MeaningResults, SearchQuery, SearchResults } from "@scholarkit/search";
 import { t } from "@scholarkit/i18n";
 import type { OpenAlexKeyStore } from "./store";
 
@@ -23,6 +23,16 @@ export {
   type Account,
   type ServerProject,
 } from "@scholarkit/editor/lib/account";
+
+/** A search as the server's search route takes it. */
+function searchParams(query: SearchQuery): URLSearchParams {
+  const params = new URLSearchParams({ q: query.text });
+  if (query.scope) params.set("scope", query.scope);
+  if (query.limit) params.set("limit", String(query.limit));
+  for (const [key, value] of Object.entries(query.filters ?? {}))
+    if (value !== undefined && value !== "") params.set(key, String(value));
+  return params;
+}
 
 /** The bytes behind a web address, as the server fetched them. */
 export interface WebFile {
@@ -99,12 +109,17 @@ export class BinderServer extends AccountServer {
   }
 
   searchBinder(id: string, query: SearchQuery): Promise<SearchResults> {
-    const params = new URLSearchParams({ q: query.text });
-    if (query.scope) params.set("scope", query.scope);
-    if (query.limit) params.set("limit", String(query.limit));
-    for (const [key, value] of Object.entries(query.filters ?? {}))
-      if (value !== undefined && value !== "") params.set(key, String(value));
     return this.call<SearchResults>(
+      "GET",
+      `/api/binders/${encodeURIComponent(id)}/search?${searchParams(query).toString()}`,
+    );
+  }
+
+  /** The passages closest in meaning (Plus and Pro): GET /api/binders/:id/search?meaning=1. */
+  searchBinderMeaning(id: string, query: SearchQuery): Promise<MeaningResults> {
+    const params = searchParams(query);
+    params.set("meaning", "1");
+    return this.call<MeaningResults>(
       "GET",
       `/api/binders/${encodeURIComponent(id)}/search?${params.toString()}`,
     );

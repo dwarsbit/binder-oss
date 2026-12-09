@@ -738,6 +738,7 @@ export function SettingsDialog({
   binderName,
   onPlans,
   recognition,
+  meaning,
 }: {
   onClose: () => void;
   /** Whether a Scholarkit account is signed in: the assistant's own model needs one. */
@@ -763,6 +764,8 @@ export function SettingsDialog({
   onPlans?: () => void;
   /** Recognizing the text of scans and pictures in the background. */
   recognition?: RecognitionControls;
+  /** Search by meaning, on Plus and Pro: for a binder in your account. */
+  meaning?: { on: boolean; setOn: (on: boolean) => void; allowed: boolean };
 }) {
   const [section, setSection] = useState(start);
   const mode = useTheme(theme);
@@ -1007,15 +1010,20 @@ export function SettingsDialog({
     {
       id: "search",
       own: true,
-      hidden: !recognition,
+      hidden: !recognition && !meaning,
       label: t("Search"),
       icon: <ScanText />,
-      intro: t(
-        "Search finds the words in scanned PDFs and pictures once their text is recognized. Binder does that by itself, in the background.",
-      ),
+      intro: meaning
+        ? t(
+            "What search finds in this binder: the text of scans and pictures, and passages by their meaning.",
+          )
+        : t(
+            "Search finds the words in scanned PDFs and pictures once their text is recognized. Binder does that by itself, in the background.",
+          ),
       cards: [
         {
           title: t("Scans and pictures"),
+          hidden: !recognition,
           rows: [
             {
               id: "recognize",
@@ -1079,6 +1087,35 @@ export function SettingsDialog({
               hidden: !recognition?.on,
               control: null,
               after: recognition ? <RecognitionNow controls={recognition} /> : null,
+            },
+          ],
+        },
+        {
+          title: t("Search by meaning"),
+          hidden: !meaning,
+          rows: [
+            {
+              id: "search-meaning",
+              label: t("Find passages that say the same in other words"),
+              badge: meaning?.allowed ? t("New") : t("Plus"),
+              description: meaning?.allowed
+                ? t(
+                    "Search shows your words first, then passages about the same thing a moment later. For that, our server has a language model read the binder's text once, and again when it changes. It counts toward the assistant's use for the month.",
+                  )
+                : t(
+                    "With Plus or Pro, search also shows passages about the same thing, in other words. It counts toward the assistant's use for the month.",
+                  ),
+              keywords: t(
+                "meaning semantic similar related embeddings mistral plus pro",
+              ),
+              control: meaning ? (
+                <Switch
+                  checked={meaning.on && meaning.allowed}
+                  disabled={!meaning.allowed}
+                  onChange={meaning.setOn}
+                  label={t("Find passages that say the same in other words")}
+                />
+              ) : null,
             },
           ],
         },

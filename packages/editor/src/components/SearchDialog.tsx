@@ -1,10 +1,16 @@
-import { FileText, Search as SearchIcon, SlidersHorizontal } from "lucide-react";
+import {
+  FileText,
+  Search as SearchIcon,
+  SlidersHorizontal,
+  Sparkles,
+} from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { msg, t, tn } from "@scholarkit/i18n";
 import { cn } from "../lib/cn";
 import {
   NO_RESULTS,
   type Excerpt,
+  type MeaningResults,
   type SearchEngine,
   type SearchFilters,
   type SearchGroup,
@@ -13,6 +19,7 @@ import {
   type SearchResults,
   type SearchScope,
 } from "@scholarkit/search";
+import { blendResults } from "@scholarkit/search/meaning";
 import { Select, type SelectOption } from "./Select";
 
 /** What a filter offers: its options, the first being “any”. */
@@ -41,6 +48,13 @@ export interface SearchDialogProps {
   filters?: SearchFilterOptions;
   /** A line at the bottom, such as how far reading the files is. */
   status?: ReactNode;
+  /**
+   * Whether the engine also searches by meaning: its results come into the
+   * list a moment later, marked “Same meaning”.
+   */
+  meaning?: boolean;
+  /** A line under the results where search by meaning isn't on the plan: Plus. */
+  meaningOffer?: ReactNode;
   /** The icon before a result's title. */
   iconOf?: (group: SearchGroup) => ReactNode;
   /** Opens a result: at one of its places, or at its best one when `hit` is null. */
@@ -76,6 +90,17 @@ export function placeLabel(place: SearchPlace): string {
     case "topic":
       return t("Topic");
   }
+}
+
+/** How long after typing stops search by meaning is asked, in ms: it costs more than words. */
+const MEANING_PAUSE = 400;
+
+/** What a search by meaning found, and for which search. */
+interface ByMeaning {
+  key: string;
+  results: MeaningResults;
+  /** The item selected when they came: it keeps its place. */
+  keep?: string;
 }
 
 function ExcerptText({ excerpt }: { excerpt: Excerpt }) {
@@ -120,6 +145,8 @@ export function SearchDialog({
   scopes,
   filters: offered,
   status,
+  meaning = false,
+  meaningOffer,
   iconOf,
   onOpen,
   onClose,
@@ -135,6 +162,8 @@ export function SearchDialog({
   const [results, setResults] = useState<SearchResults>(NO_RESULTS);
   const [selected, setSelected] = useState(0);
   const asked = useRef(0);
+  const [byMeaning, setByMeaning] = useState<ByMeaning | null>(null);
+  const keep = useRef<string | undefined>(undefined);
 
   const filters = useMemo<SearchFilters>(
     () => ({
@@ -168,9 +197,38 @@ export function SearchDialog({
     return () => clearTimeout(timer);
   }, [engine, version, query, scope, filters]);
 
-  const shown = query.trim() ? results : NO_RESULTS;
+  // The search that meaning results belong to: they're shown only with it.
+  const key = JSON.stringify([query.trim(), scope ?? "", filters]);
+  useEffect(() => {
+    if (!meaning || !engine.searchMeaning || !query.trim()) return;
+    let current = true;
+    const timer = setTimeout(() => {
+      engine
+        .searchMeaning?.({ text: query, scope, filters })
+        .then((found) => {
+          if (current && found)
+            setByMeaning({ key, results: found, keep: keep.current });
+        })
+        .catch(() => {});
+    }, MEANING_PAUSE);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [engine, meaning, key, query, scope, filters]);
+
+  const meant = meaning && byMeaning?.key === key ? byMeaning : null;
+  const words = query.trim() ? results : NO_RESULTS;
+  const shown = useMemo(
+    () =>
+      meant && query.trim() ? blendResults(words, meant.results, meant.keep) : words,
+    [meant, words, query],
+  );
   const groups = shown.groups;
   const index = Math.min(selected, Math.max(0, groups.length - 1));
+  useEffect(() => {
+    keep.current = groups[index]?.item;
+  });
   useEffect(() => {
     list.current
       ?.querySelector('[aria-selected="true"]')
@@ -380,10 +438,20 @@ export function SearchDialog({
                   </span>
                 )}
               </span>
-              {group.count > 1 && (
-                <span className="flex-none text-2xs font-normal text-muted-foreground tabular-nums">
-                  {tn(group.count, "{count} place", "{count} places")}
+              {group.meaning ? (
+                <span className="flex flex-none items-center gap-1 text-2xs font-normal text-muted-foreground">
+                  <Sparkles
+                    className="size-3 flex-none text-tint-foreground"
+                    aria-hidden
+                  />
+                  {t("Same meaning")}
                 </span>
+              ) : (
+                group.count > 1 && (
+                  <span className="flex-none text-2xs font-normal text-muted-foreground tabular-nums">
+                    {tn(group.count, "{count} place", "{count} places")}
+                  </span>
+                )
               )}
             </span>
             {group.hits.map((hit) => (
@@ -419,6 +487,20 @@ export function SearchDialog({
             )}
           </div>
         ))}
+        {query.trim() && meant?.results.ready === false && (
+          <p className="flex items-center gap-2 px-2.5 py-2 text-xs text-muted-foreground">
+            <Sparkles className="size-3 flex-none text-tint-foreground" aria-hidden />
+            {t(
+              "Getting ready to search by meaning. The first time takes a few minutes.",
+            )}
+          </p>
+        )}
+        {query.trim() && !meaning && meaningOffer && (
+          <div className="mx-1 mt-2 flex items-center gap-2 rounded-md border border-dashed px-2.5 py-2 text-xs text-muted-foreground">
+            <Sparkles className="size-3 flex-none text-tint-foreground" aria-hidden />
+            {meaningOffer}
+          </div>
+        )}
       </div>
       <div className="flex items-center justify-between gap-3 border-t px-3 py-1.5 text-2xs text-muted-foreground">
         <span className="min-w-0 truncate">

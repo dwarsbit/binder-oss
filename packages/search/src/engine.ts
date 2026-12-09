@@ -119,14 +119,20 @@ export interface SearchResults {
   total: number;
 }
 
+/** What a search by meaning found. */
+export interface MeaningResults extends SearchResults {
+  /** False while the binder's passages are still being made: nothing is found yet. */
+  ready: boolean;
+}
+
 export interface SearchEngine {
   search(query: SearchQuery): Promise<SearchResults>;
   /**
    * The passages closest in meaning to the query, where the engine can
    * search by meaning (see `./meaning`). Null when it can't now: without
-   * Plus or Pro, offline, or with the setting off.
+   * Plus or Pro, offline, or with the assistant's use for the month used up.
    */
-  searchMeaning?(query: SearchQuery): Promise<SearchResults | null>;
+  searchMeaning?(query: SearchQuery): Promise<MeaningResults | null>;
 }
 
 export const NO_RESULTS: SearchResults = { groups: [], scopes: {}, total: 0 };

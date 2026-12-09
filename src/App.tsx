@@ -22,7 +22,7 @@ import { ExportDialog } from "@/components/ExportDialog";
 import { Board, ItemList } from "@/components/ItemList";
 import { ItemView } from "@/components/ItemView";
 import { Reader, type ReaderTarget } from "@/components/Reader";
-import { FindBar, SearchIconOf } from "@/components/Search";
+import { excerptWords, FindBar, SearchIconOf } from "@/components/Search";
 import {
   SearchDialog,
   type SearchFilterOptions,
@@ -150,6 +150,8 @@ import {
   loadLayout,
   loadRecognizeInBackground,
   loadRecognizeOnServer,
+  loadSearchByMeaning,
+  saveSearchByMeaning,
   saveRecognizeOnServer,
   loadSidebarWidth,
   loadTextLanguages,
@@ -2144,7 +2146,7 @@ export default function App({
       store.searchIndex
         ? new IndexSearch(store.searchIndex)
         : store.searchServer
-          ? new ServerSearch(store.searchServer)
+          ? new ServerSearch(store.searchServer, Date.now, store.searchMeaning)
           : new MemorySearch(),
     [store],
   );
@@ -2246,6 +2248,12 @@ export default function App({
   const [recognizeServerOn, setRecognizeServerOn] = useState(loadRecognizeOnServer);
   const usagePlan = chatState.usage?.plan;
   const serverAllowed = usagePlan === "plus" || usagePlan === "pro";
+  // Search by meaning, the same: on Plus and Pro, for a binder in your account.
+  const [meaningOn, setMeaningOn] = useState(loadSearchByMeaning);
+  const searchesByMeaning =
+    Boolean(store.searchMeaning) &&
+    meaningOn &&
+    (usagePlan === undefined || serverAllowed);
   // Before the plan is known, the server is asked: it says no on Free.
   const readsOnServer =
     Boolean(store.recognizeOnServer) &&
@@ -3160,6 +3168,18 @@ export default function App({
           memory={store.assistantMemory}
           binderName={project.name}
           onPlans={onPlans}
+          meaning={
+            store.searchMeaning
+              ? {
+                  on: meaningOn,
+                  setOn: (on) => {
+                    saveSearchByMeaning(on);
+                    setMeaningOn(on);
+                  },
+                  allowed: usagePlan === undefined || serverAllowed,
+                }
+              : undefined
+          }
           recognition={
             readOnly
               ? undefined
@@ -3224,6 +3244,25 @@ export default function App({
               <RecognitionStatus state={recognition} nameOf={recognizedName} />
             ) : undefined
           }
+          meaning={searchesByMeaning}
+          meaningOffer={
+            store.searchMeaning && usagePlan === "free" ? (
+              <>
+                <span className="flex-1">
+                  {t(
+                    "With Plus, search also finds passages that say the same in other words.",
+                  )}
+                </span>
+                {onPlans ? (
+                  <button type="button" className="sk-settings-badge" onClick={onPlans}>
+                    {t("Plus")}
+                  </button>
+                ) : (
+                  <span className="sk-settings-badge">{t("Plus")}</span>
+                )}
+              </>
+            ) : undefined
+          }
           iconOf={(group) => <SearchIconOf group={group} />}
           onClose={() => setSearching(null)}
           onOpen={(group, hit, query) => {
@@ -3248,17 +3287,19 @@ export default function App({
               place.kind === "chapter" ||
               place.kind === "webpage"
             ) {
+              // A passage found by meaning shares no words to find: it is marked instead.
+              const meant = group.meaning && hit ? excerptWords(hit.excerpt) : "";
               readSource(group.item, {
                 page: place.kind === "webpage" ? null : place.n,
                 highlight: null,
-                find: query,
-                passage: null,
+                find: meant ? null : query,
+                passage: meant || null,
               });
               return;
             }
             setReading(null);
             showItem(group.item);
-            requestAnimationFrame(() => openFind(query));
+            if (!group.meaning) requestAnimationFrame(() => openFind(query));
           }}
         />
       )}
