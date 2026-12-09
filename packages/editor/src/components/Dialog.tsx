@@ -1,6 +1,12 @@
+import { t } from "@scholarkit/i18n";
+import { X } from "lucide-react";
 import { useEffect, useRef } from "react";
 
-/** A dialog over the app, closed with Escape or a click outside it. */
+/**
+ * A dialog over the app, closed with the X in its corner, Escape or a click outside it. A
+ * dialog that only shows or changes things in place needs no button row; one with an action
+ * ends in Cancel and that action.
+ */
 export function Dialog({
   title,
   onClose,
@@ -33,11 +39,21 @@ export function Dialog({
       }}
     >
       <div className="p-4">
-        <h2 id="dialog-title" className="text-sm font-semibold">
+        <h2 id="dialog-title" className="pr-7 text-sm font-semibold">
           {title}
         </h2>
         {children}
       </div>
+      {/* Last in the dialog, so the first field keeps the focus when it opens. */}
+      <button
+        type="button"
+        className="absolute top-2.5 right-2.5 grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+        aria-label={t("Close")}
+        title={t("Close")}
+        onClick={onClose}
+      >
+        <X className="size-4" aria-hidden />
+      </button>
     </dialog>
   );
 }

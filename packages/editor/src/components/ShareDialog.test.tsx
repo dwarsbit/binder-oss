@@ -246,7 +246,7 @@ describe("ShareDialog", () => {
     expect(onLeft).toHaveBeenCalled();
   });
 
-  it("asks the owner of a binder to invite someone, with Binder's own hint", async () => {
+  it("shows the owner the invite row and the people, without a paragraph or a button row", async () => {
     const server = fakeServer({ members: [], invites: [] });
     await show(
       <ShareDialog
@@ -258,9 +258,11 @@ describe("ShareDialog", () => {
         onClose={() => {}}
       />,
     );
-    expect(text()).toContain("People you invite work on the binder with you");
-    expect(text()).toContain(
-      "Invite a colleague to add sources, or a supervisor to read along.",
-    );
+    expect(text()).not.toContain("People you invite");
+    expect(text()).not.toContain("Invite a colleague");
+    expect(document.querySelector('input[type="email"]')).not.toBeNull();
+    const buttons = [...document.querySelectorAll("button")];
+    expect(buttons.some((b) => b.textContent?.trim() === "Close")).toBe(false);
+    expect(buttons.some((b) => b.getAttribute("aria-label") === "Close")).toBe(true);
   });
 });

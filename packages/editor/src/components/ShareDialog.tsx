@@ -99,15 +99,10 @@ function Person({
   );
 }
 
-/** What the dialog says first: what inviting does, or what you can do in someone else's. */
-function intro(shared: Shared, project: ServerProject): string {
+/** What a member reads first: whose it is, and what they can do in it. */
+function standing(shared: Shared, project: ServerProject): string {
   const owner = project.owner.name;
   if (shared === "binder") {
-    if (project.role === "owner") {
-      return t(
-        "People you invite work on the binder with you, in the browser or in the desktop app. What they add counts toward your storage.",
-      );
-    }
     return project.role === "editor"
       ? t("{owner} owns this binder and decides who works on it. You can edit it.", {
           owner,
@@ -115,11 +110,6 @@ function intro(shared: Shared, project: ServerProject): string {
       : t("{owner} owns this binder and decides who works on it. You can read it.", {
           owner,
         });
-  }
-  if (project.role === "owner") {
-    return t(
-      "People you invite work on the project with you, in the browser or in the desktop app. What they add counts toward your storage.",
-    );
   }
   return project.role === "editor"
     ? t("{owner} owns this project and decides who works on it. You can edit it.", {
@@ -239,9 +229,11 @@ export function ShareDialog({
 
   return (
     <Dialog title={t("Share “{name}”", { name: project.name })} onClose={onClose}>
-      <p className="mt-1.5 text-[13px] text-muted-foreground">
-        {intro(shared, project)}
-      </p>
+      {!owner && (
+        <p className="mt-1.5 text-[13px] text-muted-foreground">
+          {standing(shared, project)}
+        </p>
+      )}
 
       {locked && (
         <button
@@ -418,23 +410,11 @@ export function ShareDialog({
           ))}
         </ul>
       )}
-      {owner &&
-        people &&
-        !locked &&
-        people.members.length === 0 &&
-        people.invites.length === 0 && (
-          <p className="mt-2 text-xs text-muted-foreground">
-            {shared === "binder"
-              ? t("Invite a colleague to add sources, or a supervisor to read along.")
-              : t("Invite a co-author to edit, or a supervisor to read along.")}
-          </p>
-        )}
-
-      <div className="mt-4 flex gap-2">
-        {!owner && (
+      {!owner && (
+        <div className="mt-4 flex justify-end">
           <button
             type="button"
-            className={QUIET_BUTTON}
+            className={BUTTON}
             disabled={busy !== null}
             onClick={() => setLeaving(true)}
           >
@@ -444,12 +424,8 @@ export function ShareDialog({
                 ? t("Leave binder")
                 : t("Leave project")}
           </button>
-        )}
-        <span className="flex-1" />
-        <button type="button" className={BUTTON} onClick={onClose}>
-          {t("Close")}
-        </button>
-      </div>
+        </div>
+      )}
     </Dialog>
   );
 }

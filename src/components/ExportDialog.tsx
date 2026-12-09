@@ -114,12 +114,6 @@ export function ExportDialog({
           void save();
         }}
       >
-        <p className="mt-1.5 text-[13px] text-muted-foreground">
-          {t(
-            "Save your sources as a file that other tools read. Notes and thoughts stay out.",
-          )}
-        </p>
-
         <fieldset className="mt-4">
           <legend className="text-xs text-muted-foreground">{t("Format")}</legend>
           <div
