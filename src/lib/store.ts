@@ -16,6 +16,7 @@ import type { PaperSearch } from "@scholarkit/editor/references/lookup";
 import { t } from "@scholarkit/i18n";
 import type { MeaningResults, SearchQuery, SearchResults } from "@scholarkit/search";
 import type { SearchIndexBackend } from "@scholarkit/search/indexed";
+import type { VectorBackend, VectorSource } from "@scholarkit/search/vectors";
 import type { SystemRead, SystemReader } from "./ocr";
 
 /**
@@ -57,6 +58,10 @@ export interface BinderStore {
   searchServer?(query: SearchQuery): Promise<SearchResults>;
   /** Searches the binder by meaning on the server, on Plus and Pro: the binder in your account. */
   searchMeaning?(query: SearchQuery): Promise<MeaningResults>;
+  /** The vectors file next to the search index, for search by meaning: the desktop app's. */
+  searchVectors?: VectorBackend;
+  /** Where its vectors come from, signed in: our server. */
+  vectorSource?: VectorSource;
   /** A file's bytes; null when it can't be read. Also reads `.binder/`. */
   readBytes(path: string): Promise<ArrayBuffer | null>;
   /** The checksum of every file, by path; absent where files have none. */
@@ -192,6 +197,24 @@ export function desktopStore(
     flush,
     systemReader: (bytes, languages) =>
       invoke<SystemRead | null>("ocr_read", bytes, { headers: { languages } }),
+    searchVectors: {
+      held: () =>
+        invoke<{ model: string; hashes: Record<string, string> }>(
+          "search_vectors_held",
+          {
+            dir,
+          },
+        ),
+      update: (model, passages, removed) =>
+        invoke<void>("search_vectors_update", { dir, model, passages, removed }),
+      query: (vector, limit, minScore) =>
+        invoke<Array<{ key: string; score: number }>>("search_vectors_query", {
+          dir,
+          vector,
+          limit,
+          minScore,
+        }),
+    },
     searchIndex: {
       hashes: () => invoke<Record<string, string>>("search_index_hashes", { dir }),
       update: (entries, removed) =>

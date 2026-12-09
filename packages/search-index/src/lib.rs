@@ -10,6 +10,7 @@
 //! `packages/search/src/cases.json`), and also word forms in 17
 //! languages: each entry is stemmed in its own language, a query word in all.
 
+mod vectors;
 mod words;
 
 use std::collections::HashMap;
@@ -31,6 +32,7 @@ use tantivy::schema::{
 use tantivy::tokenizer::{TextAnalyzer, WhitespaceTokenizer};
 use tantivy::{doc, Index, IndexReader, IndexWriter, ReloadPolicy, TantivyDocument, Term};
 
+pub use vectors::{Close, Held, Passage, Vectors};
 pub use words::{parse_query, ParsedQuery};
 
 /// Bump when the schema or how entries are written changes: an index of
@@ -150,6 +152,7 @@ pub struct SearchIndex {
     fields: Fields,
     reader: IndexReader,
     writer: Mutex<IndexWriter>,
+    vectors: Vectors,
 }
 
 pub type Result<T> = std::result::Result<T, String>;
@@ -183,16 +186,16 @@ impl SearchIndex {
             }
         };
         std::fs::write(&version, VERSION).map_err(failed)?;
-        Self::with(index)
+        Self::with(index, Some(folder.join("vectors.bin")))
     }
 
     /// An index in memory, for tests.
     pub fn in_memory() -> Result<Self> {
         let (schema, _) = schema();
-        Self::with(Index::create_in_ram(schema))
+        Self::with(Index::create_in_ram(schema), None)
     }
 
-    fn with(index: Index) -> Result<Self> {
+    fn with(index: Index, vectors: Option<PathBuf>) -> Result<Self> {
         let (_, fields) = schema();
         index
             .tokenizers()
@@ -207,7 +210,13 @@ impl SearchIndex {
             fields,
             reader,
             writer: Mutex::new(writer),
+            vectors: Vectors::open(vectors),
         })
+    }
+
+    /// The passages' vectors for search by meaning, in a file next to the index.
+    pub fn vectors(&self) -> &Vectors {
+        &self.vectors
     }
 
     /// Every entry's id and hash: what the app compares its entries with.

@@ -33,6 +33,10 @@
       "types": "./dist/meaning.d.ts",
       "default": "./dist/meaning.js"
     },
+    "./vectors": {
+      "types": "./dist/vectors.d.ts",
+      "default": "./dist/vectors.js"
+    },
     "./extract": {
       "types": "./dist/extract.d.ts",
       "default": "./dist/extract.js"

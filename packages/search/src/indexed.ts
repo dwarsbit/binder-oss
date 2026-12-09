@@ -1,4 +1,5 @@
 import { MemorySearch, sameEntry } from "./memory.js";
+import type { VectorMeaning } from "./vectors.js";
 import {
   excerptOf,
   groupResults,
@@ -7,6 +8,7 @@ import {
   stem,
   typosAllowed,
   withinEdits,
+  type MeaningResults,
   type SearchEngine,
   type SearchEntry,
   type SearchFilters,
@@ -117,7 +119,11 @@ export class IndexSearch implements SearchEngine {
   private version = 0;
   private queue: Promise<void> = Promise.resolve();
 
-  constructor(private readonly backend: SearchIndexBackend) {}
+  constructor(
+    private readonly backend: SearchIndexBackend,
+    /** Search by meaning on the vectors file next to the index, where the app has one. */
+    private readonly meaning?: VectorMeaning,
+  ) {}
 
   /** Whether the index failed and the memory engine answers instead. */
   get failed() {
@@ -129,6 +135,7 @@ export class IndexSearch implements SearchEngine {
    * from one still running; calls run one after the other.
    */
   set(entries: SearchEntry[]): Promise<void> {
+    this.meaning?.set(entries);
     const version = ++this.version;
     this.queue = this.queue.then(() => this.sync(entries, version));
     return this.queue;
@@ -168,6 +175,11 @@ export class IndexSearch implements SearchEngine {
       this.fallback = new MemorySearch();
       await this.fallback.set(entries);
     }
+  }
+
+  /** The passages closest in meaning, from the vectors file: none without one. */
+  searchMeaning(query: SearchQuery): Promise<MeaningResults | null> {
+    return this.meaning?.searchMeaning(query) ?? Promise.resolve(null);
   }
 
   async search(query: SearchQuery): Promise<SearchResults> {

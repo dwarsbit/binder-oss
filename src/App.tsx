@@ -28,6 +28,7 @@ import {
   type SearchFilterOptions,
 } from "@scholarkit/editor/components/SearchDialog";
 import { IndexSearch } from "@scholarkit/search/indexed";
+import { VectorMeaning } from "@scholarkit/search/vectors";
 import { MemorySearch } from "@scholarkit/search/memory";
 import { ServerSearch } from "@scholarkit/search/server";
 import { searchEntries } from "@/lib/search-entries";
@@ -2144,7 +2145,12 @@ export default function App({
   const searchEngine = useMemo(
     () =>
       store.searchIndex
-        ? new IndexSearch(store.searchIndex)
+        ? new IndexSearch(
+            store.searchIndex,
+            store.searchVectors && store.vectorSource
+              ? new VectorMeaning(store.searchVectors, store.vectorSource)
+              : undefined,
+          )
         : store.searchServer
           ? new ServerSearch(store.searchServer, Date.now, store.searchMeaning)
           : new MemorySearch(),
@@ -2250,10 +2256,12 @@ export default function App({
   const serverAllowed = usagePlan === "plus" || usagePlan === "pro";
   // Search by meaning, the same: on Plus and Pro, for a binder in your account.
   const [meaningOn, setMeaningOn] = useState(loadSearchByMeaning);
+  // On a computer, the vectors file next to the index, signed in.
+  const meaningHere = Boolean(
+    store.searchMeaning || (store.searchVectors && store.vectorSource),
+  );
   const searchesByMeaning =
-    Boolean(store.searchMeaning) &&
-    meaningOn &&
-    (usagePlan === undefined || serverAllowed);
+    meaningHere && meaningOn && (usagePlan === undefined || serverAllowed);
   // Before the plan is known, the server is asked: it says no on Free.
   const readsOnServer =
     Boolean(store.recognizeOnServer) &&
@@ -3169,7 +3177,7 @@ export default function App({
           binderName={project.name}
           onPlans={onPlans}
           meaning={
-            store.searchMeaning
+            meaningHere
               ? {
                   on: meaningOn,
                   setOn: (on) => {
@@ -3246,7 +3254,7 @@ export default function App({
           }
           meaning={searchesByMeaning}
           meaningOffer={
-            store.searchMeaning && usagePlan === "free" ? (
+            meaningHere && usagePlan === "free" ? (
               <>
                 <span className="flex-1">
                   {t(

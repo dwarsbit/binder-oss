@@ -11,4 +11,5 @@ The apps build their search entries in TypeScript (`SearchEntry` in `@scholarkit
   3. as the start of a word, for the word still being typed;
   4. with one letter wrong from 5 letters, or two from 9.
 - **Word forms:** each entry is stemmed in its own language, detected with whatlang (plus English when the language is unsure). A query word is stemmed in all 17 languages.
+- **Meaning:** `vectors.bin` in the same folder keeps each passage's vector for search by meaning (`vectors.rs`; `VectorMeaning` in `@scholarkit/search/vectors`). The vectors come from our server, and the file holds one model's. Each vector is stored as 8-bit numbers with a scale. A search compares the query with every passage, since a binder has a few thousand at most. It scores them as Meilisearch does, (1 + cosine) / 2.
 - **Tests:** `cargo test` runs the shared cases in `packages/search/src/cases.json`, which the memory engine and the server pass too.

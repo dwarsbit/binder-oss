@@ -184,6 +184,8 @@ async function openSession(
       openAlexKey: openAlexKeyOf(server),
       assistantTurn: desktopTurn,
       usage: () => server.usage(),
+      // Search by meaning: vectors for a binder only on this computer are made for it.
+      vectorSource: { embed: (texts) => server.embed(texts) },
     };
   }
   let link = syncOn
@@ -204,6 +206,12 @@ async function openSession(
   if (!link) return session;
   session.projectId = link.projectId;
   if (!signedIn) return session;
+  // A linked binder takes the vectors the server made for it, so they're made once.
+  const linkedId = link.projectId;
+  session.appStore.vectorSource = {
+    embed: (texts) => server.embed(texts),
+    vectors: (offset, limit) => server.binderVectors(linkedId, offset, limit),
+  };
 
   // A binder you can only read syncs one way. Unreachable, it is taken as yours.
   const info = await server.project(link.projectId).catch(() => null);

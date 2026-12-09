@@ -20,6 +20,12 @@ import { hashOf } from "./indexed.js";
  * The dialog blends those with the word results with `blendResults`.
  */
 
+/**
+ * How close a passage must be to count, as Meilisearch scores it: (1 + cosine) / 2. The
+ * server's `MEANING_MIN_SCORE` starts at the same.
+ */
+export const MEANING_MIN_SCORE = 0.86;
+
 /** About how many words a passage has. */
 export const PASSAGE_WORDS = 200;
 /** The most passages an entry gives: a very long chapter is read in its first part. */

@@ -7,7 +7,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use search_index::{Entry, Hit, Indexes, SearchQuery};
+use search_index::{Close, Entry, Held, Hit, Indexes, Passage, SearchQuery};
 use sha2::{Digest, Sha256};
 use tauri::{Manager, State};
 
@@ -75,6 +75,48 @@ pub async fn search_index_query(
     query: SearchQuery,
 ) -> Result<Vec<Hit>, String> {
     with_index(app, indexes, dir, move |index| index.search(&query)).await
+}
+
+/// The model and the hash of each passage the binder's vectors file holds, for search by meaning.
+#[tauri::command]
+pub async fn search_vectors_held(
+    app: tauri::AppHandle,
+    indexes: State<'_, Arc<Indexes>>,
+    dir: String,
+) -> Result<Held, String> {
+    with_index(app, indexes, dir, |index| index.vectors().held()).await
+}
+
+/// Writes the passages' vectors that changed and takes out the ones that are gone.
+#[tauri::command]
+pub async fn search_vectors_update(
+    app: tauri::AppHandle,
+    indexes: State<'_, Arc<Indexes>>,
+    dir: String,
+    model: String,
+    passages: Vec<Passage>,
+    removed: Vec<String>,
+) -> Result<(), String> {
+    with_index(app, indexes, dir, move |index| {
+        index.vectors().update(&model, &passages, &removed)
+    })
+    .await
+}
+
+/// The passages closest in meaning to a query's vector, the closest first.
+#[tauri::command]
+pub async fn search_vectors_query(
+    app: tauri::AppHandle,
+    indexes: State<'_, Arc<Indexes>>,
+    dir: String,
+    vector: Vec<f32>,
+    limit: usize,
+    min_score: f32,
+) -> Result<Vec<Close>, String> {
+    with_index(app, indexes, dir, move |index| {
+        index.vectors().search(&vector, limit, min_score)
+    })
+    .await
 }
 
 /// Removes a binder's index, when the binder goes to the trash.

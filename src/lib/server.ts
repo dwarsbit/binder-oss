@@ -125,6 +125,27 @@ export class BinderServer extends AccountServer {
     );
   }
 
+  /** Vectors for texts, for search by meaning on a computer (Plus and Pro): POST /api/embed. */
+  embed(texts: string[]): Promise<{ model: string; vectors: number[][] }> {
+    return this.call("POST", "/api/embed", { json: { texts } });
+  }
+
+  /** The vectors the server made for a binder's passages, a page at a time (Plus and Pro). */
+  binderVectors(
+    id: string,
+    offset: number,
+    limit: number,
+  ): Promise<{
+    model: string;
+    passages: Array<{ passage: string; hash: string; vector: number[] }>;
+    total: number;
+  }> {
+    return this.call(
+      "GET",
+      `/api/binders/${encodeURIComponent(id)}/vectors?offset=${offset}&limit=${limit}`,
+    );
+  }
+
   /**
    * Related research for one paper (Plus and Pro): the papers like it, the papers it cites or
    * the papers that cite it, as the server finds them at OpenAlex.
