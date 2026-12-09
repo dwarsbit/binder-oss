@@ -6,6 +6,7 @@
 - On a Mac and on Windows, the desktop app recognizes text with the system's own reader, Apple Vision or Windows OCR: it's faster and reads photos better, and it also reads HEIC and TIFF pictures. When the system can't read a language you chose, such as Latin, or Windows doesn't have that language installed, Binder reads with Tesseract as before.
 - With Plus or Pro, our server reads the scans and pictures in a binder in your account: it's faster and reads handwriting and tables better than your device. It counts toward the assistant's use for the month; turn it off under **Settings**, **Search**. A scan's text is ready to search on every device at once, and Binder adds it to the PDF when you open the scan, so you can highlight it.
 - With Plus or Pro, search also finds passages that say the same thing in other words, such as one about _recall_ when you search for _remember_. They come into the list a moment after the results for your words, marked **Same meaning**. The first search gets the binder ready, which takes a few minutes. In the desktop app, a binder that syncs with your account uses what our server made for it, and a binder only on your computer is read by our server once and searched on your computer after that. It counts toward the assistant's use for the month; turn it off under **Settings**, **Search**.
+- The desktop app comes with newer versions of the libraries that read JSON, web addresses and cookies, which fix known security issues in them.
 
 ## 0.14.0 (2026-12-08)
 
