@@ -3,7 +3,6 @@ import {
   Eye,
   Inbox,
   LayoutGrid,
-  Library,
   List,
   ListFilter,
   NotebookPen,
@@ -2945,16 +2944,6 @@ export default function App({
                   {t("Export…")}
                 </button>
               )}
-              {view.kind === "inbox" && !readOnly && (
-                <button
-                  type="button"
-                  className={HEADER_BUTTON}
-                  onClick={() => setAdding("zotero")}
-                >
-                  <Library className="size-3.5" aria-hidden />
-                  {t("Add from Zotero…")}
-                </button>
-              )}
               {view.kind === "reading" && (
                 <div
                   role="group"
@@ -3086,10 +3075,11 @@ export default function App({
                 : (status?.text ?? SAVED[store.place])}
             </span>
           </span>
-          {selected && !topicPage && (
+          {/* The file's path helps where the binder is a folder on this computer. */}
+          {selected && !topicPage && store.place === "disk" && (
             <span className="path truncate font-mono">{selected}</span>
           )}
-          {topicPage && topic?.path && (
+          {topicPage && topic?.path && store.place === "disk" && (
             <span className="path truncate font-mono">{topic.path}</span>
           )}
         </footer>

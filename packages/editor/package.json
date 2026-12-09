@@ -18,6 +18,7 @@
     "./components/DatabaseBlock": "./src/components/DatabaseBlock.tsx",
     "./components/DatabasePrint": "./src/components/DatabasePrint.tsx",
     "./components/DatabaseView": "./src/components/DatabaseView.tsx",
+    "./components/DateField": "./src/components/DateField.tsx",
     "./components/Dialog": "./src/components/Dialog.tsx",
     "./components/Editor": "./src/components/Editor.tsx",
     "./components/EmptyState": "./src/components/EmptyState.tsx",

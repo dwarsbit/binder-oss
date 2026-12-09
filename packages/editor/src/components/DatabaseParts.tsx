@@ -1,4 +1,5 @@
 /* The parts of a database view: cells, menus and the boxes they open in. */
+import { DateField } from "./DateField";
 import {
   ArrowDown,
   ArrowUp,
@@ -313,11 +314,12 @@ export function Cell({
       );
     case "date":
       return (
-        <input
-          type="date"
+        <DateField
           value={typeof value === "string" ? value : ""}
           aria-label={label}
-          onChange={(event) => onChange(event.target.value || null)}
+          clearable
+          placeholder={t("Empty")}
+          onChange={(day) => onChange(day || null)}
           className="db-input"
         />
       );

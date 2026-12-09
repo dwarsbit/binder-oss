@@ -31,7 +31,7 @@ import { READING } from "@/lib/items";
 import { KindIcon } from "./KindIcon";
 import { StatusDot } from "./StatusDot";
 import { TopicField } from "./TopicPicker";
-import { t } from "@scholarkit/i18n";
+import { t, tn } from "@scholarkit/i18n";
 
 /** A text property, changed when the field is left or Enter is pressed. */
 function TextField({
@@ -181,6 +181,9 @@ const FIELDS: Record<Kind, Array<keyof typeof LABELS>> = {
   thought: [],
   file: ["authors", "year", "url"],
 };
+
+/** The details a source shows even when they are empty. */
+const ALWAYS: Array<keyof typeof LABELS> = ["authors", "year"];
 
 const LABELS = {
   authors: t("Authors"),
@@ -364,11 +367,20 @@ export function ItemView({ focusRef, focusEndRef, titleRef, ...props }: ItemView
     scroller.current?.scrollTo({ top: 0 });
   }, [props.opened]);
 
-  const shown = (Object.keys(LABELS) as Array<keyof typeof LABELS>).filter((field) => {
+  const isFilled = (field: keyof typeof LABELS) => {
     const value = item[field];
-    const filled = Array.isArray(value) ? value.length > 0 : value !== "";
-    return filled || (!props.readOnly && FIELDS[item.kind].includes(field));
-  });
+    return Array.isArray(value) ? value.length > 0 : value !== "";
+  };
+  const offered = (Object.keys(LABELS) as Array<keyof typeof LABELS>).filter(
+    (field) =>
+      isFilled(field) || (!props.readOnly && FIELDS[item.kind].includes(field)),
+  );
+  // Empty details wait behind one row, apart from who wrote it and when.
+  const [allDetails, setAllDetails] = useState(false);
+  const folded = allDetails
+    ? []
+    : offered.filter((field) => !isFilled(field) && !ALWAYS.includes(field));
+  const shown = offered.filter((field) => !folded.includes(field));
   /** Where a detail's Open button goes: the DOI, the arXiv or PubMed page, the address. */
   const linkOf = (field: keyof typeof LABELS): string => {
     switch (field) {
@@ -566,6 +578,21 @@ export function ItemView({ focusRef, focusEndRef, titleRef, ...props }: ItemView
                 }
               />
             ))}
+            {folded.length > 0 && (
+              <>
+                <dt />
+                <dd>
+                  <button
+                    type="button"
+                    className={cn(LINK_BUTTON, "-ml-1.5 text-muted-foreground")}
+                    onClick={() => setAllDetails(true)}
+                  >
+                    <ChevronDown className="size-3" aria-hidden />
+                    {tn(folded.length, "{count} more detail", "{count} more details")}
+                  </button>
+                </dd>
+              </>
+            )}
             {!item.file && (props.onFindPdf || props.onKeep) && (
               <>
                 <dt>{t("File")}</dt>

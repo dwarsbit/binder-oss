@@ -67,7 +67,6 @@
     "other": "{count} Einträge"
   },
   "Export…": "Exportieren…",
-  "Add from Zotero…": "Aus Zotero hinzufügen…",
   "Show as": "Anzeigen als",
   "List": "Liste",
   "Board": "Board",
@@ -215,10 +214,10 @@
   "Waiting for the assistant…": "Warten auf den Assistenten…",
   "The assistant couldn't read this. {error}": "Der Assistent konnte das nicht lesen. {error}",
   "Try again": "Erneut versuchen",
-  "Ask the assistant to read it": "Den Assistenten das lesen lassen",
   "Its text goes to {receiver}.": "Der Text geht an {receiver}.",
   "On this computer.": "Auf diesem Computer.",
-  "Keep it away": "Fernhalten",
+  "Ask the assistant to read it": "Den Assistenten das lesen lassen",
+  "Keep the assistant away from this item": "Assistenten von diesem Eintrag fernhalten",
   "on this computer": "auf diesem Computer",
   "at {provider}": "bei {provider}",
   "From the assistant": "Vom Assistenten",
@@ -399,6 +398,10 @@
   "Delete item": "Eintrag löschen",
   "In notes": "In Notizen",
   "Open": "Öffnen",
+  "{count} more details": {
+    "one": "{count} weiteres Detail",
+    "other": "{count} weitere Details"
+  },
   "No free PDF is known for this DOI.": "Für diese DOI ist kein kostenloses PDF bekannt.",
   "Looking for a free PDF…": "Kostenloses PDF wird gesucht…",
   "Find a free PDF": "Kostenloses PDF suchen",
@@ -1055,6 +1058,8 @@
     "other": "{count} Einträge"
   },
   "{shown} of {total} entries": "{shown} von {total} Einträgen",
+  "No date": "Kein Datum",
+  "Pick a day": "Tag wählen",
   "Heading {level}": "Überschrift {level}",
   "Toggle": "Aufklappbereich",
   "Caption": "Beschriftung",

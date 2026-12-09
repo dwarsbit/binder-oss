@@ -1,6 +1,5 @@
-import { BookOpen, Check, Loader2, RefreshCw, Sparkles, X } from "lucide-react";
+import { BookOpen, Check, EyeOff, Loader2, RefreshCw, Sparkles, X } from "lucide-react";
 import { useState } from "react";
-import { cn } from "@scholarkit/editor/lib/cn";
 import { Select } from "@scholarkit/editor/components/Select";
 import { safeHref } from "@scholarkit/editor/lib/safe-href";
 import { KINDS, kindLabel, type Item, type Kind } from "@/lib/binder";
@@ -298,21 +297,28 @@ export function AssistantPanel(props: AssistantPanelProps) {
     if (availability !== "ready") return null;
     return (
       <div className="assistant-row">
-        <button type="button" className={LINK_BUTTON} onClick={props.onAsk}>
+        <button
+          type="button"
+          className={LINK_BUTTON}
+          title={
+            props.receiver
+              ? t("Its text goes to {receiver}.", { receiver: props.receiver })
+              : t("On this computer.")
+          }
+          onClick={props.onAsk}
+        >
           <Sparkles className="size-3" aria-hidden />
           {t("Ask the assistant to read it")}
         </button>
-        <span className="min-w-0 flex-1 truncate text-muted-foreground">
-          {props.receiver
-            ? t("Its text goes to {receiver}.", { receiver: props.receiver })
-            : t("On this computer.")}
-        </span>
+        <span className="flex-1" />
         <button
           type="button"
-          className={cn(LINK_BUTTON, "text-muted-foreground")}
+          aria-label={t("Keep the assistant away from this item")}
+          title={t("Keep the assistant away from this item")}
+          className="grid size-6 flex-none place-items-center rounded-[5px] text-muted-foreground hover:bg-muted hover:text-foreground"
           onClick={() => props.onItemAssistant(false)}
         >
-          {t("Keep it away")}
+          <EyeOff className="size-3.5" aria-hidden />
         </button>
       </div>
     );

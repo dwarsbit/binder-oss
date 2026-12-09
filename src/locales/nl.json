@@ -67,7 +67,6 @@
     "other": "{count} items"
   },
   "Export…": "Exporteren…",
-  "Add from Zotero…": "Toevoegen uit Zotero…",
   "Show as": "Tonen als",
   "List": "Lijst",
   "Board": "Bord",
@@ -215,10 +214,10 @@
   "Waiting for the assistant…": "Wachten op de assistent…",
   "The assistant couldn't read this. {error}": "De assistent kon dit niet lezen. {error}",
   "Try again": "Opnieuw proberen",
-  "Ask the assistant to read it": "Vraag de assistent om het te lezen",
   "Its text goes to {receiver}.": "De tekst gaat naar {receiver}.",
   "On this computer.": "Op deze computer.",
-  "Keep it away": "Weghouden",
+  "Ask the assistant to read it": "Vraag de assistent om het te lezen",
+  "Keep the assistant away from this item": "Houd de assistent weg bij dit item",
   "on this computer": "op deze computer",
   "at {provider}": "bij {provider}",
   "From the assistant": "Van de assistent",
@@ -399,6 +398,10 @@
   "Delete item": "Item verwijderen",
   "In notes": "In notities",
   "Open": "Openen",
+  "{count} more details": {
+    "one": "Nog {count} detail",
+    "other": "Nog {count} details"
+  },
   "No free PDF is known for this DOI.": "Er is geen gratis pdf bekend voor deze DOI.",
   "Looking for a free PDF…": "Gratis pdf zoeken…",
   "Find a free PDF": "Gratis pdf zoeken",
@@ -1055,6 +1058,8 @@
     "other": "{count} items"
   },
   "{shown} of {total} entries": "{shown} van {total} items",
+  "No date": "Geen datum",
+  "Pick a day": "Kies een dag",
   "Heading {level}": "Kop {level}",
   "Toggle": "Uitklapblok",
   "Caption": "Bijschrift",

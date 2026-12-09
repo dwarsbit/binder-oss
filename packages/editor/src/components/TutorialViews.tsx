@@ -1,3 +1,4 @@
+import { DateField } from "./DateField";
 import { NodeViewWrapper, type ReactNodeViewProps } from "@tiptap/react";
 import { CircleHelp, ClipboardList, Plus, X } from "lucide-react";
 import { useRef } from "react";
@@ -281,11 +282,11 @@ export function AssignmentView({
       <div className="tb-row">
         <label className="tb-field">
           {t("Due")}
-          <input
-            type="date"
+          <DateField
             className="tb-input tb-date"
+            clearable
             value={assignment.due}
-            onChange={(event) => set({ due: event.target.value })}
+            onChange={(due) => set({ due })}
           />
         </label>
         <label className="tb-field">

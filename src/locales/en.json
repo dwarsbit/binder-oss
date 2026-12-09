@@ -67,7 +67,6 @@
     "other": "{count} items"
   },
   "Export…": "Export…",
-  "Add from Zotero…": "Add from Zotero…",
   "Show as": "Show as",
   "List": "List",
   "Board": "Board",
@@ -215,10 +214,10 @@
   "Waiting for the assistant…": "Waiting for the assistant…",
   "The assistant couldn't read this. {error}": "The assistant couldn't read this. {error}",
   "Try again": "Try again",
-  "Ask the assistant to read it": "Ask the assistant to read it",
   "Its text goes to {receiver}.": "Its text goes to {receiver}.",
   "On this computer.": "On this computer.",
-  "Keep it away": "Keep it away",
+  "Ask the assistant to read it": "Ask the assistant to read it",
+  "Keep the assistant away from this item": "Keep the assistant away from this item",
   "on this computer": "on this computer",
   "at {provider}": "at {provider}",
   "From the assistant": "From the assistant",
@@ -399,6 +398,10 @@
   "Delete item": "Delete item",
   "In notes": "In notes",
   "Open": "Open",
+  "{count} more details": {
+    "one": "{count} more detail",
+    "other": "{count} more details"
+  },
   "No free PDF is known for this DOI.": "No free PDF is known for this DOI.",
   "Looking for a free PDF…": "Looking for a free PDF…",
   "Find a free PDF": "Find a free PDF",
@@ -1055,6 +1058,8 @@
     "other": "{count} entries"
   },
   "{shown} of {total} entries": "{shown} of {total} entries",
+  "No date": "No date",
+  "Pick a day": "Pick a day",
   "Heading {level}": "Heading {level}",
   "Toggle": "Toggle",
   "Caption": "Caption",

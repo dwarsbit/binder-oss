@@ -70,7 +70,6 @@
     "other": "{count} elementos"
   },
   "Export…": "Exportar…",
-  "Add from Zotero…": "Añadir desde Zotero…",
   "Show as": "Mostrar como",
   "List": "Lista",
   "Board": "Tablero",
@@ -222,10 +221,10 @@
   "Waiting for the assistant…": "Esperando al asistente…",
   "The assistant couldn't read this. {error}": "El asistente no ha podido leer esto. {error}",
   "Try again": "Volver a intentarlo",
-  "Ask the assistant to read it": "Pedir al asistente que lo lea",
   "Its text goes to {receiver}.": "Su texto va a {receiver}.",
   "On this computer.": "En este ordenador.",
-  "Keep it away": "Mantenerlo apartado",
+  "Ask the assistant to read it": "Pedir al asistente que lo lea",
+  "Keep the assistant away from this item": "Mantener al asistente apartado de este elemento",
   "on this computer": "en este ordenador",
   "at {provider}": "en {provider}",
   "From the assistant": "Del asistente",
@@ -412,6 +411,11 @@
   "Delete item": "Eliminar elemento",
   "In notes": "En notas",
   "Open": "Abrir",
+  "{count} more details": {
+    "one": "{count} detalle más",
+    "many": "{count} detalles más",
+    "other": "{count} detalles más"
+  },
   "No free PDF is known for this DOI.": "No se conoce ningún PDF gratuito para este DOI.",
   "Looking for a free PDF…": "Buscando un PDF gratuito…",
   "Find a free PDF": "Buscar un PDF gratuito",
@@ -1090,6 +1094,8 @@
     "other": "{count} entradas"
   },
   "{shown} of {total} entries": "{shown} de {total} entradas",
+  "No date": "Sin fecha",
+  "Pick a day": "Elegir un día",
   "Heading {level}": "Encabezado {level}",
   "Toggle": "Desplegable",
   "Caption": "Pie",

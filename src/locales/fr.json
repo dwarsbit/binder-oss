@@ -70,7 +70,6 @@
     "other": "{count} éléments"
   },
   "Export…": "Exporter…",
-  "Add from Zotero…": "Ajouter depuis Zotero…",
   "Show as": "Afficher en",
   "List": "Liste",
   "Board": "Tableau",
@@ -222,10 +221,10 @@
   "Waiting for the assistant…": "En attente de l’assistant…",
   "The assistant couldn't read this. {error}": "L’assistant n’a pas pu lire ceci. {error}",
   "Try again": "Réessayer",
-  "Ask the assistant to read it": "Demander à l’assistant de le lire",
   "Its text goes to {receiver}.": "Son texte est envoyé à {receiver}.",
   "On this computer.": "Sur cet ordinateur.",
-  "Keep it away": "Le tenir à l’écart",
+  "Ask the assistant to read it": "Demander à l’assistant de le lire",
+  "Keep the assistant away from this item": "Tenir l’assistant à l’écart de cet élément",
   "on this computer": "sur cet ordinateur",
   "at {provider}": "chez {provider}",
   "From the assistant": "De l’assistant",
@@ -412,6 +411,11 @@
   "Delete item": "Supprimer l’élément",
   "In notes": "Dans les notes",
   "Open": "Ouvrir",
+  "{count} more details": {
+    "one": "{count} autre détail",
+    "many": "{count} autres détails",
+    "other": "{count} autres détails"
+  },
   "No free PDF is known for this DOI.": "Aucun PDF gratuit n’est connu pour ce DOI.",
   "Looking for a free PDF…": "Recherche d’un PDF gratuit…",
   "Find a free PDF": "Trouver un PDF gratuit",
@@ -1090,6 +1094,8 @@
     "other": "{count} entrées"
   },
   "{shown} of {total} entries": "{shown} sur {total} entrées",
+  "No date": "Aucune date",
+  "Pick a day": "Choisir un jour",
   "Heading {level}": "Titre {level}",
   "Toggle": "Bloc dépliable",
   "Caption": "Légende",
