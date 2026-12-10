@@ -199,7 +199,10 @@ export interface BinderServer {
   ): Promise<BinderCheck[]>;
 }
 
-/** Where Binder in the browser shows an item: its binder's address, with the item. */
+/**
+ * Where Binder in the browser shows an item: its binder's page, with the item. The path names
+ * the page; the app places it on Binder's host (`pageAddress` in `@scholarkit/account-menu`).
+ */
 export const binderItemAddress = (link: BinderLink): string =>
   `/binder/projects/${encodeURIComponent(link.id)}${
     link.path ? `?${new URLSearchParams({ item: link.path }).toString()}` : ""
@@ -209,8 +212,8 @@ export const binderItemAddress = (link: BinderLink): string =>
 const BINDERS_FRESH_MS = 30_000;
 
 /**
- * The binders of the account the server is signed in to. `openPage`
- * opens one of the server's pages, `/binder/projects/…`, in the browser.
+ * The binders of the account the server is signed in to. `openPage` opens one of the pages
+ * named by its path, `/binder/projects/…`, in the browser, on the host that serves it.
  */
 export function accountBinderSource(
   server: BinderServer,

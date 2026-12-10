@@ -29,6 +29,12 @@ import { AccountMenu } from "./AccountMenu";
 import { People, useOthers } from "./People";
 import { AppLoading, HomeMark } from "@scholarkit/editor/components/AppShell";
 import { webAddresses } from "@/lib/web-address";
+import {
+  accountPage,
+  dashboardPage,
+  pageAddress,
+  signInPage,
+} from "@scholarkit/account-menu/addresses";
 import { t } from "@scholarkit/i18n";
 import { rich } from "@scholarkit/i18n/react";
 import { saveBeforeSwitch } from "@/lib/languages";
@@ -43,7 +49,7 @@ const server = new BinderServer(browserTransport);
 /** The account's usage for the account menu. */
 const loadUsage = () => server.usage();
 
-/** The app's addresses: a new binder at /binder/projects, one binder at /binder/projects/<id>. */
+/** The app's addresses on its own host: the list at /projects, one at /projects/<id>. */
 const ADDRESS = webAddresses(import.meta.env.BASE_URL);
 
 /** The avatar at the end of the header, as in the desktop app, without its syncing: here the account holds every binder. */
@@ -54,11 +60,11 @@ const accountMenu = (account: Account, place?: "settings") => (
     account={account}
     loadUsage={loadUsage}
     external={false}
-    onManage={() => window.location.assign("/account")}
-    onUpgrade={(path) => window.location.assign(path)}
+    onManage={() => window.location.assign(accountPage("/account"))}
+    onUpgrade={(path) => window.location.assign(accountPage(path))}
     onSignOut={async () => {
       await server.signOut();
-      window.location.assign("/sign-in");
+      window.location.assign(signInPage());
     }}
   />
 );
@@ -126,7 +132,7 @@ function NewBinder({ account }: { account: Account }) {
       mark={<Mark className="size-11" />}
       title={t("New binder")}
       corner={
-        <HomeMark href="/" label={t("Scholarkit home")}>
+        <HomeMark href={dashboardPage()} label={t("Scholarkit home")}>
           <Mark className="size-[22px]" />
         </HomeMark>
       }
@@ -134,7 +140,7 @@ function NewBinder({ account }: { account: Account }) {
       below={rich("Your binders are on <0>the Scholarkit home</0>.", [
         (text) => (
           <a
-            href="/"
+            href={dashboardPage()}
             className="text-foreground underline underline-offset-2 hover:no-underline"
           >
             {text}
@@ -252,7 +258,7 @@ function OpenBinder({ id, account }: { id: string; account: Account }) {
     return () => window.removeEventListener("beforeunload", onLeave);
   }, [store]);
 
-  // A citation's "Open in Binder" names the item: /binder/projects/<id>?item=<path>.
+  // A citation's "Open in Binder" names the item: binder.<domain>/projects/<id>?item=<path>.
   const [openItem] = useState(
     () => new URLSearchParams(window.location.search).get("item") ?? undefined,
   );
@@ -280,7 +286,7 @@ function OpenBinder({ id, account }: { id: string; account: Account }) {
   return (
     <>
       <App
-        onPlans={() => window.location.assign("/account#plan")}
+        onPlans={() => window.location.assign(accountPage("/account#plan"))}
         store={store}
         status={status}
         projectId={id}
@@ -307,7 +313,7 @@ function OpenBinder({ id, account }: { id: string; account: Account }) {
           project={info}
           me={account}
           onLeft={() => go(ADDRESS.list)}
-          openPlans={() => window.location.assign("/account#plan")}
+          openPlans={() => window.location.assign(accountPage("/account#plan"))}
           onClose={() => {
             setSharing(false);
             reload();
@@ -320,7 +326,7 @@ function OpenBinder({ id, account }: { id: string; account: Account }) {
 
 /**
  * Binder in the browser, on the Scholarkit server: a new binder at
- * /binder/projects, one binder at /binder/projects/<id>. Signed
+ * /projects, one binder at /projects/<id>. Signed
  * out, it goes to the server's sign-in page and comes back.
  */
 export function Web() {
@@ -330,11 +336,13 @@ export function Web() {
     setWorkLookup((kind, id) => server.lookUpWork(kind, id));
     setPaperSearch(
       (q) => server.searchPapers(q),
-      () => window.location.assign("/account#plan"),
+      () => window.location.assign(accountPage("/account#plan")),
     );
     // The browser app needs an account: the binders are there to cite from.
     setBinderSource(
-      accountBinderSource(server, (page) => window.open(page, "_blank", "noopener")),
+      accountBinderSource(server, (page) =>
+        window.open(pageAddress(page), "_blank", "noopener"),
+      ),
     );
     return () => {
       setWorkLookup(null);
@@ -363,8 +371,7 @@ export function Web() {
       (me) => {
         if (me) setAccount(me);
         else {
-          const back = window.location.pathname + window.location.search;
-          window.location.assign(`/sign-in?next=${encodeURIComponent(back)}`);
+          window.location.assign(signInPage(window.location.href));
         }
       },
       (error: unknown) => setProblem(messageOf(error)),
@@ -403,7 +410,7 @@ export function Web() {
 
   const id = ADDRESS.idIn(path);
   return (
-    <UpgradeProvider onUpgrade={(page) => window.location.assign(page)}>
+    <UpgradeProvider onUpgrade={(page) => window.location.assign(accountPage(page))}>
       <SupportProvider
         app="binder"
         account={account}

@@ -52,12 +52,12 @@ export function textLanguagesLabel(languages: string): string {
     : names.join(", ");
 }
 
-/** Where the app fetches the language files: the Scholarkit server, once per language. */
+/** Where the app fetches the language files: Binder in the browser serves them, once per language. */
 const LANGUAGE_FILES =
   (import.meta.env.VITE_TEXT_LANGUAGES_URL as string | undefined) ??
   (import.meta.env.MODE === "web"
     ? new URL(`${import.meta.env.BASE_URL}tessdata`, window.location.href).href
-    : "https://app.scholarkit.app/binder/tessdata");
+    : "https://binder.scholarkit.app/tessdata");
 
 /** A page with fewer characters than this has no text of its own. */
 const MIN_CHARACTERS = 20;

@@ -115,8 +115,8 @@ export async function servedBuild(url: string): Promise<string | null> {
 }
 
 /**
- * The watcher for a page served under `base` (`import.meta.env.BASE_URL`, such as `/cursive/`),
- * started. Null on a page without a build name: development builds and the desktop apps.
+ * The watcher for a page served under `base` (`import.meta.env.BASE_URL`: `/` on the app's
+ * own host), started. Null on a page without a build name: development builds and the desktop apps.
  */
 export function watchNewVersion(base: string): NewVersion | null {
   const current = pageBuild();

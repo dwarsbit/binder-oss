@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.17.0 (unreleased)
+
+- **In your browser**, Binder has its own address: [binder.scholarkit.app](https://binder.scholarkit.app), with each binder at binder.scholarkit.app/projects/… instead of app.scholarkit.app/binder/projects/…. Signing in and your account page are at account.scholarkit.app, and app.scholarkit.app lists everything you have in every app. Sign in once more after the move. After that, one sign-in covers every app.
+
 ## 0.16.0 (2026-12-09)
 
 - **Profile photos**: the people in a shared binder show with their photo in the header, in **Share** and next to **Added by**, once they add one on their account page. **Settings**, **Account** has a link to add or change yours.

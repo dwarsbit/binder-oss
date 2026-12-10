@@ -9,7 +9,7 @@ import { scrubEvent } from "@scholarkit/monitoring/scrub";
 export interface BrowserMonitoringOptions {
   /** The app's Sentry DSN. Unset or empty: nothing is loaded or sent. */
   dsn?: string;
-  /** The API's tunnel, e.g. https://app.scholarkit.app/api/monitoring. */
+  /** The API's tunnel, e.g. https://api.scholarkit.app/api/monitoring. */
   tunnel?: string;
   /** Tag on every event, e.g. account, website, polemic. */
   app: string;

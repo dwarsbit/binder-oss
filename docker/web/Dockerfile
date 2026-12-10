@@ -1,8 +1,8 @@
 # syntax=docker/dockerfile:1
 
-# Binder's browser build (pnpm build:web), served at /binder by Caddy.
+# Binder's browser build (pnpm build:web), served at the root of binder.<domain> by Caddy.
 # CI pushes this image to ghcr.io; the services' Compose stack runs it behind
-# its own Caddy, on the account app's origin. Build from the repository root:
+# its own Caddy, on the app's own host. Build from the repository root:
 #   docker build -f apps/binder/docker/web/Dockerfile .
 
 FROM node:26-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS build
@@ -70,6 +70,6 @@ RUN apk add --no-cache curl \
 
 FROM caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
 COPY apps/binder/docker/web/Caddyfile /etc/caddy/Caddyfile
-COPY --from=build /repo/apps/binder/dist-web /srv/binder
-COPY --from=tessdata /tessdata /srv/binder/tessdata
+COPY --from=build /repo/apps/binder/dist-web /srv
+COPY --from=tessdata /tessdata /srv/tessdata
 EXPOSE 80

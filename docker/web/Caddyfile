@@ -9,42 +9,35 @@
 	root * /srv
 	encode zstd gzip
 
-	# Scripts only from the app's own files: the page shares its origin with the signed-in
+	# Scripts only from the app's own files: the page is signed in to the
 	# account, so text from a binder must never run as script here.
 	header Content-Security-Policy "script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'"
 
 	# Tesseract's language files, for recognizing the text of scans. The desktop app and the
 	# demo fetch them from another origin.
-	handle /binder/tessdata/* {
+	handle /tessdata/* {
 		header Access-Control-Allow-Origin "*"
 		header Cache-Control "public, max-age=2592000"
 		file_server
 	}
 
 	# Vite puts a content hash in these file names.
-	handle /binder/assets/* {
+	handle /assets/* {
 		header Cache-Control "public, max-age=31536000, immutable"
 		file_server
 	}
 
 	# The build being served ("A new version is available"): never kept by a browser or the CDN.
-	handle /binder/version.json {
+	handle /version.json {
 		header Cache-Control "no-store"
 		file_server
 	}
 
-	# Every other path under /binder is the app (/binder/<id> opens a binder).
-	@app path /binder /binder/*
-	handle @app {
-		header Cache-Control "no-cache"
-		try_files {path} /binder/index.html
-		file_server
-	}
-
-	# Nothing else is served here: /api and the rest belong to the server's
-	# own proxy, and a request that reaches this container by mistake gets
-	# a 404 rather than the app's page.
+	# Every other path is the app: /projects is the list and /projects/<id> opens one. The
+	# server's own proxy sends /api to the API before anything reaches this container.
 	handle {
-		respond 404
+		header Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
 	}
 }

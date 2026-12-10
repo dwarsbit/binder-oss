@@ -26,8 +26,8 @@ const sourceMaps = sentryToken
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => ({
-  // The web build is served by the Scholarkit server under /binder.
-  base: mode === "web" ? "/binder/" : "/",
+  // The web build is served at the root of its own host (binder.scholarkit.app and the like).
+  base: "/",
   build: {
     outDir: mode === "web" ? "dist-web" : "dist",
     sourcemap: sentryToken ? "hidden" : false,

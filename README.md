@@ -110,7 +110,7 @@ the next update.
 pnpm install
 pnpm tauri dev    # the desktop app
 pnpm dev          # a demo in the browser, at http://localhost:1440
-pnpm dev:web      # the browser app as the server serves it, at /binder/
+pnpm dev:web      # the browser app as the server serves it, at the root of binder.<domain>
 ```
 
 `pnpm dev` keeps a sample binder in the browser's own storage.
