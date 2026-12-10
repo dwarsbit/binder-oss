@@ -11,6 +11,8 @@ import nl from "../../src/locales/nl.json";
 import {
   binderOf,
   DEFAULT_ORIGIN,
+  binderPage,
+  binderPages,
   getJSON,
   hlKey,
   LS,
@@ -27,7 +29,7 @@ import {
 /**
  * The background worker: the context menus and the popup's Save buttons, the
  * capture of a tab, and the delivery of clips to a Binder web tab, opening
- * one at /binder/projects/<id> when none is open. Clips wait in storage until the tab
+ * one at Binder's /projects/<id> when none is open. Clips wait in storage until the tab
  * says it is ready.
  *
  * This file is built as a classic script, so it runs as Chrome's service
@@ -189,7 +191,7 @@ async function save(mode: Mode, tabId?: number): Promise<SaveResult> {
     try {
       await chrome.action.openPopup();
     } catch {
-      await chrome.tabs.create({ url: `${origin}/binder/projects` });
+      await chrome.tabs.create({ url: binderPage(origin, "/projects") });
     }
     return { ok: false, error: "pick" };
   }
@@ -234,9 +236,9 @@ async function save(mode: Mode, tabId?: number): Promise<SaveResult> {
 async function deliver(origin: string) {
   const queue = await getJSON<ClipPayload[]>(LS.queue, []);
   if (!queue.length) return;
-  const open = await chrome.tabs.query({ url: `${origin}/binder/*` });
+  const open = await chrome.tabs.query({ url: binderPages(origin) });
   for (const clip of queue) {
-    const target = `${origin}/binder/projects/${clip.binder}`;
+    const target = binderPage(origin, `/projects/${encodeURIComponent(clip.binder)}`);
     const tab = open.find(
       (entry) => entry.id !== undefined && binderOf(entry.url ?? "") === clip.binder,
     );

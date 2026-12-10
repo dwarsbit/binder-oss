@@ -1,10 +1,10 @@
 import { startLanguage, t, type Catalog, type CatalogLoaders } from "@scholarkit/i18n";
-import { DEFAULT_ORIGIN, LS, setJSON, getJSON } from "./shared";
+import { binderPages, DEFAULT_ORIGIN, LS, setJSON, getJSON } from "./shared";
 
 /**
  * The options page: the address of the Scholarkit server the clips go to.
  * Another address than the default needs its own permission, which is asked
- * for here, and a content script registered for its /binder pages.
+ * for here, and a content script registered for its Binder pages.
  */
 
 const files = import.meta.glob<{ default: Catalog }>("../../src/locales/*.json");
@@ -27,7 +27,7 @@ const say = (text: string, error = false) => {
 async function registerContentScript(origin: string) {
   const registration = {
     id: "binder-web",
-    matches: [`${origin}/binder/*`],
+    matches: [binderPages(origin)],
     js: ["content.js"],
     runAt: "document_idle" as const,
     persistAcrossSessions: true,
@@ -66,7 +66,9 @@ async function main() {
     const origin = url.origin;
     void (async () => {
       if (origin !== DEFAULT_ORIGIN) {
-        const granted = await chrome.permissions.request({ origins: [`${origin}/*`] });
+        const granted = await chrome.permissions.request({
+          origins: [`${origin}/*`, binderPages(origin)],
+        });
         if (!granted) {
           say(
             t("The permission wasn't given, so clips can't reach that server."),

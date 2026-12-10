@@ -12,7 +12,7 @@ import {
 } from "./shared";
 
 /**
- * The content script on a Binder web page (/binder/…): relays clips from the
+ * The content script on a Binder web page (binder.scholarkit.app): relays clips from the
  * background worker to the app with window.postMessage, and answers capture
  * requests from it. On every other page it is the highlighter: select text,
  * pick a category, and the highlight is kept for when the page is saved.

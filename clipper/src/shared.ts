@@ -1,3 +1,4 @@
+import { pageAddress } from "@scholarkit/account-menu/addresses";
 import type { ClipHighlight, ClipPayload } from "@scholarkit/contracts";
 
 /**
@@ -7,7 +8,17 @@ import type { ClipHighlight, ClipPayload } from "@scholarkit/contracts";
  */
 
 /** Where the Scholarkit server the clips go to runs, unless the user sets another. */
-export const DEFAULT_ORIGIN = "https://app.scholarkit.app";
+export const DEFAULT_ORIGIN = "https://api.scholarkit.app";
+
+/**
+ * A page of Binder in the browser for the server at `origin`: on Scholarkit's own hosts Binder's
+ * host (https://binder.scholarkit.app/projects/<id>), on a server of one's own its /binder path.
+ */
+export const binderPage = (origin: string, path: string): string =>
+  pageAddress(`/binder${path}`, origin);
+
+/** The match pattern for every page of Binder in the browser for the server at `origin`. */
+export const binderPages = (origin: string): string => `${binderPage(origin, "/")}*`;
 
 /** Keys in chrome.storage.local. */
 export const LS = {
@@ -58,9 +69,19 @@ export interface CategoryLabel {
  * before the move, still counts: a server that hasn't moved yet uses it.
  */
 export function binderOf(url: string): string | null {
-  const found =
-    /\/binder\/projects\/([^/?#]+)/.exec(url) ??
-    /\/binder\/(?!projects(?:[/?#]|$))([^/?#]+)/.exec(url);
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return null;
+  }
+  // Binder on its own host (binder.scholarkit.app), or at /binder on a server of one's own.
+  const path = parsed.hostname.startsWith("binder.")
+    ? parsed.pathname
+    : parsed.pathname.startsWith("/binder/")
+      ? parsed.pathname.slice("/binder".length)
+      : null;
+  const found = path === null ? null : /^\/projects\/([^/]+)/.exec(path);
   return found ? decodeURIComponent(found[1]) : null;
 }
 

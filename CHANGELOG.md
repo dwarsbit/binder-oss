@@ -3,6 +3,7 @@
 ## 0.17.0 (unreleased)
 
 - **In your browser**, Binder has its own address: [binder.scholarkit.app](https://binder.scholarkit.app), with each binder at binder.scholarkit.app/projects/… instead of app.scholarkit.app/binder/projects/…. Signing in and your account page are at account.scholarkit.app, and app.scholarkit.app lists everything you have in every app. Sign in once more after the move. After that, one sign-in covers every app.
+- **The desktop app** signs in and syncs through api.scholarkit.app, and opens your account page at account.scholarkit.app. The Binder Clipper sends clips to Binder at binder.scholarkit.app.
 
 ## 0.16.0 (2026-12-09)
 

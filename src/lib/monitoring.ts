@@ -10,7 +10,7 @@ const dsn = import.meta.env.VITE_SENTRY_DSN;
 /** The browser build reports to its own server; the desktop app to the hosted one. */
 const tunnel =
   import.meta.env.VITE_SENTRY_TUNNEL ||
-  (isDesktop ? "https://app.scholarkit.app/api/monitoring" : "/api/monitoring");
+  (isDesktop ? "https://api.scholarkit.app/api/monitoring" : "/api/monitoring");
 const SETTING = "binder.error-reports";
 
 /** Whether this build can send error reports, and so shows the setting. */

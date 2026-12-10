@@ -22,7 +22,7 @@ const shared = {
   description: "Save pages and highlights from the web to your Binder.",
   version,
   permissions: ["storage", "scripting", "activeTab", "contextMenus"],
-  host_permissions: ["https://app.scholarkit.app/*"],
+  host_permissions: ["https://api.scholarkit.app/*", "https://binder.scholarkit.app/*"],
   optional_host_permissions: [
     "https://*/*",
     "http://localhost/*",
@@ -32,7 +32,7 @@ const shared = {
   options_page: "options.html",
   content_scripts: [
     {
-      matches: ["https://app.scholarkit.app/binder/*"],
+      matches: ["https://binder.scholarkit.app/*"],
       js: ["content.js"],
       run_at: "document_idle",
     },

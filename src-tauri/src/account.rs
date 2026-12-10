@@ -1,5 +1,5 @@
 //! The Scholarkit account: Binder signs in to the Scholarkit server
-//! (app.scholarkit.app) with the same account as Polemic and Cursive.
+//! (api.scholarkit.app) with the same account as Polemic and Cursive.
 //!
 //! Sign-in follows RFC 8252: the app listens on a random loopback port,
 //! opens the server's /desktop/authorize page in the browser with a
@@ -26,7 +26,7 @@ use base64::Engine;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-pub const DEFAULT_SERVER: &str = "https://app.scholarkit.app";
+pub const DEFAULT_SERVER: &str = "https://api.scholarkit.app";
 
 /// Long enough to create an account and confirm the email address on the way.
 const SIGN_IN_TIMEOUT: Duration = Duration::from_secs(15 * 60);
@@ -591,7 +591,7 @@ mod tests {
     #[test]
     fn builds_the_authorize_page_address() {
         let url = authorize_url(
-            "https://app.scholarkit.app",
+            "https://api.scholarkit.app",
             "abc",
             "http://127.0.0.1:5000/callback",
             "state123",
@@ -599,7 +599,7 @@ mod tests {
         );
         assert_eq!(
             url,
-            "https://app.scholarkit.app/desktop/authorize?code_challenge=abc&code_challenge_method=S256\
+            "https://api.scholarkit.app/desktop/authorize?code_challenge=abc&code_challenge_method=S256\
              &redirect_uri=http%3A%2F%2F127.0.0.1%3A5000%2Fcallback&state=state123&client=binder&prompt=create"
         );
     }

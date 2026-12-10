@@ -28,7 +28,7 @@ The package is MIT, as Polemic is, so Cursive and Binder (GPL-3.0) can use it to
    download and signature for each platform, and the changelog section as
    notes.
 2. The apps ask the Scholarkit server:
-   `https://app.scholarkit.app/api/updates/<app>/<os>/<arch>/<installer>/<version>`.
+   `https://api.scholarkit.app/api/updates/<app>/<os>/<arch>/<installer>/<version>`.
    The server reads `latest.json` of the app's latest release and answers
    with the new version for that platform, or with nothing (204) when the
    app is up to date. Setting `UPDATES_PAUSED` there holds a release back.
