@@ -6,6 +6,7 @@
 - **Settings**, **Search**: the text recognition row **Now** is called **Status**, and the language list is wide enough for every name.
 - **Settings** in the browser opens on **Appearance** now, instead of an empty **General** section.
 - **The status line** at the bottom says **Saved**, then fades after two seconds. What needs your attention stays, such as working offline.
+- **The upgrade dialog** lists Practice in Primer, our new app for practice and cards, among what Plus adds, in place of Quiz me.
 
 ## 0.18.0 (2026-12-11)
 

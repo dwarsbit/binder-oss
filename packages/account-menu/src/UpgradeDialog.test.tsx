@@ -41,18 +41,18 @@ const click = (element: HTMLElement) => act(async () => element.click());
 describe("UpgradeDialog", () => {
   it("names the feature, the plan and its monthly price first", async () => {
     await render({
-      feature: "Quiz me",
-      sentence: "Quiz me writes questions from your notes.",
-      highlight: "Quiz me in Outline, from your notes and readings",
-      replaces: "outline",
+      feature: "Practice",
+      sentence: "Practice asks from your notes.",
+      highlight: "Practice in Primer, from your notes and readings",
+      replaces: "study",
     });
     expect(dialog().open).toBe(true);
-    expect(text()).toContain("Get Quiz me and more with Plus");
-    expect(text()).toContain("Quiz me writes questions from your notes.");
+    expect(text()).toContain("Get Practice and more with Plus");
+    expect(text()).toContain("Practice asks from your notes.");
     expect(text()).toContain("€10 /month");
     const lines = [...dialog().querySelectorAll("li")].map((li) => li.textContent);
     expect(lines).toEqual([
-      "Quiz me in Outline, from your notes and readings",
+      "Practice in Primer, from your notes and readings",
       "The assistant on our model, in every app",
       "Paper search by title or author, in every app",
       "5 GB of storage",

@@ -2398,8 +2398,8 @@ export const assistantToolSpec = z.object({
 });
 export type AssistantToolSpec = z.infer<typeof assistantToolSpec>;
 
-/** Which app asks, for the usage counts. */
-export const assistantApp = scholarkitApp;
+/** Which app the model's tokens are counted for: an app with projects, or Primer's Practice. */
+export const assistantApp = z.enum([...scholarkitApp.options, "primer"]);
 export type AssistantApp = z.infer<typeof assistantApp>;
 
 /**
@@ -2410,7 +2410,7 @@ export type AssistantApp = z.infer<typeof assistantApp>;
  * 503 assistant_off (no model on this server), 502 model_unavailable.
  */
 export const assistantTurnRequest = z.object({
-  app: assistantApp,
+  app: scholarkitApp,
   /** The conversation, the system message first. */
   messages: z.array(assistantMessage).min(1).max(400),
   tools: z.array(assistantToolSpec).max(48).default([]),
@@ -2933,7 +2933,7 @@ export const outlineNotesReadResponse = z.object({
 export type OutlineNotesReadResponse = z.infer<typeof outlineNotesReadResponse>;
 export type NotesPage = OutlineNotesReadResponse["pages"][number];
 
-// Quiz me (Outline): questions written from the student's own material, the part of a lecture's
+// Practice (Primer, Quiz me in Outline before): questions written from the student's own material, the part of a lecture's
 // notes page in Cursive on the topic and the passages of their Binder readings about it, each
 // question with the passage it rests on (apps/api/src/outline-quiz.ts). Plus and Pro, in the
 // assistant's monthly share.
@@ -3056,7 +3056,7 @@ export const outlineQuizResponse = z.object({
 });
 export type OutlineQuizResponse = z.infer<typeof outlineQuizResponse>;
 
-// Quiz me's quiz master (Outline, Plus and Pro): our model writes the whole quiz up front, one tool
+// Practice's quiz master (Primer, Plus and Pro): our model writes the whole quiz up front, one tool
 // call a question, with the answers, a hint and the points a good answer makes. The server seals
 // that plan into a token, so the app gets only the questions; answers are checked by the server,
 // by code where it can and by a marking call for short answers and sketches
@@ -3481,3 +3481,215 @@ export type OutlineDegree = z.infer<typeof outlineDegree>;
 
 export const outlineDegreesResponse = z.object({ degrees: z.array(outlineDegree) });
 export type OutlineDegreesResponse = z.infer<typeof outlineDegreesResponse>;
+
+// ---------- Primer: cards, review and practice ----------
+//
+// Primer is the tutor app: practice and exam rehearsals (the quiz master, also under
+// /api/primer/quiz…), and cards reviewed with spaced repetition. Cards are kept in the account,
+// in decks; a deck may belong to a course of an Outline degree. Cards are free on every plan.
+
+/** The most cards one person keeps, over all their decks. */
+export const PRIMER_MOST_CARDS = 50_000;
+/** The most decks one person keeps. */
+export const PRIMER_MOST_DECKS = 500;
+
+/**
+ * How Primer schedules cards: ts-fsrs's DefaultScheduler with these options, on the server and in
+ * the apps' previews of the four buttons alike. Again sends a card back for 10 minutes.
+ */
+export const PRIMER_SCHEDULER = {
+  enableFuzz: false,
+  enableShortTerm: true,
+  learningSteps: ["1m", "10m"],
+  relearningSteps: ["10m"],
+  allowModelOverride: false,
+} as const;
+
+/** A deck: the cards of a course, or of anything else (a language's words). */
+export const primerDeck = z.object({
+  id: z.string(),
+  name: z.string(),
+  /** The Outline degree (its project id) and course file the deck is for, or null for neither. */
+  degree: z.string().nullable(),
+  course: z.string().nullable(),
+  /** Its cards, those reviewed before and due now, and those never reviewed (not suspended). */
+  cards: z.number().int().nonnegative(),
+  due: z.number().int().nonnegative(),
+  new: z.number().int().nonnegative(),
+  /** ISO 8601 */
+  createdAt: z.string(),
+});
+export type PrimerDeck = z.infer<typeof primerDeck>;
+
+export const primerDecksResponse = z.object({ decks: z.array(primerDeck) });
+export type PrimerDecksResponse = z.infer<typeof primerDecksResponse>;
+
+/** POST /api/primer/decks: a new deck. */
+export const primerDeckRequest = z.object({
+  name: z.string().trim().min(1).max(120),
+  degree: z.string().min(1).max(64).nullable().default(null),
+  course: z.string().trim().min(1).max(1024).nullable().default(null),
+});
+export type PrimerDeckRequest = z.input<typeof primerDeckRequest>;
+
+/** PATCH /api/primer/decks/:id: renames a deck. */
+export const primerDeckUpdate = z.object({ name: z.string().trim().min(1).max(120) });
+export type PrimerDeckUpdate = z.input<typeof primerDeckUpdate>;
+
+/** Where a card came from, as the card shows it. */
+export const primerCardSource = z.object({
+  kind: z.enum(["practice", "binder", "cursive", "written", "drafted", "anki"]),
+  /** As shown: "Your notes on Lecture 5", "Field (2018), p. 312". */
+  label: z.string().trim().max(300).default(""),
+  /** The words of the material it rests on. */
+  quote: z.string().trim().max(2000).default(""),
+  /** The Binder item or Cursive page it came from, to open it from the card. */
+  link: z
+    .object({
+      app: z.enum(["binder", "cursive"]),
+      project: z.string().min(1).max(64),
+      /** The item's or page's path in its project, as the apps open it: `items/Field 2018.md`. */
+      file: z.string().min(1).max(1024),
+      /** The page of a PDF, when it is one. */
+      page: z.number().int().positive().nullable().default(null),
+    })
+    .nullable()
+    .default(null),
+});
+export type PrimerCardSource = z.infer<typeof primerCardSource>;
+
+/** Where a card is in learning it. */
+export const primerCardState = z.enum(["new", "learning", "review", "relearning"]);
+export type PrimerCardState = z.infer<typeof primerCardState>;
+
+export const primerCard = z.object({
+  id: z.string(),
+  deck: z.string(),
+  /** Markdown, with $…$ for maths. */
+  front: z.string(),
+  back: z.string(),
+  /** The topic of the course it is on, by name, or null. */
+  topic: z.string().nullable(),
+  source: primerCardSource.nullable(),
+  state: primerCardState,
+  /** When it is next due, ISO 8601. */
+  due: z.string(),
+  reps: z.number().int().nonnegative(),
+  lapses: z.number().int().nonnegative(),
+  /** How long it is remembered for, in days: how well it is known. */
+  stability: z.number().nonnegative(),
+  /** ISO 8601, or null before its first review. */
+  lastReview: z.string().nullable(),
+  /** Left out of review until it is taken back. */
+  suspended: z.boolean(),
+  createdAt: z.string(),
+  /**
+   * The scheduler's whole card, as ts-fsrs keeps it (times as ISO strings), for the apps to show
+   * what each button would do; null before the first review.
+   */
+  memory: z.record(z.string(), z.unknown()).nullable(),
+});
+export type PrimerCard = z.infer<typeof primerCard>;
+
+/** A card to add. */
+export const primerCardInput = z.object({
+  front: z.string().trim().min(1).max(4000),
+  back: z.string().trim().max(8000).default(""),
+  topic: z.string().trim().min(1).max(200).nullable().default(null),
+  source: primerCardSource.nullable().default(null),
+});
+export type PrimerCardInput = z.input<typeof primerCardInput>;
+
+/** POST /api/primer/cards: adds cards to a deck. */
+export const primerCardsRequest = z.object({
+  deck: z.string().min(1).max(64),
+  cards: z.array(primerCardInput).min(1).max(1000),
+});
+export type PrimerCardsRequest = z.input<typeof primerCardsRequest>;
+
+/** GET /api/primer/cards: a deck's cards, or the cards due now over every deck. */
+export const primerCardsQuery = z.object({
+  deck: z.string().min(1).max(64).optional(),
+  /** "true": only the cards due now, new ones too, soonest first, without suspended ones. */
+  due: z.enum(["true", "false"]).default("false"),
+  limit: z.coerce.number().int().min(1).max(1000).default(500),
+  /** The id of the last card of the previous page. */
+  after: z.string().min(1).max(64).optional(),
+});
+export type PrimerCardsQuery = z.input<typeof primerCardsQuery>;
+
+export const primerCardsResponse = z.object({
+  cards: z.array(primerCard),
+  /** The `after` of the next page, or null on the last. */
+  next: z.string().nullable(),
+});
+export type PrimerCardsResponse = z.infer<typeof primerCardsResponse>;
+
+/** PATCH /api/primer/cards/:id: changes a card. */
+export const primerCardUpdate = z
+  .object({
+    front: z.string().trim().min(1).max(4000),
+    back: z.string().trim().max(8000),
+    topic: z.string().trim().min(1).max(200).nullable(),
+    deck: z.string().min(1).max(64),
+    suspended: z.boolean(),
+  })
+  .partial()
+  .refine((change) => Object.keys(change).length > 0, "Nothing to change.");
+export type PrimerCardUpdate = z.input<typeof primerCardUpdate>;
+
+/** How a review went: the four buttons. */
+export const primerRating = z.enum(["again", "hard", "good", "easy"]);
+export type PrimerRating = z.infer<typeof primerRating>;
+
+/**
+ * POST /api/primer/reviews: reviews done, oldest first. A phone sends what it did offline once
+ * it is back; a review older than its card's last one is skipped.
+ */
+export const primerReviewsRequest = z.object({
+  reviews: z
+    .array(
+      z.object({
+        card: z.string().min(1).max(64),
+        rating: primerRating,
+        /** When it was done, ISO 8601. */
+        at: z.iso.datetime({ offset: true }),
+      }),
+    )
+    .min(1)
+    .max(1000),
+});
+export type PrimerReviewsRequest = z.input<typeof primerReviewsRequest>;
+
+export const primerReviewsResponse = z.object({
+  /** The cards as they are after the reviews. */
+  cards: z.array(primerCard),
+  /** Reviews left out: of a card that is gone, or older than its last review. */
+  skipped: z.number().int().nonnegative(),
+});
+export type PrimerReviewsResponse = z.infer<typeof primerReviewsResponse>;
+
+/** GET /api/primer/stats: the last days of review, in the person's time zone. */
+export const primerStatsQuery = z.object({
+  days: z.coerce.number().int().min(1).max(90).default(7),
+  timeZone: z.string().min(1).max(64).default("UTC"),
+});
+export type PrimerStatsQuery = z.input<typeof primerStatsQuery>;
+
+export const primerStatsResponse = z.object({
+  /** One per day, oldest first, today last. */
+  days: z.array(
+    z.object({
+      /** YYYY-MM-DD */
+      day: z.string(),
+      reviewed: z.number().int().nonnegative(),
+      /** Reviews not answered with Again. */
+      remembered: z.number().int().nonnegative(),
+    }),
+  ),
+  /** Over every deck, now. */
+  due: z.number().int().nonnegative(),
+  new: z.number().int().nonnegative(),
+  cards: z.number().int().nonnegative(),
+});
+export type PrimerStatsResponse = z.infer<typeof primerStatsResponse>;

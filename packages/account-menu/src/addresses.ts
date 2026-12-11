@@ -18,12 +18,13 @@ export const WEB_HOSTS = [
   "binder",
   "outline",
   "mumble",
+  "primer",
 ] as const;
 
 export type WebHost = (typeof WEB_HOSTS)[number];
 
 /** The apps among them, each serving its projects at /projects/<id>. */
-export type WebApp = "polemic" | "cursive" | "binder" | "outline" | "mumble";
+export type WebApp = "polemic" | "cursive" | "binder" | "outline" | "mumble" | "primer";
 
 const isWebHost = (label: string): label is WebHost =>
   (WEB_HOSTS as readonly string[]).includes(label);
@@ -83,6 +84,7 @@ const APP_NAMES: readonly string[] = [
   "binder",
   "outline",
   "mumble",
+  "primer",
 ];
 
 /**

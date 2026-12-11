@@ -17,7 +17,7 @@ export const PRICING_URL = "https://scholarkit.app/pricing";
 /** A line of what the plan adds; id names it, so a feature's own line can take its place. */
 export type PlanLineId =
   | "assistant"
-  | "outline"
+  | "study"
   | "papers"
   | "plus-storage"
   | "sharing"
@@ -30,8 +30,8 @@ export const PLAN_LINES: Record<PaidPlan, { id: PlanLineId; text: string }[]> = 
   plus: [
     { id: "assistant", text: msg("The assistant on our model, in every app") },
     {
-      id: "outline",
-      text: msg("Quiz me, syllabus import and drafted plans in Outline"),
+      id: "study",
+      text: msg("Practice in Primer, syllabus import and drafted plans in Outline"),
     },
     { id: "papers", text: msg("Paper search by title or author, in every app") },
     { id: "plus-storage", text: msg("5 GB of storage") },
@@ -47,11 +47,11 @@ export const PLAN_LINES: Record<PaidPlan, { id: PlanLineId; text: string }[]> = 
 export interface UpgradeDialogProps {
   /** The plan to offer: the cheapest one with the feature. */
   plan: PaidPlan;
-  /** The feature that needs the plan, as a pill and in the title: "Quiz me". Left out from the account menu. */
+  /** The feature that needs the plan, as a pill and in the title: "Practice". Left out from the account menu. */
   feature?: string;
   /** One sentence on what the feature does; without one, what the plan adds. */
   sentence?: string;
-  /** The feature in a few words, as the first line, marked: "Quiz me in Outline, from your notes and readings". */
+  /** The feature in a few words, as the first line, marked: "Practice in Primer, from your notes and readings". */
   highlight?: string;
   /** The plan's line the highlight stands in for, so it isn't listed twice. */
   replaces?: PlanLineId;
