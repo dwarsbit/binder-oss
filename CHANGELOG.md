@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.18.1 (unreleased)
+## 0.18.1 (2026-12-11)
 
 - **Share** now sits before **Ask** in the header, as in Cursive and Polemic, with Ask next to your avatar. The header buttons on topic pages are the same size as everywhere else.
 - **Settings**, **Search**: the text recognition row **Now** is called **Status**, and the language list is wide enough for every name.
