@@ -8,6 +8,8 @@
 import {
   assistantOffer,
   moreAssistantOffer,
+  PLAN_CREDITS,
+  useBuyCredits,
   useUpgrade,
 } from "@scholarkit/account-menu";
 import { formatNumber, t, tn } from "@scholarkit/i18n";
@@ -158,13 +160,16 @@ export function AssistantTurn<A>({
         </p>
       )}
       {entry.status === "failed" && entry.error instanceof AssistantError && (
-        <AssistantPlans
-          pro={entry.error.code === "used_up"}
-          shown={
-            entry.error.code === "plus_needed" ||
-            (entry.error.code === "used_up" && plan === "plus")
-          }
-        />
+        <div className="assistant-actions">
+          {entry.error.code === "used_up" && <BuyCredits />}
+          <AssistantPlans
+            pro={entry.error.code === "used_up"}
+            shown={
+              entry.error.code === "plus_needed" ||
+              (entry.error.code === "used_up" && plan === "plus")
+            }
+          />
+        </div>
       )}
     </div>
   );
@@ -257,6 +262,22 @@ export function AssistantPlans({
   );
 }
 
+/** Buy extra AI credits once this month's are used: opens the account page. */
+export function BuyCredits() {
+  const buy = useBuyCredits();
+  if (!buy) return null;
+  return (
+    <button
+      type="button"
+      className="assistant-button"
+      data-variant="primary"
+      onClick={buy}
+    >
+      {t("Buy credits")}
+    </button>
+  );
+}
+
 /** Ready-made questions under an answer or in an empty panel. */
 export function Suggestions({
   items,
@@ -281,9 +302,15 @@ export function Suggestions({
   );
 }
 
-/** Where the answers come from, and on our model how much of the month is used. */
+/** Where the answers come from, and on our model what is left of the month's AI credits. */
 export type UsageSource =
-  | { kind: "ours"; plan: "plus" | "pro"; usedPercent: number }
+  | {
+      kind: "ours";
+      plan: "plus" | "pro";
+      usedPercent: number;
+      /** Bought credits left, when the app knows them. */
+      extra?: number;
+    }
   | { kind: "own-key"; provider: string }
   | { kind: "local"; model: string };
 
@@ -292,16 +319,29 @@ export function UsageLine({ source }: { source: UsageSource }) {
     source.kind === "ours"
       ? Math.min(100, Math.max(0, Math.round(source.usedPercent)))
       : 0;
+  const perMonth = source.kind === "ours" ? PLAN_CREDITS[source.plan] : 0;
+  // What is left, rounded down to one decimal, as the account menu shows it.
+  const left = Math.floor(((perMonth * (100 - percent)) / 100) * 10 + 1e-9) / 10;
+  const extra = source.kind === "ours" ? (source.extra ?? 0) : 0;
   return (
     <div className="assistant-usage">
       {source.kind === "ours" ? (
         <>
           <span>{source.plan === "pro" ? "Pro" : "Plus"}</span>
-          <span className="assistant-meter" data-full={percent >= 100 || undefined}>
-            <i style={{ width: `${percent}%` }} />
+          <span className="assistant-meter" data-full={left <= 0 || undefined}>
+            <i style={{ width: `${100 - percent}%` }} />
           </span>
           <span>
-            {t("{percent}% used this month", { percent: formatNumber(percent) })}
+            {tn(
+              perMonth,
+              "{left} of {count} credit left",
+              "{left} of {count} credits left",
+              {
+                left: formatNumber(left, { maximumFractionDigits: 1 }),
+              },
+            )}
+            {extra > 0 &&
+              ` · ${t("{count} extra", { count: formatNumber(extra, { maximumFractionDigits: 1 }) })}`}
           </span>
         </>
       ) : source.kind === "own-key" ? (

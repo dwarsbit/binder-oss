@@ -10,6 +10,7 @@ export {
 } from "./AccountMenu";
 export {
   formatBytes,
+  formatCredits,
   initialsOf,
   planName,
   upgradeFrom,
@@ -17,8 +18,12 @@ export {
   type MenuTranslator,
 } from "./format";
 export {
+  CREDIT_EXAMPLES,
+  CREDIT_PRICE,
+  CREDITS_PATH,
   euros,
   planPath,
+  PLAN_CREDITS,
   PLAN_PRICES,
   readPlanChoice,
   type PaidPlan,
@@ -35,6 +40,7 @@ export {
 } from "./UpgradeDialog";
 export {
   UpgradeProvider,
+  useBuyCredits,
   useUpgrade,
   useAccountPlan,
   type UpgradeOffer,

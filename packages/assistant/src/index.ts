@@ -101,4 +101,5 @@ export type {
   SendTurn,
   ToolCall,
   ToolSpec,
+  TurnOptions,
 } from "./types";

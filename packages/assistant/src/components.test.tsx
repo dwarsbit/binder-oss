@@ -151,7 +151,7 @@ describe("ConversationView", () => {
     expect(host!.querySelector("code")?.textContent).toBe("\\toprule");
     expect(host!.textContent).toContain("card diff");
     expect(host!.querySelector("[role=alert]")?.textContent).toContain(
-      "this month's assistant",
+      "this month's AI credits",
     );
   });
 
@@ -201,7 +201,7 @@ describe("the panel", () => {
     expect(onMode).toHaveBeenCalledWith("writing");
     act(() => button("Close").click());
     expect(onClose).toHaveBeenCalled();
-    expect(host!.textContent).toContain("34% used this month");
+    expect(host!.textContent).toContain("0.6 of 1 credit left");
     expect(host!.textContent).toContain("Not used for training");
   });
 

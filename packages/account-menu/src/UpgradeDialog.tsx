@@ -20,6 +20,7 @@ export type PlanLineId =
   | "study"
   | "papers"
   | "plus-storage"
+  | "plus-sharing"
   | "sharing"
   | "more-assistant"
   | "learners"
@@ -34,11 +35,12 @@ export const PLAN_LINES: Record<PaidPlan, { id: PlanLineId; text: string }[]> = 
       text: msg("Practice in Primer, syllabus import and drafted plans in Outline"),
     },
     { id: "papers", text: msg("Paper search by title or author, in every app") },
+    { id: "plus-sharing", text: msg("Share a project with up to 2 people") },
     { id: "plus-storage", text: msg("5 GB of storage") },
   ],
   pro: [
-    { id: "sharing", text: msg("Share projects with others") },
-    { id: "more-assistant", text: msg("4× more use of the assistant than Plus") },
+    { id: "sharing", text: msg("Share projects with no limit on people") },
+    { id: "more-assistant", text: msg("3 AI credits a month, for every app") },
     { id: "learners", text: msg("Learner accounts and grading on Cursive sites") },
     { id: "pro-storage", text: msg("25 GB of storage") },
   ],

@@ -2,13 +2,14 @@ import { formatNumber, t as activeT, tn as activeTn } from "@scholarkit/i18n";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
   formatBytes,
+  formatCredits,
   initialsOf,
   planName,
   upgradeFrom,
   type AccountUsage,
   type MenuTranslator,
 } from "./format";
-import { planPath } from "./plans";
+import { CREDITS_PATH, planPath } from "./plans";
 import { SupportIcon, useContactSupport } from "./ContactSupport";
 import { UpgradeDialog } from "./UpgradeDialog";
 
@@ -47,7 +48,8 @@ export interface AccountMenuProps {
   external?: boolean;
   /**
    * Opens the account page at this path: the plan card, with what was picked in the upgrade
-   * dialog that the Upgrade row opens. Without it there is no Upgrade row.
+   * dialog that the Upgrade row opens, or the AI card to buy credits. Without it there are no
+   * Upgrade and Buy credits rows.
    */
   onUpgrade?: (path: string) => void;
   /** Opens a web address in the browser, such as the pricing page; the desktop apps pass theirs. */
@@ -97,6 +99,14 @@ const ExternalIcon = () => (
     <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
   </svg>
 );
+const CreditsIcon = () => (
+  <svg {...ICON}>
+    <circle cx="12" cy="12" r="10" />
+    <path d="M8 12h8" />
+    <path d="M12 8v8" />
+  </svg>
+);
+
 const UpgradeIcon = () => (
   <svg {...ICON}>
     <circle cx="12" cy="12" r="10" />
@@ -205,14 +215,52 @@ export function UsageMeters({
         full={compile.usedPercent >= 100}
         note={t("More from midnight UTC")}
       />
-      {assistant && (
-        <Meter
-          label={t("Assistant this month")}
-          value={t("{percent}% used", { percent: assistant.usedPercent })}
-          share={assistant.usedPercent / 100}
-          full={assistant.usedPercent >= 100}
-          note={t("More from the first of the month")}
-        />
+      {assistant?.credits ? (
+        <>
+          <Meter
+            label={t("AI this month")}
+            value={tn(
+              assistant.credits.perMonth,
+              "{left} of {count} credit left",
+              "{left} of {count} credits left",
+              { left: formatCredits(assistant.credits.monthLeft, translator) },
+            )}
+            share={
+              assistant.credits.perMonth > 0
+                ? assistant.credits.monthLeft / assistant.credits.perMonth
+                : 0
+            }
+            full={assistant.credits.monthLeft <= 0}
+            note={
+              assistant.credits.extra > 0
+                ? undefined
+                : t("New credits on the first of the month")
+            }
+          />
+          {assistant.credits.extra > 0 && (
+            <Meter
+              label={t("Extra credits")}
+              value={t("{count} left", {
+                count: formatCredits(assistant.credits.extra, translator),
+              })}
+              share={Math.min(
+                1,
+                assistant.credits.extra / (assistant.credits.perMonth || 1),
+              )}
+              full={false}
+            />
+          )}
+        </>
+      ) : (
+        assistant && (
+          <Meter
+            label={t("Assistant this month")}
+            value={t("{percent}% used", { percent: assistant.usedPercent })}
+            share={assistant.usedPercent / 100}
+            full={assistant.usedPercent >= 100}
+            note={t("More from the first of the month")}
+          />
+        )
       )}
       <p className="account-menu-note">
         {reviewLinks.limit === null
@@ -240,6 +288,8 @@ interface CardBodyProps {
   run: (work: () => Promise<void> | void) => Promise<void>;
   upgrade: "plus" | "pro" | null;
   onUpgrade: () => void;
+  /** Opens the account page to buy extra AI credits; no row without it. */
+  onBuyCredits?: () => void;
   onManage: () => void;
   onSignOut: () => Promise<void> | void;
   /** Opens Contact support; there is no row without it (outside a SupportProvider). */
@@ -265,6 +315,7 @@ function CardBody({
   run,
   upgrade,
   onUpgrade,
+  onBuyCredits,
   onManage,
   onSignOut,
   onSupport,
@@ -274,6 +325,11 @@ function CardBody({
   onChangePhoto,
 }: CardBodyProps) {
   const { t } = translator;
+  // Extra credits come with Plus and Pro, where the server sells them.
+  const buyCredits =
+    onBuyCredits && usage?.creditsForSale && (plan === "plus" || plan === "pro")
+      ? onBuyCredits
+      : null;
   return (
     <>
       <div className="account-menu-who">
@@ -331,9 +387,21 @@ function CardBody({
           {problem}
         </p>
       )}
+      {(upgrade || buyCredits) && <div className="account-menu-sep" />}
+      {buyCredits && (
+        <button
+          type="button"
+          role={itemRole}
+          className="account-menu-item"
+          onClick={buyCredits}
+        >
+          <CreditsIcon />
+          <span className="account-menu-grow">{t("Buy credits")}</span>
+          {external && <ExternalIcon />}
+        </button>
+      )}
       {upgrade && (
         <>
-          <div className="account-menu-sep" />
           <button
             type="button"
             role={itemRole}
@@ -532,6 +600,14 @@ export function AccountMenu({
               else onUpgrade?.(planPath());
               setOpen(false);
             }}
+            onBuyCredits={
+              onUpgrade
+                ? () => {
+                    onUpgrade(CREDITS_PATH);
+                    setOpen(false);
+                  }
+                : undefined
+            }
             onManage={() => {
               onManage();
               setOpen(false);
@@ -636,6 +712,7 @@ export function AccountCard({
         run={run}
         upgrade={upgrade}
         onUpgrade={() => (upgradeDialog ? setOffer(upgrade) : onUpgrade?.(planPath()))}
+        onBuyCredits={onUpgrade ? () => onUpgrade(CREDITS_PATH) : undefined}
         onManage={onManage}
         onChangePhoto={onManage}
         onSignOut={onSignOut}

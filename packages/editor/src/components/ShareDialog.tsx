@@ -148,10 +148,15 @@ export function ShareDialog({
 }) {
   const owner = project.role === "owner";
   const upgrade = useUpgrade();
-  const seePlans = upgrade
-    ? () => upgrade(sharingOffer({ binder: shared === "binder" }))
-    : openPlans;
   const [people, setPeople] = useState<People | null>(null);
+  // A plan that allows some people is Plus: the next step is Pro.
+  const onPlus = (people?.people?.limit ?? 0) > 0;
+  const seePlans = upgrade
+    ? () =>
+        upgrade(
+          sharingOffer({ binder: shared === "binder", plan: onPlus ? "plus" : null }),
+        )
+    : openPlans;
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<ShareRole>("editor");
   const [busy, setBusy] = useState<string | null>(null);
@@ -209,7 +214,7 @@ export function ShareDialog({
     }
   };
 
-  // On Free the owner can't invite anyone new; the people already in the project stay.
+  // On Free, or on Plus once 2 people are in, the owner can't invite anyone new; the people already in stay.
   const locked = owner && people?.canInvite === false;
   const mine = people?.members.find((member) => member.userId === me.id);
   const others = people?.members.filter((member) => member.userId !== me.id) ?? [];
@@ -246,17 +251,40 @@ export function ShareDialog({
         >
           <Sparkles className="mt-px size-3.5 flex-none" aria-hidden />
           <span>
-            {people.members.length > 0
-              ? shared === "binder"
-                ? t(
-                    "The people in this binder keep their access. To invite someone new, move to Pro.",
-                  )
-                : t(
-                    "The people in this project keep their access. To invite someone new, move to Pro.",
-                  )
-              : t(
-                  "Sharing comes with Pro. The people you invite can be on any plan.",
-                )}{" "}
+            {onPlus && people.people ? (
+              <>
+                <span className="font-medium">
+                  {t("{count} of {limit} people", {
+                    count: people.people.count,
+                    limit: people.people.limit ?? 0,
+                  })}
+                </span>
+                {". "}
+                {shared === "binder"
+                  ? t(
+                      "Plus shares a binder with up to {limit} people, invites included. Pro has no limit.",
+                      { limit: people.people.limit ?? 0 },
+                    )
+                  : t(
+                      "Plus shares a project with up to {limit} people, invites included. Pro has no limit.",
+                      { limit: people.people.limit ?? 0 },
+                    )}
+              </>
+            ) : people.members.length > 0 ? (
+              shared === "binder" ? (
+                t(
+                  "The people in this binder keep their access. To invite someone new, move to Plus or Pro.",
+                )
+              ) : (
+                t(
+                  "The people in this project keep their access. To invite someone new, move to Plus or Pro.",
+                )
+              )
+            ) : (
+              t(
+                "Sharing comes with Plus and Pro. The people you invite can be on any plan.",
+              )
+            )}{" "}
             {seePlans && (
               <span className="font-medium underline-offset-2 hover:underline">
                 {t("See plans")}
@@ -264,6 +292,15 @@ export function ShareDialog({
             )}
           </span>
         </button>
+      )}
+
+      {owner && !locked && onPlus && people?.people && (
+        <p className="mt-3 text-xs text-muted-foreground">
+          {t("{count} of {limit} people, invites included", {
+            count: people.people.count,
+            limit: people.people.limit ?? 0,
+          })}
+        </p>
       )}
 
       {owner && (

@@ -183,11 +183,16 @@ function replyOf(message: unknown): AssistantReply {
 
 /** A `SendTurn` on our server, for one app. */
 export function serverTurn(options: ServerOptions): SendTurn {
-  return async (messages, tools, onText, signal) => {
+  return async (messages, tools, onText, signal, turn) => {
     const res = await request(options, "/api/assistant/turn", {
       method: "POST",
       headers: { "content-type": "application/json", accept: "text/event-stream" },
-      body: JSON.stringify({ app: options.app, messages, tools }),
+      body: JSON.stringify({
+        app: options.app,
+        messages,
+        tools,
+        ...(turn?.small ? { size: "small" } : {}),
+      }),
       signal,
     });
     if (!res.ok || !res.body) throw await errorOf(res);
@@ -225,7 +230,7 @@ export function errorMessage(error: unknown): string {
       );
     case "used_up":
       return t(
-        "You've used all of this month's assistant on your plan. It starts again on the 1st, or add your own key in the settings.",
+        "You've used this month's AI credits. You get new ones on the 1st, or buy extra credits to keep going. Or use your own AI provider in the settings.",
       );
     case "rate_limited":
       return t("Too many questions at once. Wait a moment.");

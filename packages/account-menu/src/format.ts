@@ -12,8 +12,25 @@ export interface AccountUsage {
   compile: { usedPercent: number; resetsAt?: string };
   /** limit is null: unlimited. */
   reviewLinks: { count: number; limit: number | null };
-  /** The share of this month's assistant on Scholarkit's model used; null or left out on Free. */
-  assistant?: { usedPercent: number; resetsAt?: string } | null;
+  /**
+   * This month's AI on Scholarkit's models, null or left out on Free: the share used, and in
+   * credits (left out by servers from before them).
+   */
+  assistant?: {
+    usedPercent: number;
+    resetsAt?: string;
+    credits?: { perMonth: number; monthLeft: number; extra: number };
+  } | null;
+  /** Whether extra AI credits can be bought on the server. */
+  creditsForSale?: boolean;
+}
+
+/** Credits with at most one decimal: "0.4", "2". */
+export function formatCredits(
+  credits: number,
+  { formatNumber }: Pick<MenuTranslator, "formatNumber">,
+): string {
+  return formatNumber(credits, { maximumFractionDigits: 1 });
 }
 
 /** The plan to upgrade to from this one; null on Pro, on a plan this version doesn't know, and without one. */

@@ -72,7 +72,9 @@ describe("UpgradeProvider", () => {
     );
     expect(host!.querySelector("[data-plan]")?.getAttribute("data-plan")).toBe("plus");
     await click(button("See plans"));
-    expect(host!.querySelector("dialog")?.textContent).toContain("Pro has 4× more");
+    expect(host!.querySelector("dialog")?.textContent).toContain(
+      "Pro has 3 credits a month",
+    );
   });
 
   it("closes without going anywhere", async () => {

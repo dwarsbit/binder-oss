@@ -49,24 +49,24 @@ describe("UpgradeDialog", () => {
     expect(dialog().open).toBe(true);
     expect(text()).toContain("Get Practice and more with Plus");
     expect(text()).toContain("Practice asks from your notes.");
-    expect(text()).toContain("€10 /month");
+    expect(text()).toContain("€12 /month");
     const lines = [...dialog().querySelectorAll("li")].map((li) => li.textContent);
     expect(lines).toEqual([
       "Practice in Primer, from your notes and readings",
       "The assistant on our model, in every app",
       "Paper search by title or author, in every app",
-      "5 GB of storage",
+      "Share a project with up to 2 people",
     ]);
   });
 
   it("chooses yearly and the student price on Plus", async () => {
     const props = await render();
     await click(button("Yearly · 2 months free"));
-    expect(text()).toContain("€99 /year");
+    expect(text()).toContain("€119 /year");
     const student = dialog().querySelector<HTMLInputElement>('input[type="checkbox"]')!;
-    expect(student.parentElement?.textContent).toBe("I'm a student: €49 a year");
+    expect(student.parentElement?.textContent).toBe("I'm a student: €59 a year");
     await click(student);
-    expect(text()).toContain("€49 /year");
+    expect(text()).toContain("€59 /year");
     await click(button("Get Plus"));
     expect(props.onChoose).toHaveBeenCalledWith({
       plan: "plus",
@@ -78,7 +78,7 @@ describe("UpgradeDialog", () => {
   it("has no student price on Pro", async () => {
     const props = await render({ plan: "pro" });
     expect(text()).toContain("Get more with Pro");
-    expect(text()).toContain("€25 /month");
+    expect(text()).toContain("€29 /month");
     expect(dialog().querySelector('input[type="checkbox"]')).toBeNull();
     await click(button("Get Pro"));
     expect(props.onChoose).toHaveBeenCalledWith({

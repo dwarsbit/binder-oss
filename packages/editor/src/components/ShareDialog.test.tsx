@@ -214,6 +214,70 @@ describe("ShareDialog", () => {
     expect(openPlans).toHaveBeenCalledOnce();
   });
 
+  it("shows 2 of 2 people on Plus, and the count while there is room", async () => {
+    const member = {
+      userId: sara.id,
+      name: sara.name,
+      email: sara.email,
+      role: "editor" as const,
+      addedAt: "2026-11-20T10:00:00.000Z",
+    };
+    const invite = {
+      id: "i1",
+      email: "jan@example.edu",
+      role: "viewer" as const,
+      createdAt: "2026-11-20T10:00:00.000Z",
+      expiresAt: "2026-12-04T10:00:00.000Z",
+    };
+    const full = fakeServer({
+      members: [member],
+      invites: [invite],
+      canInvite: false,
+      people: { count: 2, limit: 2 },
+    });
+    await show(
+      <ShareDialog
+        shared="project"
+        server={full as unknown as ShareServer}
+        project={project("owner")}
+        me={owner}
+        onLeft={() => {}}
+        openPlans={() => {}}
+        onClose={() => {}}
+      />,
+    );
+    expect(text()).toContain("2 of 2 people");
+    expect(text()).toContain(
+      "Plus shares a project with up to 2 people, invites included.",
+    );
+    expect(button("Invite").disabled).toBe(true);
+    act(() => root!.unmount());
+    host!.remove();
+    root = null;
+
+    const room = fakeServer({
+      members: [member],
+      invites: [],
+      canInvite: true,
+      people: { count: 1, limit: 2 },
+    });
+    await show(
+      <ShareDialog
+        shared="project"
+        server={room as unknown as ShareServer}
+        project={project("owner")}
+        me={owner}
+        onLeft={() => {}}
+        openPlans={() => {}}
+        onClose={() => {}}
+      />,
+    );
+    expect(text()).toContain("1 of 2 people, invites included");
+    expect(host!.querySelector<HTMLInputElement>('input[type="email"]')!.disabled).toBe(
+      false,
+    );
+  });
+
   it("speaks of a binder in Binder, and lets a reader leave it", async () => {
     const server = fakeServer({
       members: [

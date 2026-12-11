@@ -13,15 +13,15 @@ export const assistantOffer = (): UpgradeOffer => ({
   ),
 });
 
-/** More of the assistant, when Plus used this month's share. */
+/** More AI, when Plus used this month's credit. */
 export const moreAssistantOffer = (): UpgradeOffer => ({
   plan: "pro",
-  feature: t("Assistant"),
-  title: t("Pro has 4× more"),
+  feature: t("AI credits"),
+  title: t("Pro has 3 credits a month"),
   sentence: t(
-    "You've used all of this month's assistant on Plus. Pro has four times as much, or wait until the 1st.",
+    "You've used this month's AI credit on Plus. Pro has three a month, or buy extra credits and keep going.",
   ),
-  highlight: t("4× more use of the assistant than Plus"),
+  highlight: t("3 AI credits a month, for every app"),
   replaces: "more-assistant",
 });
 
@@ -36,21 +36,43 @@ export const memoryOffer = (): UpgradeOffer => ({
   highlight: t("Assistant memory, in every app"),
 });
 
-/** Sharing a project, from Free or Plus. */
-export const sharingOffer = ({ binder = false } = {}): UpgradeOffer => ({
-  plan: "pro",
-  feature: t("Sharing"),
-  title: t("Get sharing and more with Pro"),
-  sentence: binder
-    ? t(
-        "Invite people to work in this binder with you, each with their own account. They can be on any plan.",
-      )
-    : t(
-        "Invite people to work in this project with you, each with their own account. They can be on any plan.",
-      ),
-  highlight: t("Share projects with others"),
-  replaces: "sharing",
-});
+/**
+ * Sharing a project: from Free, Plus shares with up to 2 people; from Plus, once a project has
+ * them, Pro has no limit.
+ */
+export const sharingOffer = ({
+  binder = false,
+  plan = null,
+}: { binder?: boolean; plan?: string | null } = {}): UpgradeOffer =>
+  plan === "plus"
+    ? {
+        plan: "pro",
+        feature: t("Sharing"),
+        title: t("Share with more people with Pro"),
+        sentence: binder
+          ? t(
+              "Plus shares a binder with up to 2 people. With Pro, invite as many as you like. They can be on any plan.",
+            )
+          : t(
+              "Plus shares a project with up to 2 people. With Pro, invite as many as you like. They can be on any plan.",
+            ),
+        highlight: t("Share projects with no limit on people"),
+        replaces: "sharing",
+      }
+    : {
+        plan: "plus",
+        feature: t("Sharing"),
+        title: t("Get sharing and more with Plus"),
+        sentence: binder
+          ? t(
+              "Invite people to work in this binder with you, each with their own account. They can be on any plan.",
+            )
+          : t(
+              "Invite people to work in this project with you, each with their own account. They can be on any plan.",
+            ),
+        highlight: t("Share a project with up to 2 people"),
+        replaces: "plus-sharing",
+      };
 
 /** Finding papers by title or author, from Free. */
 export const paperSearchOffer = (): UpgradeOffer => ({

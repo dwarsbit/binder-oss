@@ -31,7 +31,17 @@ export interface Usage {
   /** limit is null: unlimited. */
   reviewLinks: { count: number; limit: number | null };
   /** The share of the month's assistant use on our model, 0 to 100; null on Free. Older servers leave it out. */
-  assistant?: { usedPercent: number; resetsAt: string } | null;
+  assistant?: {
+    usedPercent: number;
+    resetsAt: string;
+    /** AI credits: this month's, what is left of them, and extra credits bought. Older servers leave it out. */
+    credits?: {
+      perMonth: number;
+      monthLeft: number;
+      extra: number;
+      extraEndsAt?: string | null;
+    };
+  } | null;
 }
 
 /**
@@ -107,8 +117,13 @@ export interface Invite {
 export interface People {
   members: Member[];
   invites: Invite[];
-  /** For the owner: whether their plan lets them invite people (Pro). Missing: yes. */
+  /** For the owner: whether their plan lets them invite someone else. Missing: yes. */
   canInvite?: boolean;
+  /**
+   * For the owner: members and open invites together, and how many the plan allows (0 on Free,
+   * 2 on Plus, null: no limit). Missing from older servers.
+   */
+  people?: { count: number; limit: number | null };
 }
 
 /** An answer the server gave that isn't success, with its message for the reader. */

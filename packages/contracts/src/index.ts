@@ -416,6 +416,35 @@ export type CheckoutRequest = z.infer<typeof checkoutRequest>;
 export const billingRedirectResponse = z.object({ url: z.url() });
 export type BillingRedirectResponse = z.infer<typeof billingRedirectResponse>;
 
+/** The most extra AI credits one checkout buys. */
+export const MAX_CREDITS_AT_ONCE = 10;
+
+/**
+ * POST /api/billing/credits (browser session, same origin): a one-time Stripe Checkout for extra
+ * AI credits, Plus and Pro only. Answers `billingRedirectResponse`; 403 plus_needed on Free,
+ * 404 credits_unavailable when the server sells none.
+ */
+export const creditsCheckoutRequest = z.object({
+  credits: z.number().int().min(1).max(MAX_CREDITS_AT_ONCE),
+});
+export type CreditsCheckoutRequest = z.infer<typeof creditsCheckoutRequest>;
+
+/**
+ * The AI budget in credits, as people see it: never in euros. Rounded down to one decimal, so a
+ * meter never promises more than is left.
+ */
+export const aiCredits = z.object({
+  /** The plan's credits a month: 1 on Plus, 3 on Pro. */
+  perMonth: z.number().nonnegative(),
+  /** What is left of this month's credits. */
+  monthLeft: z.number().nonnegative(),
+  /** Bought credits left, used after the month's. */
+  extra: z.number().nonnegative(),
+  /** When the first of the bought credits left ends; null without any. */
+  extraEndsAt: z.iso.datetime().nullable(),
+});
+export type AiCredits = z.infer<typeof aiCredits>;
+
 /**
  * GET /api/usage (browser session or desktop token): the plan and what the user has used of it.
  * Compile time is counted per UTC day: the time each compile held a compile slot, failed ones too.
@@ -439,16 +468,22 @@ export const usageResponse = z.object({
     limit: z.number().int().positive().nullable(),
   }),
   /**
-   * The assistant on Scholarkit's model this UTC month; null on Free or when the server has no
-   * model. Left out by servers from before the assistant.
+   * The AI budget this UTC month: the assistant, Practice, Outline's imports, OCR, search by
+   * meaning and Mumble on Scholarkit's models all spend from it. Null on Free or when the server
+   * has no model. Left out by servers from before the assistant.
    */
   assistant: z
     .object({
+      /** Share of this month's credits used; bought credits are on top. */
       usedPercent: z.number().int().min(0).max(100),
       resetsAt: z.iso.datetime(),
+      /** Left out by servers from before credits. */
+      credits: aiCredits.optional(),
     })
     .nullable()
     .optional(),
+  /** Whether extra AI credits can be bought on this server. Left out by servers from before. */
+  creditsForSale: z.boolean().optional(),
 });
 export type UsageResponse = z.infer<typeof usageResponse>;
 
@@ -464,8 +499,8 @@ export const plansResponse = z.object({
     pro: z.number().int().positive(),
   }),
   /**
-   * How many times Plus's monthly assistant on Scholarkit's model Pro gets (Free gets none).
-   * Left out by servers from before the assistant.
+   * How many times Plus's monthly AI budget Pro gets (Free gets none). Left out by servers from
+   * before the assistant.
    */
   assistantMultiple: z.object({ pro: z.number().int().positive() }).optional(),
   /** The longest one compile runs, in seconds, by plan. Left out by servers from before it. */
@@ -1004,10 +1039,21 @@ export const projectMembersResponse = z.object({
   members: z.array(projectMemberInfo),
   invites: z.array(projectInviteInfo),
   /**
-   * For the owner: whether their plan lets them invite people (Pro). Members already in
-   * the project stay either way. Missing from older servers, where everyone can invite.
+   * For the owner: whether their plan lets them invite someone else (Plus while there is room,
+   * Pro always). Members already in the project stay either way. Missing from older servers, where everyone can invite.
    */
   canInvite: z.boolean().optional(),
+  /**
+   * For the owner: the people the project is shared with, members and open invites together, and
+   * how many the owner's plan allows (0 on Free, 2 on Plus, null on Pro: no limit). Missing from
+   * older servers.
+   */
+  people: z
+    .object({
+      count: z.number().int().nonnegative(),
+      limit: z.number().int().nonnegative().nullable(),
+    })
+    .optional(),
 });
 export type ProjectMembersResponse = z.infer<typeof projectMembersResponse>;
 
@@ -1016,7 +1062,8 @@ export type ProjectMembersResponse = z.infer<typeof projectMembersResponse>;
  * ProjectInviteInfo (201). The role is one of inviteRolesFor the project's app. Inviting an
  * address again sends a new email with a new link and role.
  * 409 "already_member" for someone in the project, 429 "too_many_invites" past the hourly limit,
- * 403 "sharing_unavailable" when the owner's plan doesn't include sharing (Free and Plus).
+ * 403 "sharing_unavailable" when the owner's plan doesn't include sharing (Free), 403
+ * "share_limit" when the project already has as many people as the plan allows (Plus).
  */
 export const createInviteRequest = z.object({
   email: z.string().trim().toLowerCase().pipe(z.email().max(254)),
@@ -1603,21 +1650,19 @@ export const adminUserResponse = z.object({
       count: z.number().int().nonnegative(),
       limit: z.number().int().positive().nullable(),
     }),
-    /** The assistant on Scholarkit's model this UTC month. */
+    /** AI on Scholarkit's models this UTC month. */
     assistant: z.object({
-      /** The plan's monthly share in weighted tokens; 0 on Free. */
-      limitTokens: z.number().int().nonnegative(),
-      /** Weighted tokens used, as counted against the share. */
-      usedTokens: z.number().int().nonnegative(),
+      /** The plan's monthly AI budget in euros at list price; 0 on Free. */
+      limitEur: z.number().nonnegative(),
+      /** What the month's AI cost, in euros at list price. */
+      usedEur: z.number().nonnegative(),
       /** Share used, 0 to 100; null on Free. */
       usedPercent: z.number().int().min(0).max(100).nullable(),
       inputTokens: z.number().int().nonnegative(),
       outputTokens: z.number().int().nonnegative(),
       turns: z.number().int().nonnegative(),
-      /** Turns per app, e.g. { polemic: 12 }. */
+      /** AI jobs per app, e.g. { polemic: 12, mumble: 2 }. */
       apps: z.record(z.string(), z.number().int().nonnegative()),
-      /** Estimated, in US dollars, at ASSISTANT_PRICE_INPUT and _OUTPUT. */
-      costUsd: z.number().nonnegative(),
     }),
     /** The assistant, paper search and lookups per day, the last 30 UTC days, oldest first. */
     api: z.object({
@@ -1807,13 +1852,13 @@ export const adminUsageAccount = z.object({
   email: z.string(),
   plan,
   assistantTokens: z.number().int().nonnegative(),
-  /** Share of this month's assistant tokens used, 0 to 100; null on Free. */
+  /** Share of this month's AI budget used, 0 to 100; null on Free. */
   assistantPercent: z.number().int().min(0).max(100).nullable(),
   searches: z.number().int().nonnegative(),
   lookups: z.number().int().nonnegative(),
   openalexCredits: z.number().int().nonnegative(),
-  /** Assistant and OpenAlex together, in US dollars; the assistant part is an estimate. */
-  costUsd: z.number().nonnegative(),
+  /** AI in the range, in euros at list price. */
+  aiCostEur: z.number().nonnegative(),
 });
 export type AdminUsageAccount = z.infer<typeof adminUsageAccount>;
 
@@ -1827,20 +1872,23 @@ export const adminUsageResponse = z.object({
   period: z.enum(["day", "week"]),
   /** The day each bar starts, oldest first; the last one is today or this week. */
   periods: z.array(z.iso.date()),
-  /** The assistant's model and the prices its costs are estimated at, per million tokens. */
+  /** The assistant's model and its list prices in euros per million tokens. */
   assistantModel: z.string(),
   assistantPrice: z.object({
     input: z.number().nonnegative(),
+    cached: z.number().nonnegative(),
     output: z.number().nonnegative(),
   }),
   totals: z.object({
+    /** Every AI job on our models: chat turns, OCR, search by meaning and transcription. */
     assistant: z.object({
       inputTokens: z.number().int().nonnegative(),
       outputTokens: z.number().int().nonnegative(),
       turns: z.number().int().nonnegative(),
-      costUsd: z.number().nonnegative(),
-      /** Tokens read and written in the range just before, for "+12% on the 30 days before". */
-      previousTokens: z.number().int().nonnegative(),
+      /** At list price, in euros. */
+      costEur: z.number().nonnegative(),
+      /** What AI cost in the range just before, for "+12% on the 30 days before". */
+      previousCostEur: z.number().nonnegative(),
     }),
     openalex: z.object({
       calls: z.number().int().nonnegative(),
@@ -1861,15 +1909,15 @@ export const adminUsageResponse = z.object({
       budgetUsd: z.number().nonnegative(),
     })
     .nullable(),
-  /** Assistant tokens by app (polemic, binder, cursive, outline, other). */
-  assistantTokens: z.array(insightsSeries),
+  /** AI cost in euros by app (polemic, binder, cursive, outline, primer, mumble, other). */
+  aiCost: z.array(insightsSeries),
   /** OpenAlex calls on our key: search, lookup. */
   openalexCalls: z.array(insightsSeries),
   /** Lookups by kind: doi, pubmed, arxiv, isbn, openalex, open_access. */
   lookups: z.array(insightsSeries),
   /** Paper searches: titles, details, own_key. */
   searches: z.array(insightsSeries),
-  /** The accounts using the most in the range, by cost, at most 50. */
+  /** The accounts using the most in the range, by AI cost, then OpenAlex credits, at most 50. */
   accounts: z.array(adminUsageAccount),
 });
 export type AdminUsageResponse = z.infer<typeof adminUsageResponse>;
@@ -2414,6 +2462,11 @@ export const assistantTurnRequest = z.object({
   /** The conversation, the system message first. */
   messages: z.array(assistantMessage).min(1).max(400),
   tools: z.array(assistantToolSpec).max(48).default([]),
+  /**
+   * "small": a short, simple job (Cursive's Fill column), which the server may give a smaller
+   * model. Left out: the assistant's model.
+   */
+  size: z.enum(["small"]).optional(),
 });
 export type AssistantTurnRequest = z.input<typeof assistantTurnRequest>;
 
@@ -2441,6 +2494,8 @@ export const assistantAccessResponse = z.object({
   usedPercent: z.number().int().min(0).max(100),
   /** Start of the next UTC month, when the share starts again. */
   resetsAt: z.iso.datetime(),
+  /** Left out by servers from before credits. */
+  credits: aiCredits.optional(),
 });
 export type AssistantAccessResponse = z.infer<typeof assistantAccessResponse>;
 

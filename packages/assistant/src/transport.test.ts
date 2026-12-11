@@ -93,6 +93,11 @@ describe("serverTurn", () => {
       messages: [{ role: "user", content: "Hi" }],
       tools: [],
     });
+
+    await send([{ role: "user", content: "Sample?" }], [], () => {}, undefined, {
+      small: true,
+    });
+    expect(JSON.parse(String(asked[1].init.body))).toMatchObject({ size: "small" });
   });
 
   it("turns the server's notices into codes the panel says in words", async () => {

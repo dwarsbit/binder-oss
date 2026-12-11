@@ -14,14 +14,33 @@ export interface PlanPrice {
   student?: { month: number; year: number };
 }
 
-/** In whole euros. A year costs ten months: two months free. */
+/** In whole euros, including VAT. A year costs about ten months: two months free. */
 export const PLAN_PRICES: Record<PaidPlan, PlanPrice> = {
-  plus: { month: 10, year: 99, student: { month: 5, year: 49 } },
-  pro: { month: 25, year: 249 },
+  plus: { month: 12, year: 119, student: { month: 6, year: 59 } },
+  pro: { month: 29, year: 289 },
 };
 
-/** "€10". */
+/** "€12". */
 export const euros = (amount: number): string => `€${amount}`;
+
+/** An extra AI credit, in whole euros including VAT; Stripe's one-time price says the same. */
+export const CREDIT_PRICE = 9;
+
+/** AI credits a month by plan. */
+export const PLAN_CREDITS: Record<PaidPlan, number> = { plus: 1, pro: 3 };
+
+/**
+ * What one credit is about, on its own: each example uses the whole credit. Estimates at the
+ * models' list prices; long documents and long conversations use more.
+ */
+export const CREDIT_EXAMPLES = {
+  transcriptionHours: 20,
+  scannedPages: 1100,
+  assistantQuestions: 300,
+} as const;
+
+/** The account page's AI card with the dialog to buy credits open. */
+export const CREDITS_PATH = "/account?buy=credits#ai";
 
 /** What someone picked in the upgrade dialog, for the account page to start from. */
 export interface UpgradeChoice {

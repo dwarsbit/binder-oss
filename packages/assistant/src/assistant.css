@@ -277,6 +277,14 @@
 .assistant-turn > .assistant-button {
   align-self: flex-start;
 }
+.assistant-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.assistant-actions:empty {
+  display: none;
+}
 .assistant-note {
   display: flex;
   align-items: center;

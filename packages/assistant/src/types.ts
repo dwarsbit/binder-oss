@@ -24,6 +24,15 @@ export interface ToolSpec {
   function: { name: string; description: string; parameters: object };
 }
 
+/** How a model call may be answered. */
+export interface TurnOptions {
+  /**
+   * A short, simple job (Cursive's Fill column): our server may give it a
+   * smaller model. Own keys and local models leave it.
+   */
+  small?: boolean;
+}
+
 /**
  * One model call: the history and tools in, the assistant message out,
  * with the reply's text streamed to `onText` as it comes. Our server, an
@@ -34,6 +43,7 @@ export type SendTurn = (
   tools: ToolSpec[],
   onText: (delta: string) => void,
   signal?: AbortSignal,
+  options?: TurnOptions,
 ) => Promise<AssistantReply>;
 
 export type AssistantApp = "polemic" | "cursive" | "binder" | "outline";
