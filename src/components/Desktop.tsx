@@ -75,7 +75,7 @@ export const asFolderName = (name: string) =>
     .replace(/\s+/g, " ")
     .replace(/^[\s.]+|[\s.]+$/g, "") || "Binder";
 
-type Status = { text: string; warn?: boolean };
+type Status = { text: string; warn?: boolean; done?: boolean };
 
 /** What the status bar says about a synced binder. */
 export function syncStatus(state: SyncState): Status {
@@ -85,7 +85,7 @@ export function syncStatus(state: SyncState): Status {
     case "synced":
       return state.held.length
         ? heldStatus(state.held)
-        : { text: t("Saved and synced") };
+        : { text: t("Saved and synced"), done: true };
     case "offline":
       return { text: t("Saved. Not synced: the server can't be reached"), warn: true };
     case "signed-out":

@@ -430,6 +430,12 @@ const KeysIcon = () => (
     <path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M18 13h.01M10 13h4M7 16h10" />
   </svg>
 );
+const InfoIcon = () => (
+  <svg {...ICON} width={14} height={14} strokeWidth={2}>
+    <circle cx="12" cy="12" r="10" />
+    <path d="M12 16v-4M12 8h.01" />
+  </svg>
+);
 const ExternalIcon = () => (
   <svg {...ICON} width={14} height={14} strokeWidth={2}>
     <path d="M15 3h6v6" />
@@ -443,6 +449,8 @@ export interface HelpMenuProps {
   guide: { label: string; url: string };
   /** Opens the app's list of keyboard shortcuts; there is no row without it. */
   onShortcuts?: () => void;
+  /** "About Polemic" at the foot of the menu, where the app has an About dialog. */
+  about?: { label: string; onSelect: () => void };
   /**
    * Opens a web address in the browser; the desktop apps pass theirs. Without it, the
    * SupportProvider's, else a new tab.
@@ -464,6 +472,7 @@ export interface HelpMenuProps {
 export function HelpMenu({
   guide,
   onShortcuts,
+  about,
   openLink: own,
   translator = ACTIVE,
   align = "start",
@@ -554,6 +563,23 @@ export function HelpMenu({
               >
                 <BuoyIcon />
                 <span className="account-menu-grow">{t("Contact support…")}</span>
+              </button>
+            </>
+          )}
+          {about && (
+            <>
+              <div className="account-menu-sep" />
+              <button
+                type="button"
+                role="menuitem"
+                className="account-menu-item"
+                onClick={() => {
+                  setOpen(false);
+                  about.onSelect();
+                }}
+              >
+                <InfoIcon />
+                <span className="account-menu-grow">{about.label}</span>
               </button>
             </>
           )}

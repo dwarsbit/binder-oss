@@ -1,3 +1,4 @@
+import { HEADER_BUTTON } from "@scholarkit/editor/components/Dialog";
 import { useState } from "react";
 import { EmptyState } from "@scholarkit/editor/components/EmptyState";
 import { cn } from "@scholarkit/editor/lib/cn";
@@ -14,9 +15,6 @@ import {
 } from "@/lib/topics";
 import { KindIcon } from "./KindIcon";
 import { t, tn } from "@scholarkit/i18n";
-
-const HEADER_BUTTON =
-  "inline-flex h-7 flex-none items-center gap-1.5 rounded-md border bg-card px-2 text-xs font-medium shadow-[0_1px_2px_oklch(0_0_0/5%)] hover:bg-muted";
 
 /** How dark a count is: from 1 for the fewest to 4 for the most on the page. */
 const levelOf = (count: number, most: number) =>

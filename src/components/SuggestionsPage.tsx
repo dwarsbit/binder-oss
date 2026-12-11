@@ -1,3 +1,4 @@
+import { HEADER_BUTTON } from "@scholarkit/editor/components/Dialog";
 import { EmptyState } from "@scholarkit/editor/components/EmptyState";
 import type { FoundPaper, SuggestionsResponse } from "@scholarkit/contracts";
 import { useUpgrade } from "@scholarkit/account-menu";
@@ -14,9 +15,6 @@ import {
   type SuggestionFilter,
 } from "@/lib/suggestions";
 import { FoundPaperRow } from "./FoundPaperRow";
-
-const HEADER_BUTTON =
-  "inline-flex h-7 flex-none items-center gap-1.5 rounded-md border bg-card px-2 text-xs font-medium shadow-[0_1px_2px_oklch(0_0_0/5%)] hover:bg-muted disabled:opacity-50";
 
 const FILTERS: { id: SuggestionFilter; label: () => string }[] = [
   { id: "all", label: () => t("All") },

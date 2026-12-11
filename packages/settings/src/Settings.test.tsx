@@ -105,6 +105,25 @@ describe("visibleSections", () => {
     expect(general?.cards.map((card) => card.title)).toEqual(["Projects"]);
     expect(general?.cards[0]?.rows.map((r) => r.id)).toEqual(["reopen"]);
   });
+
+  it("leaves out a section with nothing left to show", () => {
+    const empty: SectionDef[] = [
+      {
+        id: "general",
+        label: "General",
+        cards: [
+          { title: "Language", hidden: true, rows: [row("language", "Language")] },
+          { title: "Folder", rows: [row("root", "Projects folder", { hidden: true })] },
+        ],
+      },
+      {
+        id: "appearance",
+        label: "Appearance",
+        cards: [{ title: "Theme", rows: [row("theme", "Mode")] }],
+      },
+    ];
+    expect(visibleSections(empty).shared.map((s) => s.id)).toEqual(["appearance"]);
+  });
 });
 
 describe("search", () => {

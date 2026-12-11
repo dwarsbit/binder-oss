@@ -1,3 +1,4 @@
+import { HEADER_BUTTON } from "@scholarkit/editor/components/Dialog";
 import {
   ArrowUpRight,
   BookOpen,
@@ -27,9 +28,6 @@ import { KindIcon } from "./KindIcon";
 import { StatusDot } from "./StatusDot";
 import { TopicField } from "./TopicPicker";
 import { t, tn } from "@scholarkit/i18n";
-
-const HEADER_BUTTON =
-  "inline-flex h-7 flex-none items-center gap-1.5 rounded-md border bg-card px-2 text-xs font-medium shadow-[0_1px_2px_oklch(0_0_0/5%)] hover:bg-muted";
 
 const LINK_BUTTON =
   "inline-flex h-6 flex-none items-center gap-1 rounded-[5px] px-1.5 text-xs font-medium text-tint-foreground hover:bg-tint-soft";

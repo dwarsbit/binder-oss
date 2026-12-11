@@ -82,6 +82,7 @@ import type { Editor as TiptapEditor } from "@tiptap/core";
 import { HEADER_BUTTON, PRIMARY_BUTTON } from "@scholarkit/editor/components/Dialog";
 import { Editor } from "@scholarkit/editor/components/Editor";
 import { cn } from "@scholarkit/editor/lib/cn";
+import { useFaded } from "@scholarkit/editor/lib/fade";
 import { openFind } from "@scholarkit/editor/lib/find";
 import {
   backlinks,
@@ -405,7 +406,8 @@ export default function App({
   /** Gives the binder another name, where the app can. Rejects with why not. */
   onRenameBinder?: (name: string) => Promise<void>;
   /** What the status bar says in place of "Saved", such as "Saving…". */
-  status?: { text: string; warn?: boolean };
+  /** done: all saved and synced, so the line fades after a moment, as "Saved" does. */
+  status?: { text: string; warn?: boolean; done?: boolean };
   /** The account, at the end of the header, where the app has one. */
   account?: React.ReactNode;
   /** The Account section of the settings: the account's card, or signing in. */
@@ -2554,6 +2556,15 @@ export default function App({
     };
   }, [store, recognizer, files, pages, textIndex, readsOnServer]);
 
+  const statusText = problem
+    ? t("Not saved. {problem}", { problem })
+    : (status?.text ?? SAVED[store.place]);
+  // "Saved" and "Saved and synced" fade after a moment; what needs attention stays.
+  const savedFaded = useFaded(
+    statusText,
+    !problem && (!status || status.done === true),
+  );
+
   if (!project) {
     return (
       <AppLoading
@@ -2942,6 +2953,7 @@ export default function App({
       }
       end={
         <>
+          {share}
           <button
             type="button"
             className={HEADER_BUTTON}
@@ -2951,7 +2963,6 @@ export default function App({
             <Sparkles className="size-3.5 text-tint" aria-hidden />
             {t("Ask about {topic}", { topic: topic.name })}
           </button>
-          {share}
           {account}
         </>
       }
@@ -3023,8 +3034,8 @@ export default function App({
       start={menuButton}
       end={
         <>
-          {askButton}
           {share}
+          {askButton}
           {account}
         </>
       }
@@ -3040,8 +3051,8 @@ export default function App({
       start={menuButton}
       end={
         <>
-          {askButton}
           {share}
+          {askButton}
           {account}
         </>
       }
@@ -3229,8 +3240,8 @@ export default function App({
                   ))}
                 </div>
               )}
-              {askButton}
               {share}
+              {askButton}
               {account}
             </header>
 
@@ -3315,16 +3326,18 @@ export default function App({
           </div>
         )}
         <footer className="flex h-7 flex-none items-center gap-3.5 border-t px-3.5 text-2xs whitespace-nowrap text-muted-foreground tabular-nums">
-          <span className="inline-flex min-w-0 items-center gap-1.5" role="status">
+          <span
+            className={cn(
+              "inline-flex min-w-0 items-center gap-1.5 transition-opacity duration-500",
+              savedFaded && "opacity-0",
+            )}
+            role="status"
+          >
             <span
               aria-hidden
               className={`size-1.5 flex-none rounded-full ${problem || status?.warn ? "bg-warning" : "bg-success"}`}
             />
-            <span className="truncate">
-              {problem
-                ? t("Not saved. {problem}", { problem })
-                : (status?.text ?? SAVED[store.place])}
-            </span>
+            <span className="truncate">{statusText}</span>
           </span>
           {/* The file's path helps where the binder is a folder on this computer. */}
           {selected && !topicPage && store.place === "disk" && (

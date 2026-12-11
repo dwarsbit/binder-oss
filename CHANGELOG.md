@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.18.1 (unreleased)
+
+- **Share** now sits before **Ask** in the header, as in Cursive and Polemic, with Ask next to your avatar. The header buttons on topic pages are the same size as everywhere else.
+- **Settings**, **Search**: the text recognition row **Now** is called **Status**, and the language list is wide enough for every name.
+- **Settings** in the browser opens on **Appearance** now, instead of an empty **General** section.
+- **The status line** at the bottom says **Saved**, then fades after two seconds. What needs your attention stays, such as working offline.
+
 ## 0.18.0 (2026-12-11)
 
 - **Interviews** are sources now. **Add to binder**, **Interview** reads a transcript from Teams, Zoom, Otter and others (a Word, text or subtitle file), finds who speaks, and lets you give each speaker a code such as P03. The transcript opens next to your notes, turn by turn with its times. Select a passage and choose **Topic** to put it on a topic: the topics show beside each turn and on the topic's page, as highlights do in papers. Search and the assistant read the transcript. Binder 0.17 and older open a binder with an interview read-only: update Binder on your other computers.

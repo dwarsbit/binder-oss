@@ -1067,7 +1067,7 @@ export function SettingsDialog({
             },
             {
               id: "recognize-now",
-              label: t("Now"),
+              label: t("Status"),
               keywords: t("ocr progress pause"),
               hidden: !recognition?.on,
               control: null,

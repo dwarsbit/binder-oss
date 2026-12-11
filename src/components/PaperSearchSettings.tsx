@@ -98,7 +98,7 @@ export function PaperSearchSettings({ keys }: { keys: OpenAlexKeyStore }) {
           {note.text}
         </p>
       )}
-      <p className="mt-2 text-xs text-muted-foreground">
+      <p className="mt-3 text-xs text-muted-foreground">
         {t(
           "The key is kept with your Scholarkit account, encrypted. Searches go through the Scholarkit server, which passes the key on to OpenAlex.",
         )}

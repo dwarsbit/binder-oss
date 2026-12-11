@@ -61,7 +61,7 @@ export const SHARED_SECTIONS = [
 export type SharedSection = (typeof SHARED_SECTIONS)[number];
 
 /**
- * The sections to show: hidden sections, cards and rows left out, the shared sections in their
+ * The sections to show: hidden sections, cards and rows left out, and sections left empty, the shared sections in their
  * shared order, then the app's own in the order the app gave them.
  */
 export function visibleSections(sections: SectionDef[]): {
@@ -74,8 +74,11 @@ export function visibleSections(sections: SectionDef[]): {
       ...section,
       cards: section.cards
         .filter((card) => !card.hidden)
-        .map((card) => ({ ...card, rows: card.rows.filter((row) => !row.hidden) })),
-    }));
+        .map((card) => ({ ...card, rows: card.rows.filter((row) => !row.hidden) }))
+        .filter((card) => card.content !== undefined || card.rows.length > 0),
+    }))
+    // A section with nothing left in this build, such as General in a browser with one language.
+    .filter((section) => section.cards.length > 0);
   const rank = (id: string) => {
     const index = (SHARED_SECTIONS as readonly string[]).indexOf(id);
     return index === -1 ? SHARED_SECTIONS.length : index;

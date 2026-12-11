@@ -58,6 +58,7 @@
     "./lib/database": "./src/lib/database.ts",
     "./lib/database-templates": "./src/lib/database-templates.ts",
     "./lib/file-types": "./src/lib/file-types.ts",
+    "./lib/fade": "./src/lib/fade.ts",
     "./lib/find": "./src/lib/find.ts",
     "./lib/find-codemirror": "./src/lib/find-codemirror.ts",
     "./lib/graph": "./src/lib/graph.ts",
