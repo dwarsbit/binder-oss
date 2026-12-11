@@ -3538,7 +3538,15 @@ export type PrimerDeckUpdate = z.input<typeof primerDeckUpdate>;
 
 /** Where a card came from, as the card shows it. */
 export const primerCardSource = z.object({
-  kind: z.enum(["practice", "binder", "cursive", "written", "drafted", "anki"]),
+  kind: z.enum([
+    "practice",
+    "binder",
+    "cursive",
+    "written",
+    "drafted",
+    "anki",
+    "template",
+  ]),
   /** As shown: "Your notes on Lecture 5", "Field (2018), p. 312". */
   label: z.string().trim().max(300).default(""),
   /** The words of the material it rests on. */
@@ -3693,3 +3701,181 @@ export const primerStatsResponse = z.object({
   cards: z.number().int().nonnegative(),
 });
 export type PrimerStatsResponse = z.infer<typeof primerStatsResponse>;
+
+// ---------- Study plan templates (Outline) ----------
+//
+// A teacher publishes courses or years of a study plan as a template, at
+// <SITES_URL>/@<username>/<slug>; students add what they need to their own study plan
+// (apps/api/src/outline-templates.ts, packages/degree/src/template.ts). Free on every plan.
+
+/** The most a template's files may hold together, in characters. */
+export const OUTLINE_TEMPLATE_MOST_CHARS = 2_000_000;
+/** The most files a template may have. */
+export const OUTLINE_TEMPLATE_MOST_FILES = 400;
+/** The most templates one account may publish. */
+export const OUTLINE_TEMPLATE_MOST = 100;
+
+/** A file's path in a template: a folder and a Markdown file, or template.md. */
+const templatePath = z
+  .string()
+  .min(1)
+  .max(300)
+  .refine(
+    (path) =>
+      !path.startsWith("/") &&
+      !path.split("/").some((part) => part === "" || part === "." || part === "..") &&
+      path.split("/").length <= 2 &&
+      /\.md$/i.test(path),
+    "Not a template file",
+  );
+
+export const outlineTemplateFiles = z
+  .record(templatePath, z.string().max(OUTLINE_TEMPLATE_MOST_CHARS))
+  .refine(
+    (files) => Object.keys(files).length <= OUTLINE_TEMPLATE_MOST_FILES,
+    "Too many files",
+  )
+  .refine(
+    (files) =>
+      Object.values(files).reduce((sum, text) => sum + text.length, 0) <=
+      OUTLINE_TEMPLATE_MOST_CHARS,
+    "Too large",
+  )
+  .refine((files) => "template.md" in files, "A template needs its template.md");
+export type OutlineTemplateFiles = z.infer<typeof outlineTemplateFiles>;
+
+/** One change between two versions, as Outline lists it for the teacher (diffTemplates). */
+export const outlineTemplateChange = z.object({
+  course: z.string().max(300),
+  courseTitle: z.string().max(300),
+  kind: z.enum(["deadline", "item", "topic"]).nullable(),
+  id: z.string().max(40),
+  title: z.string().max(300),
+  change: z.enum(["new", "moved", "removed", "changed"]),
+  from: z
+    .object({ day: z.string().max(10), time: z.string().max(5).nullable() })
+    .optional(),
+  to: z
+    .object({ day: z.string().max(10), time: z.string().max(5).nullable() })
+    .optional(),
+  fields: z.array(z.string().max(40)).max(20).optional(),
+});
+export type OutlineTemplateChange = z.infer<typeof outlineTemplateChange>;
+
+/** POST /api/outline/templates: publishes a template's first version. */
+export const outlineTemplatePublish = z.object({
+  /** The teacher's study plan it is made from. */
+  project: z.string().min(1).max(64),
+  /** Its courses in the template, by path. */
+  courses: z.array(z.string().min(1).max(300)).min(1).max(200),
+  slug: siteSlug,
+  name: z.string().trim().min(1).max(120),
+  for: z.string().trim().max(300).default(""),
+  includeNotes: z.boolean().default(false),
+  primerDeck: z.string().min(1).max(64).nullable().default(null),
+  files: outlineTemplateFiles,
+});
+export type OutlineTemplatePublish = z.input<typeof outlineTemplatePublish>;
+
+/** POST /api/outline/templates/:id/versions: publishes changes as the next version. */
+export const outlineTemplateVersionRequest = z.object({
+  /** The version the changes were made against: refused when it is no longer the newest. */
+  after: z.number().int().min(1),
+  courses: z.array(z.string().min(1).max(300)).min(1).max(200),
+  name: z.string().trim().min(1).max(120),
+  for: z.string().trim().max(300).default(""),
+  includeNotes: z.boolean().default(false),
+  primerDeck: z.string().min(1).max(64).nullable().default(null),
+  files: outlineTemplateFiles,
+  changes: z.array(outlineTemplateChange).max(2000).default([]),
+  note: z.string().trim().max(1000).default(""),
+});
+export type OutlineTemplateVersionRequest = z.input<
+  typeof outlineTemplateVersionRequest
+>;
+
+/** A template of one's own, as Outline lists them. */
+export const outlineTemplate = z.object({
+  id: z.string(),
+  slug: z.string(),
+  /** "@a-jansen/cog-neuro": how the public routes and Outline's links name it. */
+  address: z.string(),
+  url: z.string(),
+  name: z.string(),
+  for: z.string(),
+  project: z.string().nullable(),
+  courses: z.array(z.string()),
+  includeNotes: z.boolean(),
+  primerDeck: z.string().nullable(),
+  version: z.number().int(),
+  adds: z.number().int(),
+  publishedAt: z.string(),
+  /** Its versions, newest first, without their files. */
+  versions: z.array(
+    z.object({
+      version: z.number().int(),
+      publishedAt: z.string(),
+      note: z.string(),
+      changes: z.number().int(),
+    }),
+  ),
+});
+export type OutlineTemplate = z.infer<typeof outlineTemplate>;
+
+export const outlineTemplatesResponse = z.object({
+  templates: z.array(outlineTemplate),
+  /** Where a new template's address starts: "https://scholark.it/@a-jansen/". */
+  baseUrl: z.string(),
+});
+export type OutlineTemplatesResponse = z.infer<typeof outlineTemplatesResponse>;
+
+/** GET /api/outline/templates/@<username>/<slug>?version=&since=: a template, to anyone. */
+export const outlineTemplateQuery = z.object({
+  /** A version to get; the newest without it. */
+  version: z.coerce.number().int().min(1).optional(),
+  /** The changes of every version after this one come along. */
+  since: z.coerce.number().int().min(0).optional(),
+});
+export type OutlineTemplateQuery = z.input<typeof outlineTemplateQuery>;
+
+export const outlineTemplatePublic = z.object({
+  /** Its address, as scholark.it/@a-jansen/cog-neuro: what a course remembers it by. */
+  source: z.string(),
+  url: z.string(),
+  name: z.string(),
+  for: z.string(),
+  by: z.object({ name: z.string(), username: z.string() }),
+  /** The version these files are, and the newest. */
+  version: z.number().int(),
+  newest: z.number().int(),
+  publishedAt: z.string(),
+  files: z.record(z.string(), z.string()),
+  /** Its Primer deck's cards, when it has one. */
+  cards: z.number().int(),
+  /** The versions after `since`, oldest first, with what changed and the teacher's note. */
+  versions: z.array(
+    z.object({
+      version: z.number().int(),
+      publishedAt: z.string(),
+      note: z.string(),
+      changes: z.array(outlineTemplateChange),
+    }),
+  ),
+});
+export type OutlineTemplatePublic = z.infer<typeof outlineTemplatePublic>;
+
+/** POST /api/outline/templates/@<username>/<slug>/deck: a copy of the template's Primer deck. */
+export const outlineTemplateDeckRequest = z.object({
+  /** The study plan (its project id) and course file the copy is for, or null for neither. */
+  degree: z.string().min(1).max(64).nullable().default(null),
+  course: z.string().trim().min(1).max(1024).nullable().default(null),
+});
+export type OutlineTemplateDeckRequest = z.input<typeof outlineTemplateDeckRequest>;
+
+export const outlineTemplateDeckResponse = z.object({
+  /** The caller's new deck. */
+  deck: z.string(),
+  name: z.string(),
+  cards: z.number().int().nonnegative(),
+});
+export type OutlineTemplateDeckResponse = z.infer<typeof outlineTemplateDeckResponse>;

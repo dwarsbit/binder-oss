@@ -32,6 +32,7 @@ catalog:
   turbo: ^2.11.11
   typescript: ~6.0.3
   typescript-eslint: ^8.72.2
+  uqr: ^0.1.3
   vitest: ^5.1.0
 
 # Install scripts that don't run. The "prepare" script installs the Git hooks, so
