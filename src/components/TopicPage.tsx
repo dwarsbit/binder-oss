@@ -15,6 +15,7 @@ import { cn } from "@scholarkit/editor/lib/cn";
 import { authorsShort, kindLabel, type Item } from "@/lib/binder";
 import {
   CATEGORIES,
+  hasPlace,
   placeMark,
   unitOf,
   type Category,
@@ -89,6 +90,59 @@ function About({
   );
 }
 
+/** The group a topic is in, changed when the field is left; the groups there are offered. */
+function GroupField({
+  value,
+  groups,
+  readOnly,
+  onChange,
+}: {
+  value: string;
+  groups: string[];
+  readOnly: boolean;
+  onChange: (group: string) => void;
+}) {
+  const [draft, setDraft] = useState(value);
+  const [seen, setSeen] = useState(value);
+  if (seen !== value) {
+    setSeen(value);
+    setDraft(value);
+  }
+  if (readOnly)
+    return value ? (
+      <p className="mt-1 text-xs text-muted-foreground">
+        {t("Group")}: {value}
+      </p>
+    ) : null;
+  return (
+    <label className="topic-group">
+      <span>{t("Group")}</span>
+      <input
+        list="topic-groups"
+        value={draft}
+        maxLength={80}
+        placeholder={t("No group")}
+        onChange={(event) => setDraft(event.target.value)}
+        onBlur={() => {
+          if (draft.trim() !== value) onChange(draft.trim());
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") event.currentTarget.blur();
+          if (event.key === "Escape") {
+            setDraft(value);
+            requestAnimationFrame(() => (event.target as HTMLInputElement).blur());
+          }
+        }}
+      />
+      <datalist id="topic-groups">
+        {groups.map((group) => (
+          <option key={group} value={group} />
+        ))}
+      </datalist>
+    </label>
+  );
+}
+
 /** A highlight on the topic page: into your notes, or back to its place in the source. */
 function TopicCard({
   highlight,
@@ -118,7 +172,7 @@ function TopicCard({
       <div className="flex items-center gap-1 text-2xs text-muted-foreground">
         <span className={cn("category-dot ml-1", `dot-${highlight.category}`)} />
         <span className="px-1 font-medium text-foreground">{category?.label}</span>
-        {highlight.page && (
+        {hasPlace(highlight.page, unitOf(item.file)) && (
           <span className="tabular-nums">
             {placeMark(unitOf(item.file), highlight.page)}
           </span>
@@ -181,6 +235,10 @@ export interface TopicPageProps {
   /** At the end of the header, such as Ask, Share and the account. */
   end?: React.ReactNode;
   onAbout: (about: string) => void;
+  /** The groups of the binder's topics, offered in the topic's Group field. */
+  groups: string[];
+  /** Puts the topic in a group; "" takes it out of its group. */
+  onGroup: (group: string) => void;
   onMarkdown: (markdown: string) => void;
   editorRef: React.RefObject<TiptapEditor | null>;
   /** A highlight as a quote with a link back, in the notes on the topic. */
@@ -339,6 +397,12 @@ export function TopicPage(props: TopicPageProps) {
             value={props.file?.about ?? ""}
             readOnly={readOnly}
             onChange={props.onAbout}
+          />
+          <GroupField
+            value={props.file?.group ?? ""}
+            groups={props.groups}
+            readOnly={readOnly}
+            onChange={props.onGroup}
           />
 
           <h3 className="topic-heading">{t("Your notes on this topic")}</h3>

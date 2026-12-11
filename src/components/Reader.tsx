@@ -1,6 +1,7 @@
 import {
   ArrowLeft,
   Check,
+  Layers,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -19,12 +20,17 @@ import {
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@scholarkit/editor/lib/cn";
 import { Select } from "@scholarkit/editor/components/Select";
+import {
+  AudioPlayer,
+  type PlayerControls,
+} from "@scholarkit/editor/components/AudioPlayer";
 import { openExternal } from "@scholarkit/editor/lib/platform";
 import { boxesOf, rangeOf, textMap } from "@/lib/dom-text";
 import {
   CATEGORIES,
   categoryLabel,
   oneLine,
+  hasPlace,
   placeMark,
   unitOf,
   type Category,
@@ -52,7 +58,8 @@ import { openPdf, pageText, type PdfDocument } from "@/lib/pdf";
 import { loadTextLanguages, saveTextLanguages } from "@/lib/prefs";
 import { htmlPages, isEpub, isPaged, isPdf, matchesIn } from "@/lib/text";
 import { keptArticle } from "@/lib/webpage";
-import { TopicField } from "./TopicPicker";
+import { formatTime, isTranscriptPath, readTranscript } from "@/lib/transcript";
+import { TopicChip, TopicField, TopicPicker } from "./TopicPicker";
 import { t } from "@scholarkit/i18n";
 
 /** Where the reader goes: a page, a highlight, a passage, or a text to find. */
@@ -489,6 +496,146 @@ function HtmlSource(props: SourceProps) {
           if (href && window.getSelection()?.isCollapsed) openExternal(href);
         }}
       />
+    </div>
+  );
+}
+
+/**
+ * An interview's transcript, turn under turn: the time, who speaks and what they say, with the
+ * topics of its highlighted passages next to each turn. A turn is a "page" at its time.
+ */
+function TranscriptSource(
+  props: SourceProps & {
+    onOpenTopic?: (topic: string) => void;
+    /** With a recording: a time plays from there. */
+    onPlayFrom?: (seconds: number) => void;
+    /** Where the recording is, while it plays. */
+    playing?: number | null;
+  },
+) {
+  const { bytes, zoom, highlights, finding, request } = props;
+  const done = useRef(0);
+  const root = useRef<HTMLDivElement>(null);
+  const turns = useMemo(
+    () => readTranscript(new TextDecoder().decode(bytes)).turns,
+    [bytes],
+  );
+  const latest = useRef(props);
+  useEffect(() => {
+    latest.current = props;
+  });
+
+  useLayoutEffect(() => {
+    latest.current.onPages(0);
+    latest.current.onPage(1);
+  }, [turns]);
+
+  useEffect(() => {
+    const shell = root.current;
+    if (!shell) return;
+    const paint = () => {
+      for (const words of shell.querySelectorAll<HTMLElement>(".turn-words")) {
+        const text = words.querySelector(".turn-text");
+        const at = words.dataset.time;
+        if (text)
+          paintMarks(
+            words,
+            text,
+            latest.current.highlights,
+            latest.current.finding,
+            at === undefined || at === "" ? null : Number(at),
+          );
+      }
+      const wanted = latest.current.request;
+      if (wanted && wanted.id !== done.current) {
+        if (reach(shell, wanted)) done.current = wanted.id;
+        else if (wanted.page !== null && !wanted.highlight && !wanted.find) {
+          shell
+            .querySelector(`[data-page="${wanted.page}"]`)
+            ?.scrollIntoView({ block: "start" });
+          done.current = wanted.id;
+        }
+      }
+    };
+    paint();
+    const observer = new ResizeObserver(paint);
+    observer.observe(shell);
+    return () => observer.disconnect();
+  }, [turns, highlights, finding, zoom, request]);
+
+  /** The topics of the highlights in a turn, each once. */
+  const topicsIn = (time: number | null, text: string) => {
+    const words = oneLine(text);
+    return [
+      ...new Set(
+        highlights
+          .filter(
+            (h) =>
+              !h.className &&
+              h.page === time &&
+              h.topics?.length &&
+              words.includes(oneLine(h.text)),
+          )
+          .flatMap((h) => h.topics ?? []),
+      ),
+    ];
+  };
+
+  if (!turns.length)
+    return (
+      <p className="p-6 text-[13px] text-muted-foreground">
+        {t("This transcript has no text yet.")}
+      </p>
+    );
+  return (
+    <div ref={root} className="transcript" style={{ fontSize: `${15 * zoom}px` }}>
+      {turns.map((turn, index) => {
+        const topics = topicsIn(turn.time, turn.text);
+        const next = turns.slice(index + 1).find((later) => later.time !== null);
+        const playing =
+          props.playing != null &&
+          turn.time !== null &&
+          props.playing >= turn.time &&
+          (next?.time == null || props.playing < next.time);
+        return (
+          <div
+            key={index}
+            className={playing ? "turn turn-playing" : "turn"}
+            data-page={turn.time === null ? undefined : turn.time}
+          >
+            {turn.time !== null && props.onPlayFrom ? (
+              <button
+                type="button"
+                className="turn-time"
+                title={t("Listen from {time}", { time: formatTime(turn.time) })}
+                onClick={() => props.onPlayFrom?.(turn.time!)}
+              >
+                {formatTime(turn.time)}
+              </button>
+            ) : (
+              <span className="turn-time">
+                {turn.time === null ? "" : formatTime(turn.time)}
+              </span>
+            )}
+            <div className="turn-words" data-time={turn.time === null ? "" : turn.time}>
+              {turn.speaker && <p className="turn-speaker">{turn.speaker}</p>}
+              <p className="turn-text">{turn.text}</p>
+            </div>
+            <div className="turn-topics">
+              {topics.map((topic) => (
+                <TopicChip
+                  key={topic}
+                  name={topic}
+                  small
+                  onOpen={
+                    props.onOpenTopic ? () => props.onOpenTopic?.(topic) : undefined
+                  }
+                />
+              ))}
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -956,7 +1103,7 @@ function ProposedCard({
       <div className="flex items-center gap-1 text-2xs text-muted-foreground">
         <span className={cn("category-dot", `dot-${highlight.category}`)} />
         <span className="px-1">{categoryLabel(highlight.category)}</span>
-        {highlight.page && (
+        {hasPlace(highlight.page, unit) && (
           <span className="tabular-nums">{placeMark(unit, highlight.page)}</span>
         )}
         <span className="flex-1" />
@@ -1040,7 +1187,7 @@ function HighlightCard({
           }))}
           onChange={onCategory}
         />
-        {highlight.page && (
+        {hasPlace(highlight.page, unit) && (
           <span className="tabular-nums">{placeMark(unit, highlight.page)}</span>
         )}
         <span className="flex-1" />
@@ -1087,6 +1234,8 @@ export interface ReaderProps {
   /** The source file, as a path in the binder. */
   file: string;
   readBytes: (path: string) => Promise<ArrayBuffer | null>;
+  /** An interview's recording: where to play it from, above the transcript. */
+  recording?: string | null;
   highlights: Highlight[];
   /** Highlights the assistant proposes, to keep or dismiss. */
   proposed: Highlight[];
@@ -1171,6 +1320,8 @@ export function Reader(props: ReaderProps) {
   const [pages, setPages] = useState(0);
   const [query, setQuery] = useState(target?.find ?? "");
   const [texts, setTexts] = useState<string[] | null>(null);
+  // In a transcript, the time of each turn whose text `texts` holds.
+  const [turnTimes, setTurnTimes] = useState<Array<number | null>>([]);
   const [current, setCurrent] = useState(0);
   const [menu, setMenu] = useState<{
     x: number;
@@ -1183,10 +1334,20 @@ export function Reader(props: ReaderProps) {
   const [request, setRequest] = useState<Request | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const findInput = useRef<HTMLInputElement>(null);
+  const player = useRef<PlayerControls>(null);
+  // Where an interview's recording is, to the second, once it plays.
+  const [playing, setPlaying] = useState<number | null>(null);
   const pdf = isPdf(file);
   const epub = isEpub(file);
   const paged = isPaged(file);
+  const transcript = isTranscriptPath(file);
   const unit = unitOf(file);
+  // The passage a topic is being chosen for, in a transcript: the topic makes it a highlight.
+  const [topicFor, setTopicFor] = useState<{
+    anchor: HTMLElement;
+    text: string;
+    page: number | null;
+  } | null>(null);
   const [outline, setOutline] = useState<BookOutline | null>(null);
   const [pdfDoc, setPdfDoc] = useState<PdfDocument | null>(null);
 
@@ -1211,6 +1372,14 @@ export function Reader(props: ReaderProps) {
         if (!cancelled) setTexts(chapterTexts(openEpub(data)));
         return;
       }
+      if (transcript) {
+        const turns = readTranscript(new TextDecoder().decode(data)).turns;
+        if (!cancelled) {
+          setTurnTimes(turns.map((turn) => turn.time));
+          setTexts(turns.map((turn) => turn.text));
+        }
+        return;
+      }
       if (!pdf) {
         if (!cancelled) setTexts(htmlPages(new TextDecoder().decode(data)));
         return;
@@ -1225,14 +1394,17 @@ export function Reader(props: ReaderProps) {
     return () => {
       cancelled = true;
     };
-  }, [query, texts, data, pdf, epub]);
+  }, [query, texts, data, pdf, epub, transcript]);
 
   const matches = useMemo(() => {
     if (!texts || !query.trim()) return [];
     return texts.flatMap((text, i) =>
-      matchesIn(text, query).map((_, nth) => ({ page: paged ? i + 1 : null, nth })),
+      matchesIn(text, query).map((_, nth) => ({
+        page: transcript ? (turnTimes[i] ?? null) : paged ? i + 1 : null,
+        nth,
+      })),
     );
-  }, [texts, query, paged]);
+  }, [texts, query, paged, transcript, turnTimes]);
   const shownMatch = matches.length ? Math.min(current, matches.length - 1) : -1;
   const finding = useMemo<Finding | null>(
     () =>
@@ -1317,7 +1489,10 @@ export function Reader(props: ReaderProps) {
       y: rect.top,
       bottom: rect.bottom,
       text,
-      page: paged && shell ? Number(shell.dataset.page) : null,
+      page:
+        (paged || transcript) && shell?.dataset.page !== undefined
+          ? Number(shell.dataset.page)
+          : null,
     });
   };
 
@@ -1506,6 +1681,36 @@ export function Reader(props: ReaderProps) {
               onError={setProblem}
               onDocument={setPdfDoc}
             />
+          ) : transcript ? (
+            <>
+              {props.recording && (
+                <div className="transcript-player">
+                  <AudioPlayer
+                    ref={player}
+                    src={props.recording}
+                    onTime={(seconds) => setPlaying(Math.floor(seconds))}
+                  />
+                </div>
+              )}
+              <TranscriptSource
+                bytes={data}
+                zoom={zoom}
+                highlights={marks}
+                finding={finding}
+                request={request}
+                scroller={scroller}
+                onPage={setPage}
+                onPages={setPages}
+                onError={setProblem}
+                onOpenTopic={props.onOpenTopic}
+                onPlayFrom={
+                  props.recording
+                    ? (seconds) => player.current?.playFrom(seconds)
+                    : undefined
+                }
+                playing={props.recording ? playing : null}
+              />
+            </>
           ) : epub ? (
             <EpubSource
               bytes={data}
@@ -1629,6 +1834,22 @@ export function Reader(props: ReaderProps) {
           style={{ left: menu.x, top: menu.y }}
           onPointerDown={(event) => event.preventDefault()}
         >
+          {transcript && !props.readOnly && props.onHighlightTopics && (
+            <button
+              type="button"
+              className="highlight-topic"
+              onClick={(event) =>
+                setTopicFor({
+                  anchor: event.currentTarget,
+                  text: menu.text,
+                  page: menu.page,
+                })
+              }
+            >
+              <Layers className="size-3 text-tint" aria-hidden />
+              {t("Topic")}
+            </button>
+          )}
           {(props.readOnly ? [] : CATEGORIES).map((category) => (
             <button
               key={category.id}
@@ -1658,6 +1879,26 @@ export function Reader(props: ReaderProps) {
             </button>
           )}
         </div>
+      )}
+      {topicFor && (
+        <TopicPicker
+          anchor={topicFor.anchor}
+          topics={props.topics}
+          chosen={[]}
+          onChange={(topics) => {
+            if (topics.length)
+              props.onAddHighlight({
+                category: "quote",
+                page: topicFor.page,
+                text: topicFor.text,
+                topics,
+              });
+            window.getSelection()?.removeAllRanges();
+            setTopicFor(null);
+            setMenu(null);
+          }}
+          onClose={() => setTopicFor(null)}
+        />
       )}
     </div>
   );

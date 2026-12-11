@@ -5,11 +5,13 @@ them. Binder reads and writes it, and any other tool can too: an item is
 a Markdown file with its properties in the front matter, as Cursive and
 Obsidian read them. This page says what Binder writes and what it reads.
 
-This is version 3 of the format. Version 1 has been used since Binder
+This is version 4 of the format. Version 1 has been used since Binder
 0.1; version 2 adds [topics](#topics), from Binder 0.10; version 3 adds
 [the text of a picture](#text-recognized-in-a-picture), from Binder
-0.15. Binder writes a newer version only once a binder has what needs
-it: its first topic, or its first picture's text. Until then a binder
+0.15; version 4 adds [interviews](#an-interview) and
+[topic groups](#topics), from Binder 0.18. Binder writes a newer version
+only once a binder has what needs it: its first topic, its first
+picture's text, or its first interview or topic group. Until then a binder
 stays at the version it has, and older Binders keep opening it. Nothing
 in a binder changes when it moves to a newer version. The format may
 still change before Binder 1.0. When it does, Binder brings an older
@@ -31,6 +33,8 @@ Thesis/
     ├── Whiteboard after seminar 3.md
     ├── Whiteboard after seminar 3.jpg
     ├── Whiteboard after seminar 3.jpg.scholarkit-text.md
+    ├── Interview with P03.md
+    ├── Interview with P03.transcript.md
     └── Does an e-reader count as a screen.md
 └── topics/
     ├── Recall.md
@@ -119,8 +123,11 @@ never shows too much.
 Without `lists`, the sidebar shows four lists to start with: **Added this
 week** (`added-within: 7`), **Ready to read** (`status: [to-read]`,
 `has-file: true`), **Missing a PDF** (`kind: [article, book, chapter]`,
-`has-file: false`) and **Books and chapters** (`kind: [book, chapter]`).
-Binder writes them into `binder.md` the first time you change a list.
+`has-file: false`) and **Books and chapters** (`kind: [book, chapter]`),
+and in a binder with interviews **Interviews** (`kind: [interview]`).
+Binder writes them into `binder.md` the first time you change a list. A
+binder whose lists are written gets **Interviews** after them with its
+first interview.
 With `lists: []`, the sidebar shows none.
 
 ### Suggestions
@@ -172,8 +179,10 @@ it doesn't know, such as your own properties, are kept as written.
 | Property         | Value                                                                                                                                                                                                              |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `title`          | The title. Without it, the file name is the title.                                                                                                                                                                 |
-| `kind`           | What the item is: `article`, `book`, `chapter`, `webpage`, `lecture`, `slides`, `note`, `thought` or `file`. Without it, the item is a `note`.                                                                     |
+| `kind`           | What the item is: `article`, `book`, `chapter`, `webpage`, `lecture`, `slides`, `interview`, `note`, `thought` or `file`. Without it, the item is a `note`.                                                        |
 | `status`         | How far you are with it: `inbox`, `to-read`, `reading`, `processed` or `set-aside`. Notes have none.                                                                                                               |
+| `recorded`       | When an interview took place, as `YYYY-MM-DD`. From version 4.                                                                                                                                                     |
+| `speakers`       | Who speaks in an interview, as a list, in the order they first speak: `[You, P03]`. From version 4.                                                                                                                |
 | `authors`        | The authors, each as “Family, Given”, or an organization by its name.                                                                                                                                              |
 | `year`           | The year it was published.                                                                                                                                                                                         |
 | `published-in`   | The journal, the book a chapter is in, the proceedings or the website.                                                                                                                                             |
@@ -186,7 +195,7 @@ it doesn't know, such as your own properties, are kept as written.
 | `arxiv`          | The arXiv ID of a preprint, as `1706.03762`, without its version.                                                                                                                                                  |
 | `pmid`           | The PubMed ID of an article.                                                                                                                                                                                       |
 | `url`            | The address of a web page, or where the work is online.                                                                                                                                                            |
-| `file`           | The original file, as a path from the item's own folder. Binder names it after the item and keeps it next to it.                                                                                                   |
+| `file`           | The original file, as a path from the item's own folder. Binder names it after the item and keeps it next to it. An interview's is its transcript.                                                                 |
 | `zotero`         | The item in Zotero, as a `zotero://select/…` link that opens it there. `library` is the Zotero app's own library, `groups/<id>` a group library.                                                                   |
 | `zotero-version` | The version of the Zotero item when Binder last read it, so Binder can tell when it changed.                                                                                                                       |
 | `tags`           | Tags, as a list.                                                                                                                                                                                                   |
@@ -208,17 +217,18 @@ links to them in notes follow.
 
 ### Kinds
 
-| `kind`    | Shown as | What it is                                       |
-| --------- | -------- | ------------------------------------------------ |
-| `article` | Article  | An article in a journal, proceedings or magazine |
-| `book`    | Book     | A book, or the scan of one                       |
-| `chapter` | Chapter  | A chapter in an edited book                      |
-| `webpage` | Web page | A page on the web, kept by its address           |
-| `lecture` | Lecture  | A lecture or talk you attended                   |
-| `slides`  | Slides   | The slides of a talk or a course                 |
-| `note`    | Note     | A note of your own                               |
-| `thought` | Thought  | A short note that belongs to no source yet       |
-| `file`    | File     | Any other file                                   |
+| `kind`      | Shown as  | What it is                                       |
+| ----------- | --------- | ------------------------------------------------ |
+| `article`   | Article   | An article in a journal, proceedings or magazine |
+| `book`      | Book      | A book, or the scan of one                       |
+| `chapter`   | Chapter   | A chapter in an edited book                      |
+| `webpage`   | Web page  | A page on the web, kept by its address           |
+| `lecture`   | Lecture   | A lecture or talk you attended                   |
+| `slides`    | Slides    | The slides of a talk or a course                 |
+| `interview` | Interview | An interview you held, by its transcript         |
+| `note`      | Note      | A note of your own                               |
+| `thought`   | Thought   | A short note that belongs to no source yet       |
+| `file`      | File      | Any other file                                   |
 
 ### Statuses
 
@@ -367,6 +377,69 @@ The student as reader
 Kept a reading log.
 ```
 
+## An interview
+
+An interview is an item of kind `interview`, from version 4. Its
+transcript is a Markdown file next to it, named after the item with
+`.transcript` before `.md`, and `file` points at it:
+
+```markdown
+---
+title: Interview with P03
+kind: interview
+status: reading
+recorded: 2026-11-04
+speakers: [You, P03]
+file: Interview with P03.transcript.md
+added: 2026-11-05
+---
+
+My notes on the interview.
+```
+
+```markdown
+---
+transcript-of: Interview with P03.md
+made-by: import
+---
+
+[03:12] **You:** When you get a reading for a course, what do you do with it first?
+
+[03:18] **P03:** Honestly, I open it on my phone on the bus.
+
+[03:44] **P03:** Only for the exam texts. Printing at the library costs ten cents a page.
+```
+
+| Property        | Value                                                                                       |
+| --------------- | ------------------------------------------------------------------------------------------- |
+| `transcript-of` | The item, as a path from the transcript's folder                                            |
+| `language`      | The language spoken, as a code such as `nl` or `en`. It can be left out.                    |
+| `made-by`       | What made the transcript: `import` for a file brought in, or the speech model that wrote it |
+| `mumble`        | The recording in Mumble the transcript was made from, by its id. It can be left out.        |
+
+Each turn is a paragraph of its own, in the order they were spoken:
+
+- the time it starts, between `[` and `]`, as `mm:ss`, or `h:mm:ss`
+  from an hour on. A transcript without times leaves it out;
+- who speaks, in bold, with a colon: `**P03:**`. A turn without a
+  speaker leaves it out;
+- what they say, on one line.
+
+Binder reads a paragraph it can't read as a turn as a turn's words.
+Binder imports Word, text and subtitle files (`.docx`, `.txt`, `.vtt`,
+`.srt`) into this form; the file imported from is not kept.
+
+The recording can be kept next to the item, named as the item is, and
+`recording` names it: `recording: Interview with P03.m4a`. Binder plays
+it above the transcript, from the time of any turn. Mumble keeps it
+there when asked; it moves and goes away with its item, as the
+transcript does.
+
+Like the highlights file, the transcript is not an item: it moves and
+goes away with its item. A highlight in it is placed by the time of its
+turn: see [Highlights](#highlights). Search and the assistant read the
+transcript as the interview's text.
+
 ## Highlights
 
 The highlights in a source are kept next to its item, in a Markdown file
@@ -391,7 +464,9 @@ Each highlight is one line of a list, in the order they were made:
 - its category in bold: **Claim**, **Definition**, **Method**,
   **Finding** or **Quote**, in English whatever the interface language;
 - `p. N`, the page in a PDF, counted from 1 as the file counts them,
-  or `ch. N`, the chapter in an e-book; a web page has neither;
+  `ch. N`, the chapter in an e-book, or `t. mm:ss`, the time of the
+  turn in an interview's transcript (from version 4); a web page has
+  none of them;
 - the highlighted text between “ and ”, on one line;
 - the topics the highlight is on, if any, each as a link to its topic's
   file between `[[` and `]]`, after a `·`, as Obsidian reads them. From
@@ -416,8 +491,9 @@ source, as a Markdown link to the file with the page after `#page=`:
 ```
 
 - `page` is the page, as in the highlights file. An e-book has
-  `chapter` instead, as in `#chapter=4&highlight=k3x9q2`, and a web
-  page neither.
+  `chapter` instead, as in `#chapter=4&highlight=k3x9q2`, an
+  interview's transcript `t` with the turn's time, as in
+  `#t=03:44&highlight=q0w8ea`, and a web page none of them.
 - `highlight` is the highlight's id. Binder opens the source there, and
   at the page when the highlight is gone.
 - Other apps open the file; most PDF readers go to the page.
@@ -514,15 +590,17 @@ A topic is a Markdown file in `topics/`, named after the topic:
 ---
 kind: topic
 about: What students remember of a text, and how it was measured.
+group: Outcomes
 ---
 
 My notes on the topic, in blocks, as in an item.
 ```
 
-| Property | Value                                                  |
-| -------- | ------------------------------------------------------ |
-| `kind`   | `topic`. A file with it is a topic, not an item.       |
-| `about`  | One line on what the topic covers. It can be left out. |
+| Property | Value                                                                                                                    |
+| -------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `kind`   | `topic`. A file with it is a topic, not an item.                                                                         |
+| `about`  | One line on what the topic covers, shown as **What it means**. It can be left out.                                       |
+| `group`  | The group the topic is in, such as `Barriers`: one line, without commas or brackets. It can be left out. From version 4. |
 
 The body is your notes on the topic. Lines of the front matter Binder
 doesn't know are kept as written.
@@ -542,7 +620,20 @@ topic is deleted, it goes from every item and highlight, and its file
 moves to the trash.
 
 `topics` in `binder.md` holds the order of the topics in the sidebar.
-Topics it doesn't name come after those it does, by name.
+Topics it doesn't name come after those it does, by name. Topics in a
+group stand together, the groups in the order of their first topic, and
+topics in no group come last, under **Other**. A group is only its name
+on its topics: it goes when its last topic leaves it. Binder writes the
+format at version 4 when a topic first gets a group.
+
+**Export…**, **Coded interviews** writes the interviews and their topics
+as a [REFI-QDA](https://www.qdasoftware.org) project (`.qdpx`) for
+NVivo, ATLAS.ti and MAXQDA: each transcript as a text source, a turn a
+line (`[03:18] P03: …`), the topics as codes with `about` as their
+description, the groups as sets of codes, and each passage on a topic as
+a coded selection of the text. Your notes on a topic become a memo on
+its code; a note or thought that quotes a passage, a memo on it. **Codebook
+only** writes the codes and their groups alone (`.qdc`).
 
 ## What Binder can rebuild
 
@@ -576,6 +667,13 @@ Some things stay in the folder only:
 
 Which binder in the account a folder syncs with is kept in the app's data
 folder too, not in the binder.
+
+An item can move to another binder in the account: **Move to another
+binder** takes it there with the files that go with it (its original
+file, highlights, what the assistant wrote, an interview's transcript
+and recording) and the files of the topics it is on that the other
+binder lacks. A name the other binder has already gets a number, as a
+new item's does.
 
 A binder in the account can be shared: its owner invites people to edit
 it or to read it. Everyone in it works on the same files, so an item's

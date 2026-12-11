@@ -30,6 +30,7 @@ import {
   BinderServer,
   desktopTransport,
   openAlexKeyOf,
+  serverMover,
   type Account,
   type ServerProject,
 } from "@/lib/server";
@@ -514,6 +515,31 @@ export function Desktop() {
     [signedIn, accountBinders, openFromAccount],
   );
 
+  /** Opens a binder of the account: its folder here, or a new one synced with it. */
+  const openAccountBinder = useCallback(
+    async (id: string) => {
+      const { recent } = await invoke<{ recent: { path: string }[] }>("binders_list");
+      for (const { path } of recent) {
+        const link = await invoke<Link | null>("link_load", { dir: path }).catch(
+          () => null,
+        );
+        if (link?.projectId === id) return openBinder(path);
+      }
+      await openFromAccount(await server.project(id));
+    },
+    [openBinder, openFromAccount],
+  );
+
+  // A binder in the account moves items to the account's other binders.
+  const linkedId = session?.projectId ?? null;
+  const mover = useMemo(
+    () =>
+      signedIn && linkedId
+        ? serverMover(server, linkedId, (binder) => void openAccountBinder(binder))
+        : undefined,
+    [signedIn, linkedId, openAccountBinder],
+  );
+
   /** Share: signed out, it signs in first; a binder only on this computer syncs first. */
   const share = () => {
     if (!signedIn)
@@ -625,6 +651,8 @@ export function Desktop() {
           readOnly={reader ? { owner: info.owner.name } : undefined}
           me={account?.name}
           shared={others.length > 0}
+          mover={mover}
+          onOpenPage={openAccountPage}
         />
         {accountDialog}
         {sharing === "link" && (

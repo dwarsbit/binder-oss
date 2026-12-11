@@ -151,3 +151,48 @@ describe("links to a place in a source", () => {
     ]);
   });
 });
+
+describe("highlights in an interview's transcript", () => {
+  const TRANSCRIPT = "items/Interview with P03.transcript.md";
+  const MARKS: Highlight[] = [
+    {
+      id: "v3k8pa",
+      category: "quote",
+      page: 224,
+      text: "Only for the exam texts.",
+      topics: ["Printing costs"],
+    },
+    { id: "a0b1c2", category: "quote", page: 0, text: "Hello." },
+  ];
+
+  it("places them by the time of their turn, from 00:00", () => {
+    const source = writeHighlights(
+      "items/Interview with P03.md",
+      MARKS,
+      undefined,
+      "time",
+    );
+    expect(source).toContain(
+      "- **Quote** · t. 03:44 · “Only for the exam texts.” · [[Printing costs]] ^v3k8pa",
+    );
+    expect(source).toContain("- **Quote** · t. 00:00 · “Hello.” ^a0b1c2");
+    expect(readHighlights(source).highlights).toEqual(MARKS);
+  });
+
+  it("links to a time in the transcript, and follows such a link", () => {
+    const href = placeHref("items", {
+      file: TRANSCRIPT,
+      page: 224,
+      highlight: "v3k8pa",
+    });
+    expect(href).toBe("Interview%20with%20P03.transcript.md#t=03:44&highlight=v3k8pa");
+    expect(placeOfHref("items", href)).toEqual({
+      file: TRANSCRIPT,
+      page: 224,
+      highlight: "v3k8pa",
+      text: null,
+    });
+    // Other Markdown files are notes, not places in a source.
+    expect(placeOfHref("items", "Interview%20with%20P03.md")).toBeNull();
+  });
+});

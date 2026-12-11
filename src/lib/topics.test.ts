@@ -10,7 +10,11 @@ import {
 import { readHighlights, writeHighlights, type Highlight } from "./highlights";
 import { inList } from "./lists";
 import {
+  orderAfterRegroup,
+  overviewMarkdown,
   readTopicFile,
+  topicGroups,
+  topicOverview,
   topicContents,
   topicMarkdown,
   topicName,
@@ -50,7 +54,7 @@ const project = () => ({
       "---\ntitle: A thought\nkind: thought\ntopics: [Recall]\n---\n",
     "topics/Recall.md":
       "---\nkind: topic\nabout: What students remember.\n---\n\nMy notes.\n",
-  },
+  } as Record<string, string>,
 });
 
 describe("topics", () => {
@@ -79,6 +83,7 @@ describe("topics", () => {
       name: "Recall",
       path: "topics/Recall.md",
       about: "What students remember.",
+      group: "",
       markdown: "My notes.\n",
     });
   });
@@ -86,8 +91,22 @@ describe("topics", () => {
   it("finds every topic in the order of binder.md", () => {
     const p = project();
     expect(topicsIn(p, itemsOf(p))).toEqual([
-      { name: "Reading on screen", path: null, highlights: 1, items: 0 },
-      { name: "Recall", path: "topics/Recall.md", highlights: 1, items: 2 },
+      {
+        name: "Reading on screen",
+        path: null,
+        group: "",
+        about: "",
+        highlights: 1,
+        items: 0,
+      },
+      {
+        name: "Recall",
+        path: "topics/Recall.md",
+        group: "",
+        about: "What students remember.",
+        highlights: 1,
+        items: 2,
+      },
     ]);
   });
 
@@ -188,5 +207,76 @@ describe("topics", () => {
     expect(markdown).toContain("### 2019: The reading student\n\nNo highlights yet.");
     expect(markdown).toContain("## Notes and thoughts\n\n- A thought");
     expect(markdown).toContain("## Works\n\n- Okafor, N. (2021). Screen or paper.");
+  });
+
+  it("writes a topic's group and takes it out again", () => {
+    const grouped = writeTopicFile(project().pages["topics/Recall.md"], {
+      group: " Barriers, [old] ",
+    });
+    expect(grouped).toContain("about: What students remember.\ngroup: Barriers old\n");
+    expect(readTopicFile("topics/Recall.md", grouped).group).toBe("Barriers old");
+    expect(writeTopicFile(grouped, { group: "" })).not.toContain("group:");
+  });
+
+  it("puts topics in a group together, the others last", () => {
+    const p = project();
+    p.pages["topics/Recall.md"] = writeTopicFile(p.pages["topics/Recall.md"], {
+      group: "Memory",
+    });
+    p.pages[BINDER_FILE] = writeTopicOrder(p.pages[BINDER_FILE], [
+      "Reading on screen",
+      "Recall",
+    ]);
+    const topics = topicsIn(p, itemsOf(p));
+    expect(topics.map((topic) => [topic.name, topic.group])).toEqual([
+      ["Recall", "Memory"],
+      ["Reading on screen", ""],
+    ]);
+    expect(topicGroups(topics).map((group) => group.name)).toEqual(["Memory", ""]);
+  });
+
+  it("moves a topic after its new group's last topic", () => {
+    const topics = [
+      { name: "A", group: "One" },
+      { name: "B", group: "Two" },
+      { name: "C", group: "One" },
+      { name: "D", group: "" },
+    ];
+    expect(orderAfterRegroup(topics, "D", "One")).toEqual(["A", "B", "C", "D"]);
+    expect(orderAfterRegroup(topics, "A", "")).toEqual(["B", "C", "D", "A"]);
+    expect(orderAfterRegroup(topics, "B", "New")).toEqual(["A", "C", "D", "B"]);
+  });
+
+  it("shows every interview in the overview, and the papers on a topic", () => {
+    const p = project();
+    p.pages["items/Interview with P03.md"] =
+      "---\ntitle: Interview with P03\nkind: interview\nrecorded: 2026-11-04\nspeakers: [You, P03]\n---\n";
+    p.pages["items/Interview with P01.md"] =
+      "---\ntitle: Interview with P01\nkind: interview\nrecorded: 2026-10-28\nspeakers: [You, P01]\ntopics: [Recall]\n---\n";
+    const names = ["Reading on screen", "Recall"];
+    const rows = topicOverview(p, itemsOf(p), names);
+    expect(rows.map((row) => row.item.title)).toEqual([
+      "Interview with P01",
+      "Interview with P03",
+      "Screen or paper",
+      "The reading student",
+    ]);
+    const topics = topicsIn(p, itemsOf(p));
+    const words = {
+      topic: "Topic",
+      about: "What it means",
+      papers: "Papers",
+      other: "Other",
+      onTopic: "On topic",
+    };
+    expect(overviewMarkdown(topics, rows, "interviews", words)).toBe(
+      [
+        "| Topic | What it means | P01 | P03 | Papers |",
+        "| --- | --- | --- | --- | --- |",
+        "| Reading on screen |  |  |  | 1 |",
+        "| Recall | What students remember. | On topic |  | 1 |",
+        "",
+      ].join("\n"),
+    );
   });
 });

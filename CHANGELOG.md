@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.18.0 (unreleased)
+
+- **Interviews** are sources now. **Add to binder**, **Interview** reads a transcript from Teams, Zoom, Otter and others (a Word, text or subtitle file), finds who speaks, and lets you give each speaker a code such as P03. The transcript opens next to your notes, turn by turn with its times. Select a passage and choose **Topic** to put it on a topic: the topics show beside each turn and on the topic's page, as highlights do in papers. Search and the assistant read the transcript. Binder 0.17 and older open a binder with an interview read-only: update Binder on your other computers.
+- **Topic groups**: put topics in groups, such as **Barriers**, in the **Group** field on a topic's page. The sidebar and the topics overview show them by group.
+- **The topics overview** has a row for each topic now, with **What it means**, and a column for each source. In a binder with interviews, choose **Interviews**, **Papers** or **Both**. Drag a topic onto a group's heading to move it.
+- **Coded interviews**: **Export…** saves your interviews as a REFI-QDA project (.qdpx) that NVivo, ATLAS.ti and MAXQDA open, with your topics as codes, topic groups as code groups and your notes as memos. **Codebook only** saves the topics alone (.qdc).
+- A binder with interviews has an **Interviews** list. Binder 0.17 and older open a binder with topic groups read-only, as with interviews.
+- **Listen while you read**: an interview transcribed in Mumble can keep its recording. A player sits above the transcript; click a time to listen from there, and the turn that plays is marked. **Edit in Mumble** opens the interview there.
+- **Move to another binder**: in a binder in your account, the move button at the top of an item takes it to another binder of yours, with its file, highlights, transcript and the topics it is on. In the Transcriptions binder Mumble makes, an interview offers to move to the binder you worked in last.
+
 ## 0.17.0 (2026-12-10)
 
 - **In your browser**, Binder has its own address: [binder.scholarkit.app](https://binder.scholarkit.app), with each binder at binder.scholarkit.app/projects/… instead of app.scholarkit.app/binder/projects/…. Signing in and your account page are at account.scholarkit.app, and app.scholarkit.app lists everything you have in every app. Sign in once more after the move. After that, one sign-in covers every app.

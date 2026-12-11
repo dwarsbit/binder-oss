@@ -19,6 +19,7 @@ import { BINDER_FILE, writeBinderInfo } from "@/lib/binder";
 import {
   BinderServer,
   browserTransport,
+  serverMover,
   type Account,
   type ServerProject,
 } from "@/lib/server";
@@ -273,6 +274,16 @@ function OpenBinder({ id, account }: { id: string; account: Account }) {
     );
   }, [openItem]);
 
+  const mover = useMemo(
+    () =>
+      serverMover(server, id, (binder, item) =>
+        window.location.assign(
+          `${ADDRESS.of(binder)}?item=${encodeURIComponent(item)}`,
+        ),
+      ),
+    [id],
+  );
+
   // Shared with you to read: the binder shows as it is, with nothing to change it with.
   const reader = info && (info.role === "viewer" || info.role === "commenter");
   const status = reader
@@ -291,6 +302,8 @@ function OpenBinder({ id, account }: { id: string; account: Account }) {
         status={status}
         projectId={id}
         openItem={openItem}
+        mover={mover}
+        onOpenPage={(page) => window.open(pageAddress(page), "_blank", "noopener")}
         onSwitchBinder={() => go(ADDRESS.list)}
         homeHref="/"
         account={accountMenu(account)}

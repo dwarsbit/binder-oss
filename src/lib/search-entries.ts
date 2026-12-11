@@ -17,6 +17,7 @@ import {
   withExtractPages,
 } from "@scholarkit/search/extract";
 import { highlightsPathOf, readHighlights, unitOf } from "./highlights";
+import { isTranscriptPath, readTranscript } from "./transcript";
 import { isEpub, isPdf, normalize, type FileText, type TextIndex } from "./text";
 import { topicFiles } from "./topics";
 
@@ -127,6 +128,19 @@ export function searchEntries(project: Project, text: TextIndex | null): SearchE
         place: { kind: "picture" },
         text: normalize(picture.text),
       });
+    if (item.file && isTranscriptPath(item.file)) {
+      readTranscript(project.pages[item.file]).turns.forEach((turn, at) => {
+        if (!turn.text) return;
+        entries.push({
+          ...base,
+          id: `${item.path}#turn=${at}`,
+          scope: "sources",
+          place: { kind: "transcript", n: turn.time },
+          text: normalize(turn.speaker ? `${turn.speaker}: ${turn.text}` : turn.text),
+        });
+      });
+      continue;
+    }
     if (!item.file) continue;
     const file = text?.[item.file];
     const pdf = isPdf(item.file);

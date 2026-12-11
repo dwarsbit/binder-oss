@@ -278,3 +278,77 @@ describe("tags and Zotero", () => {
     expect(readItem("items/y.md", own).addedBy).toBe("");
   });
 });
+
+describe("interviews", () => {
+  const source = newItemSource(
+    {
+      title: "Interview with P03",
+      kind: "interview",
+      recorded: "2026-11-04",
+      speakers: ["You", "P03"],
+      file: "Interview with P03.transcript.md",
+    },
+    "2026-11-05",
+  );
+
+  it("writes the interview's date and speakers after its status", () => {
+    expect(source).toBe(
+      [
+        "---",
+        "title: Interview with P03",
+        "kind: interview",
+        "status: inbox",
+        "recorded: 2026-11-04",
+        "speakers: [You, P03]",
+        "file: Interview with P03.transcript.md",
+        "added: 2026-11-05",
+        "---",
+        "",
+        "",
+      ].join("\n"),
+    );
+    const item = readItem("items/Interview with P03.md", source);
+    expect(item).toMatchObject({
+      kind: "interview",
+      recorded: "2026-11-04",
+      speakers: ["You", "P03"],
+      file: "items/Interview with P03.transcript.md",
+    });
+  });
+
+  it("reads the recording next to it, and writes it after the transcript", () => {
+    const kept = setProperties(source, { recording: "Interview with P03.m4a" });
+    expect(kept).toContain(
+      "file: Interview with P03.transcript.md\nrecording: Interview with P03.m4a\n",
+    );
+    expect(readItem("items/Interview with P03.md", kept).recording).toBe(
+      "items/Interview with P03.m4a",
+    );
+    expect(readItem("items/Interview with P03.md", source).recording).toBeNull();
+  });
+
+  it("keeps the transcript out of the items", () => {
+    const items = itemsOf({
+      name: "Thesis",
+      folders: ["items"],
+      pages: {
+        "items/Interview with P03.md": source,
+        "items/Interview with P03.transcript.md":
+          "---\ntranscript-of: Interview with P03.md\n---\n\n[03:12] **You:** Hello.\n",
+      },
+    });
+    expect(items.map((item) => item.path)).toEqual(["items/Interview with P03.md"]);
+  });
+
+  it("finds a name free for the item and its transcript", () => {
+    const project = {
+      name: "Thesis",
+      folders: ["items"],
+      pages: { "items/Interview with P03.transcript.md": "" },
+    };
+    expect(freeItemPath(project, "Interview with P03", ".transcript.md")).toEqual({
+      path: "items/Interview with P03 2.md",
+      file: "items/Interview with P03 2.transcript.md",
+    });
+  });
+});

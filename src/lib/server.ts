@@ -1,3 +1,4 @@
+import type { ItemMover } from "@/components/MoveDialog";
 import { invoke } from "@tauri-apps/api/core";
 import type {
   OpenAccessResponse,
@@ -73,6 +74,26 @@ export const desktopTransport: Transport = async (method, path, body) => {
 export class BinderServer extends AccountServer {
   constructor(send: Transport) {
     super(send, "binder", t("Sign in to your Scholarkit account first."));
+  }
+
+  /** Moves an item, with its files, from one binder of the account to another. */
+  moveItem(
+    binder: string,
+    item: string,
+    to: string,
+  ): Promise<{ binder: string; item: string }> {
+    return this.call("POST", `/api/binders/${encodeURIComponent(binder)}/items/move`, {
+      json: { item, to },
+    });
+  }
+
+  /** The binder Mumble saves new recordings in; null when it has none, or can't be asked. */
+  async mumbleBinder(): Promise<string | null> {
+    const found = await this.call<{ binder: string | null }>(
+      "GET",
+      "/api/mumble/settings",
+    ).catch(() => null);
+    return found?.binder ?? null;
   }
 
   /**
@@ -220,3 +241,25 @@ export const openAlexKeyOf = (server: BinderServer): OpenAlexKeyStore => ({
   save: (key) => server.saveOpenAlexKey(key),
   forget: () => server.forgetOpenAlexKey(),
 });
+
+/** Moving items from the binder `id` to the account's other binders, through the server. */
+export function serverMover(
+  server: BinderServer,
+  id: string,
+  open: (binder: string, item: string) => void,
+): ItemMover {
+  return {
+    targets: async () =>
+      (await server.projects())
+        .filter((binder) => binder.writable && binder.id !== id)
+        .map((binder) => ({
+          id: binder.id,
+          name: binder.name,
+          sharedBy: binder.role === "owner" ? undefined : binder.owner.name,
+          updatedAt: binder.updatedAt,
+        })),
+    move: (path, to) => server.moveItem(id, path, to),
+    open,
+    savesFromMumble: async () => (await server.mumbleBinder()) === id,
+  };
+}

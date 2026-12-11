@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readItem, writeBinderInfo } from "./binder";
 import { inView } from "./items";
 import {
+  addInterviewsList,
   defaultLists,
   freeListName,
   inList,
@@ -204,5 +205,18 @@ describe("views", () => {
     expect(inView(BOOK, { kind: "list", name: "Books" }, lists)).toBe(true);
     expect(inView(ARTICLE, { kind: "list", name: "Books" }, lists)).toBe(false);
     expect(inView(BOOK, { kind: "list", name: "Gone" }, lists)).toBe(false);
+  });
+
+  it("adds the Interviews list to a binder with interviews", () => {
+    expect(readLists(undefined, true).map((list) => list.name)).toContain("Interviews");
+    expect(addInterviewsList("---\nbinder: 4\n---\n")).toBeNull();
+    const written = writeLists("---\nbinder: 4\n---\n", defaultLists());
+    const next = addInterviewsList(written);
+    expect(readLists(next ?? "").at(-1)).toEqual({
+      name: "Interviews",
+      filters: { kind: ["interview"] },
+      unknown: [],
+    });
+    expect(addInterviewsList(next ?? "")).toBeNull();
   });
 });

@@ -10,6 +10,7 @@
   ],
   "exports": {
     "./components/AppShell": "./src/components/AppShell.tsx",
+    "./components/AudioPlayer": "./src/components/AudioPlayer.tsx",
     "./components/BinderSources": "./src/components/BinderSources.tsx",
     "./components/CiteMenu": "./src/components/CiteMenu.tsx",
     "./components/CodeBlockView": "./src/components/CodeBlockView.tsx",

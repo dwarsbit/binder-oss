@@ -66,8 +66,15 @@ export interface SavedList {
   unknown: Property[];
 }
 
-/** The lists a binder starts with, until you change one. */
-export function defaultLists(): SavedList[] {
+/** The list of a binder's interviews. */
+export const interviewsList = (): SavedList => ({
+  name: t("Interviews"),
+  filters: { kind: ["interview"] },
+  unknown: [],
+});
+
+/** The lists a binder starts with, until you change one; with interviews, one of them. */
+export function defaultLists(interviews = false): SavedList[] {
   return [
     { name: t("Added this week"), filters: { addedWithin: 7 }, unknown: [] },
     {
@@ -85,6 +92,7 @@ export function defaultLists(): SavedList[] {
       filters: { kind: ["book", "chapter"] },
       unknown: [],
     },
+    ...(interviews ? [interviewsList()] : []),
   ];
 }
 
@@ -152,11 +160,11 @@ function readList(lines: string[]): SavedList | null {
   };
 }
 
-/** The saved lists in `binder.md`, or the ones a binder starts with. */
-export function readLists(source: string | undefined): SavedList[] {
+/** The saved lists in `binder.md`, or the ones a binder starts with: with interviews, their list too. */
+export function readLists(source: string | undefined, interviews = false): SavedList[] {
   const lines = readPage(source ?? "").properties.split(/\r?\n/);
   const found = findLists(lines);
-  if (!found) return defaultLists();
+  if (!found) return defaultLists(interviews);
   const block = lines.slice(found.at + 1, found.end);
   const lists: SavedList[] = [];
   let entry: string[] | null = null;
@@ -276,4 +284,18 @@ export function freeListName(
     const name = `${wanted} ${n}`;
     if (!taken.has(name.toLowerCase())) return name;
   }
+}
+
+/**
+ * `binder.md` with the Interviews list after its saved lists, for a
+ * binder's first interview; null when it has no lists of its own yet, or
+ * already has a list of interviews.
+ */
+export function addInterviewsList(source: string | undefined): string | null {
+  if (!findLists(readPage(source ?? "").properties.split(/\r?\n/))) return null;
+  const lists = readLists(source);
+  if (lists.some((list) => list.filters.kind?.includes("interview"))) return null;
+  const list = interviewsList();
+  if (lists.some((other) => other.name === list.name)) return null;
+  return writeLists(source, [...lists, list]);
 }

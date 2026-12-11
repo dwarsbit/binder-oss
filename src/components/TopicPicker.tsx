@@ -27,8 +27,14 @@ export function TopicPicker({
   onClose: () => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLInputElement>(null);
   const [find, setFind] = useState("");
   const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
+  // The box is hidden until it is placed, and a hidden field can't take the focus.
+  const placed = place !== null;
+  useEffect(() => {
+    if (placed) input.current?.focus();
+  }, [placed]);
 
   useLayoutEffect(() => {
     const at = () => {
@@ -96,6 +102,7 @@ export function TopicPicker({
       <label className="mb-1 flex h-7 items-center gap-1.5 rounded-md border border-ring px-2">
         <Search className="size-3.5 flex-none text-muted-foreground" aria-hidden />
         <input
+          ref={input}
           autoFocus
           value={find}
           aria-label={t("Find or add a topic")}

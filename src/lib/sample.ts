@@ -8,14 +8,25 @@ import {
 import { highlightLine, placeHref, writeHighlights } from "./highlights";
 import { writeAssistant } from "./assistant/file";
 import { writeTopicFile } from "./topics";
+import { writeTranscript } from "./transcript";
 import { SAMPLE_FILES } from "./sample-files";
 
 /**
  * The demo binder that `pnpm dev` opens in a browser: a student's thesis
  * on how first-year students read, with sources in every status, a
- * thought and a note, and two topics.
+ * thought and a note, an interview, and two topics.
  */
 const ITEMS: Array<NewItem & { path: string; added: string }> = [
+  {
+    path: "items/Interview with P03.md",
+    added: "2026-11-05",
+    title: "Interview with P03",
+    kind: "interview",
+    status: "reading",
+    recorded: "2026-11-04",
+    speakers: ["You", "P03"],
+    file: "Interview with P03.transcript.md",
+  },
   {
     path: "items/Screen or paper how first-year students read course texts.md",
     added: "2026-11-12",
@@ -236,7 +247,63 @@ export const SAMPLE_BINDER: Project = {
         undefined,
         "How do first-year students read for their courses, and do they read less on screen than on paper?",
       ),
-      2,
+      4,
+    ),
+    "items/Interview with P03.transcript.md": writeTranscript(
+      "items/Interview with P03.md",
+      {
+        language: "en",
+        madeBy: "import",
+        turns: [
+          {
+            time: 192,
+            speaker: "You",
+            text: "When you get a reading for a course, what do you do with it first?",
+          },
+          {
+            time: 198,
+            speaker: "P03",
+            text: "Honestly, I open it on my phone on the bus. I scroll through to see how long it is, and if it's more than twenty pages I mostly skim the headings.",
+          },
+          { time: 221, speaker: "You", text: "And do you ever print it?" },
+          {
+            time: 224,
+            speaker: "P03",
+            text: "Only for the exam texts. Printing at the library costs ten cents a page, so for a whole reader that's like thirty euros.",
+          },
+          {
+            time: 250,
+            speaker: "You",
+            text: "Do you remember more from the ones you printed?",
+          },
+          {
+            time: 254,
+            speaker: "P03",
+            text: "Yes, I think so. With paper I write in the margins, and I can see where something was on the page when I try to remember it.",
+          },
+        ],
+      },
+    ),
+    "items/Interview with P03.highlights.md": writeHighlights(
+      "items/Interview with P03.md",
+      [
+        {
+          id: "v3k8pa",
+          category: "quote",
+          page: 198,
+          text: "I open it on my phone on the bus.",
+          topics: ["Reading on screen"],
+        },
+        {
+          id: "m2q7tz",
+          category: "quote",
+          page: 254,
+          text: "With paper I write in the margins, and I can see where something was on the page when I try to remember it.",
+          topics: ["Recall"],
+        },
+      ],
+      undefined,
+      "time",
     ),
     "topics/Recall.md": writeTopicFile(undefined, {
       about:

@@ -19,6 +19,7 @@ import { exportReferences } from "./export";
 import {
   CATEGORIES,
   highlightsPathOf,
+  hasPlace,
   placeMark,
   readHighlights,
   unitOf,
@@ -57,6 +58,8 @@ export interface TopicFile {
   path: string;
   /** One line on what the topic covers. */
   about: string;
+  /** The group the topic is in, such as "Barriers"; empty when none. */
+  group: string;
   /** Your notes on the topic: the file's body. */
   markdown: string;
 }
@@ -67,6 +70,15 @@ const textOf = (properties: Property[], key: string) => {
   return found.kind === "list" ? found.value.join(", ") : String(found.value).trim();
 };
 
+/** A group's name as Binder keeps it: on one line, without a comma or brackets. */
+export function topicGroupName(wanted: string): string {
+  return wanted
+    .replace(/[[\],]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 80);
+}
+
 /** A topic's file, read: its name is the file's name. */
 export function readTopicFile(path: string, source: string): TopicFile {
   const page = readPage(source);
@@ -74,6 +86,7 @@ export function readTopicFile(path: string, source: string): TopicFile {
     name: baseName(path).replace(/\.md$/i, ""),
     path,
     about: textOf(parseProperties(page.properties), "about"),
+    group: topicGroupName(textOf(parseProperties(page.properties), "group")),
     markdown: page.markdown,
   };
 }
@@ -85,24 +98,34 @@ export function topicFiles(project: Project): TopicFile[] {
     .map(([path, source]) => readTopicFile(path, source));
 }
 
+/** What can change in a topic's file. */
+export interface TopicChanges {
+  about?: string;
+  /** Empty takes the topic out of its group. */
+  group?: string;
+  markdown?: string;
+}
+
 /**
- * A topic's file with what it covers and your notes. Lines of its front
- * matter Binder doesn't know stay as written.
+ * A topic's file with what it covers, its group and your notes. Lines of
+ * its front matter Binder doesn't know stay as written.
  */
 export function writeTopicFile(
   previous: string | undefined,
-  changes: { about?: string; markdown?: string },
+  changes: TopicChanges,
 ): string {
   const page = readPage(previous ?? "");
-  let properties = parseProperties(page.properties).filter(
-    (p) => p.kind === "raw" || (p.key !== "kind" && p.key !== "about"),
+  const before = parseProperties(page.properties);
+  let properties = before.filter(
+    (p) =>
+      p.kind === "raw" || (p.key !== "kind" && p.key !== "about" && p.key !== "group"),
   );
-  const about = (
-    changes.about ?? textOf(parseProperties(page.properties), "about")
-  ).trim();
+  const about = (changes.about ?? textOf(before, "about")).trim();
+  const group = topicGroupName(changes.group ?? textOf(before, "group"));
   const own: Property[] = [{ kind: "text", key: "kind", value: "topic" }];
   if (about)
     own.push({ kind: "text", key: "about", value: about.replace(/\s+/g, " ") });
+  if (group) own.push({ kind: "text", key: "group", value: group });
   properties = [...own, ...properties];
   return writePage({
     title: "",
@@ -157,6 +180,10 @@ export interface TopicSummary {
   name: string;
   /** The topic's file; null for a topic only named on items or highlights. */
   path: string | null;
+  /** Its group; empty when it is in none. */
+  group: string;
+  /** One line on what it covers: "What it means". */
+  about: string;
   highlights: number;
   /** Items, notes and thoughts on the topic as a whole. */
   items: number;
@@ -165,19 +192,25 @@ export interface TopicSummary {
 /**
  * Every topic of a binder: those with a file, and those named on an item
  * or a highlight. In the order of `topics` in `binder.md`; the others
- * after them, by name.
+ * after them, by name. Topics in a group stand together, the groups in
+ * the order of their first topic, and topics in none after them.
  */
 export function topicsIn(project: Project, items: Item[]): TopicSummary[] {
   const found = new Map<string, TopicSummary>();
   const get = (name: string) => {
     let entry = found.get(name);
     if (!entry) {
-      entry = { name, path: null, highlights: 0, items: 0 };
+      entry = { name, path: null, group: "", about: "", highlights: 0, items: 0 };
       found.set(name, entry);
     }
     return entry;
   };
-  for (const file of topicFiles(project)) get(file.name).path = file.path;
+  for (const file of topicFiles(project))
+    Object.assign(get(file.name), {
+      path: file.path,
+      group: file.group,
+      about: file.about,
+    });
   for (const item of items) for (const name of new Set(item.topics)) get(name).items++;
   for (const highlights of highlightsBy(project, items).values())
     for (const h of highlights)
@@ -187,9 +220,51 @@ export function topicsIn(project: Project, items: Item[]): TopicSummary[] {
     const at = order.indexOf(name);
     return at < 0 ? order.length : at;
   };
-  return [...found.values()].sort(
+  const ordered = [...found.values()].sort(
     (a, b) => rank(a.name) - rank(b.name) || a.name.localeCompare(b.name),
   );
+  return topicGroups(ordered).flatMap((group) => group.topics);
+}
+
+/** A group of topics, as the overview and the sidebar show them; "" holds the topics in none. */
+export interface TopicGroup<T extends { group: string }> {
+  name: string;
+  topics: T[];
+}
+
+/**
+ * Topics by group: the groups in the order of their first topic, then the
+ * topics in no group. Within a group, the topics keep their order.
+ */
+export function topicGroups<T extends { group: string }>(topics: T[]): TopicGroup<T>[] {
+  const groups = new Map<string, T[]>();
+  for (const topic of topics) {
+    const list = groups.get(topic.group);
+    if (list) list.push(topic);
+    else groups.set(topic.group, [topic]);
+  }
+  const named = [...groups].filter(([name]) => name);
+  const none = groups.get("");
+  return [
+    ...named.map(([name, list]) => ({ name, topics: list })),
+    ...(none ? [{ name: "", topics: none }] : []),
+  ];
+}
+
+/**
+ * The order of the topics once one of them moved into a group: it goes
+ * after the group's last topic, or to the end for a new group or none.
+ */
+export function orderAfterRegroup(
+  topics: Array<{ name: string; group: string }>,
+  name: string,
+  group: string,
+): string[] {
+  const others = topics.filter((topic) => topic.name !== name);
+  const last = group ? others.map((topic) => topic.group).lastIndexOf(group) : -1;
+  const names = others.map((topic) => topic.name);
+  names.splice(last < 0 ? names.length : last + 1, 0, name);
+  return names;
 }
 
 /** A source on a topic: its highlights on it, and whether the whole source is on it. */
@@ -322,7 +397,7 @@ export function topicMarkdown(
           ? highlights
               .map(
                 (h) =>
-                  `- **${categoryName(h)}**${h.page ? ` · ${placeMark(unitOf(item.file), h.page)}` : ""} · “${h.text}”`,
+                  `- **${categoryName(h)}**${hasPlace(h.page, unitOf(item.file)) ? ` · ${placeMark(unitOf(item.file), h.page)}` : ""} · “${h.text}”`,
               )
               .join("\n")
           : words.noHighlights,
@@ -362,14 +437,19 @@ export interface OverviewRow {
   cells: OverviewCell[];
 }
 
-/** The sources on any of these topics, each with what it has on each: the overview's rows. */
+/**
+ * The sources in the overview, each with what it has on each topic, in
+ * the topics' order: every interview, by the day it was recorded, then
+ * the other sources on any of the topics, in the order they are cited.
+ */
 export function topicOverview(
   project: Project,
   items: Item[],
   names: string[],
 ): OverviewRow[] {
   const marks = highlightsBy(project, items);
-  const rows: OverviewRow[] = [];
+  const interviews: OverviewRow[] = [];
+  const others: OverviewRow[] = [];
   for (const item of items) {
     if (isOwnWriting(item.kind)) continue;
     const highlights = marks.get(item.path) ?? [];
@@ -377,30 +457,101 @@ export function topicOverview(
       highlights: highlights.filter((h) => h.topics?.includes(name)).length,
       onItem: item.topics.includes(name),
     }));
-    if (cells.some((cell) => cell.highlights > 0 || cell.onItem))
-      rows.push({ item, cells });
+    if (item.kind === "interview") interviews.push({ item, cells });
+    else if (cells.some((cell) => cell.highlights > 0 || cell.onItem))
+      others.push({ item, cells });
   }
-  return rows.sort((a, b) => sourceOrder(a.item, b.item));
+  interviews.sort(
+    (a, b) =>
+      (a.item.recorded || "9999").localeCompare(b.item.recorded || "9999") ||
+      a.item.title.localeCompare(b.item.title),
+  );
+  return [...interviews, ...others.sort((a, b) => sourceOrder(a.item, b.item))];
 }
 
-/** The overview as a Markdown table: a row for each source, a column for each topic. */
-export function overviewMarkdown(
-  names: string[],
+/** Whether a source in the overview has anything on a topic. */
+export const hasAnything = (row: OverviewRow) =>
+  row.cells.some((cell) => cell.highlights > 0 || cell.onItem);
+
+/**
+ * A source's short name at the head of its column: an interview by who
+ * was interviewed (`P03`), another source by its authors and year.
+ */
+export function columnLabel(item: Item): string {
+  if (item.kind === "interview") return item.speakers.slice(1).join(", ") || item.title;
+  return (
+    [authorsShort(item.authors), item.year].filter(Boolean).join(" ") || item.title
+  );
+}
+
+/** Which sources the overview shows in its columns. */
+export type OverviewSources = "interviews" | "papers" | "both";
+
+/** The overview's columns: the sources it shows, by what it shows. */
+export function overviewColumns(
   rows: OverviewRow[],
-  words: { source: string; onTopic: string },
+  shown: OverviewSources,
+): OverviewRow[] {
+  return rows.filter((row) =>
+    shown === "both"
+      ? true
+      : (row.item.kind === "interview") === (shown === "interviews"),
+  );
+}
+
+/**
+ * The overview as a Markdown table: a row for each topic, by group, with
+ * what it means; a column for each source shown, and with interviews
+ * shown alone, one for the highlights in all papers together.
+ */
+export function overviewMarkdown(
+  topics: Array<{ name: string; group: string; about: string }>,
+  rows: OverviewRow[],
+  shown: OverviewSources,
+  words: {
+    topic: string;
+    about: string;
+    papers: string;
+    other: string;
+    onTopic: string;
+  },
 ): string {
   const cell = (text: string) => text.replace(/\|/g, "\\|").replace(/\s+/g, " ");
-  const head = `| ${[words.source, ...names].map(cell).join(" | ")} |`;
-  const rule = `| ${["---", ...names.map(() => "---")].join(" | ")} |`;
-  const body = rows.map(({ item, cells }) => {
-    const who = [authorsShort(item.authors), item.year].filter(Boolean).join(" ");
-    const source = who ? `${item.title} (${who})` : item.title;
-    return `| ${[
-      cell(source),
-      ...cells.map((c) =>
-        c.highlights ? String(c.highlights) : c.onItem ? cell(words.onTopic) : "",
-      ),
-    ].join(" | ")} |`;
-  });
-  return `${[head, rule, ...body].join("\n")}\n`;
+  const columns = overviewColumns(rows, shown);
+  const papers =
+    shown === "interviews" ? rows.filter((row) => row.item.kind !== "interview") : [];
+  const index = new Map(topics.map((topic, at) => [topic.name, at]));
+  const heads = [
+    words.topic,
+    words.about,
+    ...columns.map((row) => columnLabel(row.item)),
+    ...(papers.length ? [words.papers] : []),
+  ];
+  const lines = [
+    `| ${heads.map(cell).join(" | ")} |`,
+    `| ${heads.map(() => "---").join(" | ")} |`,
+  ];
+  const grouped = topicGroups(topics);
+  const named = grouped.some((group) => group.name);
+  for (const group of grouped) {
+    if (named)
+      lines.push(
+        `| ${[`**${cell(group.name || words.other)}**`, ...heads.slice(1).map(() => "")].join(" | ")} |`,
+      );
+    for (const topic of group.topics) {
+      const at = index.get(topic.name) ?? 0;
+      const count = (c: OverviewCell) =>
+        c.highlights ? String(c.highlights) : c.onItem ? words.onTopic : "";
+      const sum = papers.reduce((total, row) => total + row.cells[at].highlights, 0);
+      lines.push(
+        `| ${[
+          cell(topic.name),
+          cell(topic.about),
+          ...columns.map((row) => cell(count(row.cells[at]))),
+          ...(papers.length ? [sum ? String(sum) : ""] : []),
+        ].join(" | ")} |`,
+      );
+    }
+  }
+  return `${lines.join("\n")}\n`;
 }

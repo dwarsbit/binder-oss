@@ -25,13 +25,18 @@ const TYPES: Record<Kind, ReferenceType> = {
   webpage: "webpage",
   lecture: "other",
   slides: "other",
+  interview: "other",
   file: "other",
   note: "other",
   thought: "other",
 };
 
-/** Whether an item goes in an export: every source, not your own notes and thoughts. */
-export const isExportable = (item: Item) => !isOwnWriting(item.kind);
+/**
+ * Whether an item goes in an export: every source, not your own notes and thoughts, and not an
+ * interview, which is your own data rather than a work to cite.
+ */
+export const isExportable = (item: Item) =>
+  !isOwnWriting(item.kind) && item.kind !== "interview";
 
 /** The items as references, each with its own citation key, like `okafor2021`. */
 export function exportReferences(items: Item[]): ExportReference[] {

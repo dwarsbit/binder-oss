@@ -1,3 +1,4 @@
+import { isTranscriptPath } from "../transcript";
 import {
   stringArg,
   toolkit,
@@ -21,7 +22,7 @@ import {
   type Item,
   type Kind,
 } from "../binder";
-import { CATEGORIES, type Category, type Highlight } from "../highlights";
+import { CATEGORIES, placeMark, type Category, type Highlight } from "../highlights";
 import { itemOfReference } from "../items";
 import { topicName } from "../topics";
 import { isPaged, isReadable } from "../text";
@@ -160,7 +161,9 @@ function line(item: Item): string {
     item.status ? statusLabel(item.status) : "",
     item.tags.length ? `tags: ${item.tags.join(", ")}` : "",
     item.topics.length ? `topics: ${item.topics.join(", ")}` : "",
-    item.file && isReadable(item.file) ? "has text" : "no text",
+    item.file && (isReadable(item.file) || isTranscriptPath(item.file))
+      ? "has text"
+      : "no text",
   ];
   return parts.filter(Boolean).join(" | ");
 }
@@ -214,6 +217,11 @@ export function binderKit(host: BinderHost, numbers: Numbering): Toolkit<BinderC
   };
   const unitOf = (item: Item) =>
     item.file && /\.epub$/i.test(item.file) ? "chapter" : "page";
+  /** Where a highlight is: "page 4", "chapter 3", or "t. 03:44" in an interview's transcript. */
+  const highlightPlace = (item: Item, n: number) =>
+    item.file && isTranscriptPath(item.file)
+      ? placeMark("time", n)
+      : `${unitOf(item)} ${n}`;
 
   /** The item at a path the model gave, when the assistant may look at it. */
   const itemAt = (args: ToolArgs): Item => {
@@ -316,13 +324,13 @@ export function binderKit(host: BinderHost, numbers: Numbering): Toolkit<BinderC
           item.status ? `Status: ${statusLabel(item.status)}` : "",
           item.tags.length ? `Tags: ${item.tags.join(", ")}` : "",
           item.topics.length ? `Topics: ${item.topics.join(", ")}` : "",
-          `Source text: ${item.file && isReadable(item.file) ? "yes" : "none"}`,
+          `Source text: ${item.file && (isReadable(item.file) || isTranscriptPath(item.file)) ? "yes" : "none"}`,
         ].filter(Boolean);
         const highlights = host
           .highlights(item.path)
           .map(
             (h) =>
-              `- [${h.id}] (${h.category}${h.page !== null ? `, ${unitOf(item)} ${h.page}` : ""}) ${h.text}${h.topics?.length ? ` {topics: ${h.topics.join(", ")}}` : ""}`,
+              `- [${h.id}] (${h.category}${h.page !== null ? `, ${highlightPlace(item, h.page)}` : ""}) ${h.text}${h.topics?.length ? ` {topics: ${h.topics.join(", ")}}` : ""}`,
           );
         const notes = item.markdown.trim();
         let out = `${properties.join("\n")}\n\nNotes:\n${notes || "(none)"}`;
@@ -353,7 +361,10 @@ export function binderKit(host: BinderHost, numbers: Numbering): Toolkit<BinderC
         const sources = host
           .items()
           .filter(host.allowed)
-          .filter((item) => item.file && isReadable(item.file))
+          .filter(
+            (item) =>
+              item.file && (isReadable(item.file) || isTranscriptPath(item.file)),
+          )
           .filter((item) => !only || only.includes(item.path));
         const all: Array<{ item: Item; passage: Passage }> = [];
         for (const item of sources) {
@@ -709,7 +720,7 @@ export function binderKit(host: BinderHost, numbers: Numbering): Toolkit<BinderC
           const head = `${item.path} | "${item.title}" | ${[authorsShort(item.authors), item.year].filter(Boolean).join(" ")}${whole ? " | on the topic as a whole" : ""}`;
           const lines = marks.map(
             (h) =>
-              `  - [${h.id}] (${h.category}${h.page !== null ? `, ${unitOf(item)} ${h.page}` : ""}) ${h.text}`,
+              `  - [${h.id}] (${h.category}${h.page !== null ? `, ${highlightPlace(item, h.page)}` : ""}) ${h.text}`,
           );
           sources.push(
             [head, ...(lines.length ? lines : ["  (no highlights on it yet)"])].join(

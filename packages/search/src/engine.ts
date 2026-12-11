@@ -38,8 +38,15 @@ export type SearchPlace =
   | { kind: "webpage" }
   /** The text read from a picture, kept next to it (see `./extract`). */
   | { kind: "picture" }
-  /** A highlight, by its id, on a page or chapter when it has one. */
-  | { kind: "highlight"; id: string; n: number | null; unit: "page" | "chapter" }
+  /** A turn of an interview's transcript, at its time in seconds when it has one. */
+  | { kind: "transcript"; n: number | null }
+  /** A highlight, by its id, on a page or chapter, or at a time in a transcript, when it has one. */
+  | {
+      kind: "highlight";
+      id: string;
+      n: number | null;
+      unit: "page" | "chapter" | "time";
+    }
   /** A topic's page. */
   | { kind: "topic"; name: string };
 

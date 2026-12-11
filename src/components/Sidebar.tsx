@@ -37,7 +37,7 @@ export interface SidebarProps {
   /** Starts a list, where the binder can be changed. */
   onNewList?: () => void;
   /** The topics, in their order, with how much is on each. */
-  topics: Array<{ name: string; count: number }>;
+  topics: Array<{ name: string; count: number; group: string }>;
   /** Makes a topic by this name, where the binder can be changed. */
   onNewTopic?: (name: string) => void;
   /** Puts the topics in this order, where the binder can be changed. */
@@ -320,7 +320,7 @@ function NewTopic({ onDone }: { onDone: (name: string | null) => void }) {
   );
 }
 
-/** The topics in the sidebar: a drag puts one elsewhere in the order. */
+/** The topics in the sidebar, by group: a drag puts one elsewhere in its group's order. */
 function Topics({
   topics,
   active,
@@ -328,12 +328,21 @@ function Topics({
   onNewTopic,
   onOrderTopics,
 }: {
-  topics: Array<{ name: string; count: number }>;
+  topics: Array<{ name: string; count: number; group: string }>;
   active: string;
   onView: (view: View) => void;
   onNewTopic?: (name: string) => void;
   onOrderTopics?: (names: string[]) => void;
 }) {
+  const grouped = topics.some((topic) => topic.group);
+  /** The places a topic can be dragged to: among the topics of its own group. */
+  const within = (index: number, to: number) => {
+    const group = topics[index].group;
+    const first = topics.findIndex((topic) => topic.group === group);
+    let last = first;
+    while (last + 1 < topics.length && topics[last + 1].group === group) last++;
+    return Math.min(Math.max(to, first), last + 1);
+  };
   const [adding, setAdding] = useState(false);
   const [dragged, setDragged] = useState<{ name: string; to: number } | null>(null);
   const rows = useRef<HTMLDivElement>(null);
@@ -383,6 +392,11 @@ function Topics({
       <div ref={rows} className="relative flex flex-col gap-px">
         {topics.map((topic, index) => (
           <div key={topic.name} className="relative">
+            {grouped && topic.group !== topics[index - 1]?.group && (
+              <p className="truncate px-2 pt-1.5 pb-0.5 text-2xs text-muted-foreground/80">
+                {topic.group || t("Other")}
+              </p>
+            )}
             {dragged && dragged.to === index && (
               <span className="absolute -top-px right-2 left-2 h-0.5 rounded-full bg-tint" />
             )}
@@ -398,11 +412,17 @@ function Topics({
                       if (event.button !== 0) return;
                       startPointerDrag(event, {
                         onStart: (move) =>
-                          setDragged({ name: topic.name, to: placeAt(move.clientY) }),
+                          setDragged({
+                            name: topic.name,
+                            to: within(index, placeAt(move.clientY)),
+                          }),
                         onMove: (move) =>
-                          setDragged({ name: topic.name, to: placeAt(move.clientY) }),
+                          setDragged({
+                            name: topic.name,
+                            to: within(index, placeAt(move.clientY)),
+                          }),
                         onDrop: (drop) => {
-                          const to = placeAt(drop.clientY);
+                          const to = within(index, placeAt(drop.clientY));
                           const next = names.filter((name) => name !== topic.name);
                           next.splice(to > index ? to - 1 : to, 0, topic.name);
                           if (next.join("\n") !== names.join("\n")) onOrderTopics(next);

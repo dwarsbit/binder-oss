@@ -229,11 +229,18 @@ it as one Markdown file: your notes, the highlights by source and the
 works they come from. Rename or delete a topic with **⋯** on its page:
 deleting it takes it off every highlight and item, and keeps them.
 
+Put topics in groups, such as **Reading practices** and **Barriers**,
+in the **Group** field on a topic's page. The sidebar shows topics by
+group.
+
 The grid button next to **Topics** shows all topics side by side: a row
-for each source, a column for each topic, and how many of the source's
-highlights are on it. Click a count to see those highlights on the
-topic's page, or a topic to open it. **Export…** saves the table as
-Markdown.
+for each topic, by group, with what it means, and a column for each
+source, with how many of its highlights are on the topic. In a binder
+with interviews, choose **Interviews**, **Papers** or **Both**: with
+interviews alone, one column counts the highlights in all papers. Click
+a number to see those passages on the topic's page, or a topic to open
+it. **+ Group** starts a group; drag a topic onto a group's heading to
+move it there. **Export…** saves the table as Markdown.
 
 **Ask about** a topic, at the top of its page, asks the assistant what
 your sources say on it. It answers from the topic's highlights first,
@@ -244,6 +251,35 @@ puts them on.
 Topics are new in Binder 0.10. A binder with topics opens in older
 versions of Binder to read, not to change: update Binder on each
 computer you use.
+
+## Code your interviews
+
+An interview is a source too. In **Add to binder**, choose **Interview**
+and drop its transcript: a Word, text or subtitle file (`.docx`, `.txt`,
+`.vtt`, `.srt`) from Teams, Zoom, Otter or another tool. Binder finds who
+speaks and how often. Give each speaker a code such as P03, not a name,
+to keep the participant anonymous, and **Add interview**.
+
+**Read** opens the transcript next to your notes, turn by turn with its
+times. Select a passage and choose **Topic** to put it on a topic: the
+topic shows beside the turn, and the passage on the topic's page with
+your highlights from papers. Search and the assistant read the transcript
+too.
+
+The **Interviews** list in the sidebar holds every interview, and the
+topics overview shows how many passages of each are on each topic.
+
+To work on in NVivo, ATLAS.ti or MAXQDA, choose **Export…**, **Coded
+interviews**: Binder saves a REFI-QDA project (`.qdpx`) with the
+transcripts, your topics as codes, topic groups as code groups, and each
+passage on a topic coded. Your notes on each topic go along as code
+memos, and notes that quote a passage as memos on it. Choose **Whole
+binder** to add the papers on a topic, with their text. **Codebook only
+(.qdc)** saves the topics alone.
+
+Interviews and topic groups are new in Binder 0.18. A binder with an interview
+or a topic group opens in older versions of Binder to read, not to
+change.
 
 ## Find things
 

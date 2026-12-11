@@ -325,6 +325,30 @@ button.chip:hover {
   color: var(--muted-foreground);
   opacity: 0.6;
 }
+.topic-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.topic-group input {
+  height: 24px;
+  width: 220px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: var(--muted);
+  color: var(--foreground);
+  font-size: 12px;
+  outline: none;
+}
+.topic-group input:hover,
+.topic-group input:focus {
+  border-color: var(--border);
+  background: var(--card);
+}
 .topic-heading {
   margin: 28px 0 6px;
   color: var(--muted-foreground);
@@ -397,6 +421,105 @@ button.chip:hover {
 .overview-count:hover,
 .overview-on:hover {
   box-shadow: 0 0 0 1px var(--tint-edge);
+}
+.topic-matrix th:not(:first-child),
+.topic-matrix td:not(:first-child) {
+  width: auto;
+  max-width: none;
+}
+.topic-matrix th,
+.topic-matrix td {
+  padding: 6px 6px;
+}
+.topic-matrix thead th {
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+.topic-matrix td:first-child {
+  min-width: 160px;
+  max-width: 240px;
+}
+.topic-matrix .matrix-about {
+  min-width: 200px;
+  max-width: 360px;
+  color: var(--muted-foreground);
+  line-height: 1.35;
+}
+.topic-matrix .matrix-count {
+  width: 52px;
+  min-width: 52px;
+  text-align: center;
+}
+.matrix-column {
+  display: inline-flex;
+  max-width: 88px;
+  align-items: center;
+  gap: 4px;
+  border-radius: 5px;
+  padding: 0 4px;
+}
+.matrix-column:hover {
+  background: var(--muted);
+  color: var(--foreground);
+}
+.matrix-cell {
+  display: inline-grid;
+  min-width: 24px;
+  height: 22px;
+  place-items: center;
+  padding: 0 5px;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--tint-foreground);
+}
+.matrix-cell.level-1 {
+  background: color-mix(in oklab, var(--tint) 10%, transparent);
+}
+.matrix-cell.level-2 {
+  background: color-mix(in oklab, var(--tint) 20%, transparent);
+}
+.matrix-cell.level-3 {
+  background: color-mix(in oklab, var(--tint) 34%, transparent);
+}
+.matrix-cell.level-4 {
+  background: color-mix(in oklab, var(--tint) 52%, transparent);
+  color: var(--foreground);
+}
+.matrix-cell.is-on {
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+.matrix-cell:hover {
+  box-shadow: 0 0 0 1px var(--tint-edge);
+}
+.topic-matrix tr[draggable="true"] td:first-child {
+  cursor: grab;
+}
+.topic-matrix .overview-group th {
+  position: static;
+  padding-top: 16px;
+  border-bottom: 0;
+  background: transparent;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+.topic-matrix .overview-group.is-drop th {
+  background: var(--tint-soft);
+  color: var(--tint-foreground);
+  box-shadow: inset 0 0 0 1px var(--tint-edge);
+  border-radius: 6px;
+}
+.topic-matrix tbody tr.overview-group:hover th,
+.topic-matrix tbody tr.overview-hint:hover td {
+  background: transparent;
+}
+.topic-matrix .overview-hint td {
+  font-size: 12px;
+  color: var(--muted-foreground);
+  font-style: italic;
 }
 .topic-source-focus {
   animation: topic-focus 1.6s ease-out;
@@ -848,6 +971,11 @@ textarea.page-title {
 .highlight-menu button:hover {
   background: var(--muted);
 }
+.highlight-menu .highlight-topic {
+  margin-right: 2px;
+  border-right: 1px solid var(--border);
+  border-radius: 5px 0 0 5px;
+}
 .highlight-menu .highlight-ask {
   margin-left: 2px;
   border-left: 1px solid var(--border);
@@ -1096,6 +1224,98 @@ main .assistant-floating {
 }
 .textLayer.selecting .endOfContent {
   top: 0;
+}
+
+/* An interview's transcript: the time, who speaks and the words, with the topics beside. */
+.transcript {
+  width: calc(100% - 32px);
+  max-width: 52em;
+  margin: 16px auto 48px;
+  -webkit-user-select: text;
+  user-select: text;
+  border-radius: 8px;
+  background: var(--card);
+  padding: 1.5em 1.5em 2.5em;
+  box-shadow: 0 0 0 1px var(--border);
+  line-height: 1.6;
+}
+.turn {
+  display: grid;
+  grid-template-columns: 4.2em minmax(0, 1fr) minmax(9em, 13em);
+  gap: 0 1em;
+  padding: 0.55em 0;
+}
+.turn-time {
+  padding-top: 0.1em;
+  font-size: 0.8em;
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* With a recording, a time plays from there. */
+button.turn-time {
+  align-self: start;
+  justify-self: start;
+  border-radius: 4px;
+  margin: -0.05em -0.3em 0;
+  padding: 0.15em 0.3em 0;
+  color: var(--tint-foreground);
+  cursor: pointer;
+}
+button.turn-time:hover {
+  background: var(--tint-soft);
+}
+.turn-playing {
+  margin: 0 -0.75em;
+  border-radius: 6px;
+  padding-inline: 0.75em;
+  background: var(--muted);
+}
+/* The player stays at the top of the transcript while it scrolls. */
+.transcript-player {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  width: calc(100% - 32px);
+  max-width: 52em;
+  margin: 0 auto;
+  padding-top: 16px;
+  background: var(--muted);
+}
+.transcript-player + .transcript {
+  margin-top: 8px;
+}
+.turn-words {
+  position: relative;
+}
+.turn-words .hl-mark {
+  mix-blend-mode: normal;
+  background: color-mix(in oklch, var(--hl) 35%, transparent);
+}
+.turn-speaker {
+  position: relative;
+  z-index: 1;
+  font-size: 0.85em;
+  font-weight: 600;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.turn-text {
+  position: relative;
+  z-index: 1;
+}
+.turn-topics {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 4px;
+  padding-top: 1.4em;
+  font-size: 13px;
+}
+.turn-topics:not(:empty) {
+  border-left: 1px solid var(--border);
+  padding-left: 0.75em;
 }
 
 /* A kept web page, as text to read. */

@@ -21,11 +21,17 @@ import {
   useSyncExternalStore,
 } from "react";
 import { ConfirmDialog } from "@scholarkit/editor/components/ConfirmDialog";
-import { AddDialog, lastAddTab, type AddTab } from "@/components/AddDialog";
+import {
+  AddDialog,
+  lastAddTab,
+  type AddTab,
+  type NewInterview,
+} from "@/components/AddDialog";
 import { AssistantPanel } from "@/components/AssistantPanel";
 import { ExportDialog } from "@/components/ExportDialog";
 import { Board, ItemList } from "@/components/ItemList";
 import { ItemView } from "@/components/ItemView";
+import { MoveDialog, type ItemMover, type MoveTarget } from "@/components/MoveDialog";
 import { Reader, type ReaderTarget } from "@/components/Reader";
 import { excerptWords, FindBar, SearchIconOf } from "@/components/Search";
 import {
@@ -48,7 +54,10 @@ import {
   topicContents,
   topicFiles,
   topicMarkdown,
+  orderAfterRegroup,
   overviewMarkdown,
+  type OverviewSources,
+  type TopicChanges,
   topicName,
   topicOrder,
   topicOverview,
@@ -63,6 +72,7 @@ import { MARKDOWN, saveTextFile } from "@/lib/save-export";
 import {
   freeListName,
   inList,
+  addInterviewsList,
   readLists,
   writeLists,
   type Filters,
@@ -125,6 +135,7 @@ import {
   titleOfFile,
   today,
   TOPICS_FORMAT,
+  INTERVIEWS_FORMAT,
   writeBinderAssistant,
   writeBinderFormat,
   writeBinderInfo,
@@ -172,6 +183,7 @@ import {
   highlightsPathOf,
   newHighlightId,
   placeHref,
+  hasPlace,
   placeMark,
   placeOfHref,
   readHighlights,
@@ -180,6 +192,14 @@ import {
   writeHighlights,
   type Highlight,
 } from "@/lib/highlights";
+import {
+  isTranscriptPath,
+  readTranscript,
+  retargetTranscript,
+  transcriptText,
+  transcriptPathOf,
+  writeTranscript,
+} from "@/lib/transcript";
 import { guardWrites, removeFrom, renameIn, type BinderStore } from "@/lib/store";
 import { defaultTextLanguages } from "@/lib/ocr";
 import { RecognitionStatus } from "@/components/Recognition";
@@ -374,6 +394,8 @@ export default function App({
   projectId,
   onPlans,
   openItem,
+  mover,
+  onOpenPage,
 }: {
   store: BinderStore;
   /** Opens another binder, where the app can. */
@@ -406,6 +428,10 @@ export default function App({
   onPlans?: () => void;
   /** The item to show once the binder is open, by its path: a citation's "Open in Binder". */
   openItem?: string;
+  /** Moves items to the account's other binders, where this binder is in the account. */
+  mover?: ItemMover;
+  /** Opens a page of Scholarkit elsewhere, such as an interview in Mumble. */
+  onOpenPage?: (page: string) => void;
 }) {
   // Read-only, nothing reaches the binder, whatever asks to change it.
   const locked = useRef(Boolean(readOnly));
@@ -442,6 +468,32 @@ export default function App({
     null,
   );
   const [deleting, setDeleting] = useState<Item | null>(null);
+  /** The item being moved to another binder, and the binder when it was picked already. */
+  const [moving, setMoving] = useState<{ item: Item; chosen?: MoveTarget } | null>(
+    null,
+  );
+  // In the binder Mumble saves to, an interview offers the binder you changed last.
+  const [fromMumble, setFromMumble] = useState(false);
+  const [latestBinder, setLatestBinder] = useState<MoveTarget | null>(null);
+  useEffect(() => {
+    if (!mover || readOnly) return;
+    let live = true;
+    mover
+      .savesFromMumble()
+      .then(async (saves) => {
+        if (!live || !saves) return;
+        setFromMumble(true);
+        const targets = await mover.targets();
+        const latest = [...targets].sort((a, b) =>
+          b.updatedAt.localeCompare(a.updatedAt),
+        )[0];
+        if (live) setLatestBinder(latest ?? null);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [mover, readOnly]);
   /** The saved list waiting on a yes before it goes. */
   const [deletingList, setDeletingList] = useState<string | null>(null);
   /** Whether the shown list's name is being typed. */
@@ -547,7 +599,15 @@ export default function App({
         : { format: FORMAT, question: "", assistant: true },
     [project],
   );
-  const lists = useMemo(() => readLists(project?.pages[BINDER_FILE]), [project]);
+  const lists = useMemo(
+    () =>
+      readLists(
+        project?.pages[BINDER_FILE],
+        Boolean(project) &&
+          itemsOf(project!).some((entry) => entry.kind === "interview"),
+      ),
+    [project],
+  );
   const list =
     view.kind === "list"
       ? (lists.find((entry) => entry.name === view.name) ?? null)
@@ -702,6 +762,26 @@ export default function App({
       next = { ...next, pages: { ...next.pages, [moved]: text } };
       void persist(store.writePage(moved, text));
     }
+    // An interview's transcript goes along, and its item points at it.
+    const transcript = transcriptPathOf(selected);
+    if (transcript in next.pages) {
+      const moved = transcriptPathOf(path);
+      next = renameIn(next, transcript, moved);
+      void persist(store.rename(transcript, moved));
+      const text = retargetTranscript(path, next.pages[moved]);
+      next = { ...next, pages: { ...next.pages, [moved]: text } };
+      void persist(store.writePage(moved, text));
+      if (own.file === transcript) {
+        const pointed = setProperties(next.pages[path], { file: baseName(moved) });
+        next = { ...next, pages: { ...next.pages, [path]: pointed } };
+        void persist(store.writePage(path, pointed));
+        const writes = retargetFileLinks(next.pages, transcript, moved);
+        if (writes.length) {
+          next = { ...next, pages: { ...next.pages, ...Object.fromEntries(writes) } };
+          for (const [page, text] of writes) void persist(store.writePage(page, text));
+        }
+      }
+    }
     moves.current.set(selected, path);
     if (carried && file && file !== carried) {
       next = renameIn(next, carried, file);
@@ -729,6 +809,24 @@ export default function App({
         for (const [page, text] of writes) void persist(store.writePage(page, text));
       }
       setFilesVersion((n) => n + 1);
+    }
+    // An interview's recording goes along when it is named as the item is.
+    const recording = own.recording;
+    if (
+      recording &&
+      parentOf(recording) === parentOf(selected) &&
+      stemOf(recording) === stemOf(selected) &&
+      (next.files ?? []).includes(recording)
+    ) {
+      const moved = `${path.replace(/\.md$/i, "")}${extensionOf(recording)}`;
+      if (moved !== recording && !(next.files ?? []).includes(moved)) {
+        next = renameIn(next, recording, moved);
+        void persist(store.rename(recording, moved));
+        const pointed = setProperties(next.pages[path], { recording: baseName(moved) });
+        next = { ...next, pages: { ...next.pages, [path]: pointed } };
+        void persist(store.writePage(path, pointed));
+        setFilesVersion((n) => n + 1);
+      }
     }
     commit(next);
     setSelected(path);
@@ -928,6 +1026,43 @@ export default function App({
     if (view.kind !== "inbox") showView({ kind: "inbox" });
     setSelected(path);
     setOpened((n) => n + 1);
+  };
+
+  /** Adds an interview from its transcript, with the transcript next to it, and shows it. */
+  const addInterview = async (interview: NewInterview) => {
+    if (!fresh.current) return;
+    // A binder with an interview is a version 4 binder: older Binders open it read-only.
+    markFormat(INTERVIEWS_FORMAT);
+    // A binder with lists of its own gets the Interviews list with its first interview.
+    const first = !itemsOf(fresh.current).some((entry) => entry.kind === "interview");
+    const withList = first && addInterviewsList(fresh.current.pages[BINDER_FILE]);
+    if (withList) writeSource(BINDER_FILE, withList);
+    const latest = fresh.current;
+    const { path } = freeItemPath(latest, interview.title, ".transcript.md");
+    const transcript = transcriptPathOf(path);
+    const transcriptText = writeTranscript(path, {
+      turns: interview.turns,
+      language: "",
+      madeBy: "import",
+    });
+    const text = newItemSource({
+      title: interview.title,
+      kind: "interview",
+      recorded: interview.recorded || undefined,
+      speakers: interview.speakers,
+      file: baseName(transcript),
+      addedBy: shared && me ? me : undefined,
+    });
+    commit({
+      ...latest,
+      folders: latest.folders.includes(ITEMS)
+        ? latest.folders
+        : [...latest.folders, ITEMS],
+      pages: { ...latest.pages, [transcript]: transcriptText, [path]: text },
+    });
+    await store.writePage(transcript, transcriptText);
+    await store.writePage(path, text);
+    showAdded(path);
   };
 
   /** A thought, as the inbox keeps it: its first line is its title. */
@@ -1208,7 +1343,7 @@ export default function App({
     if (href === null) return;
     if (target.closest?.("a[href]") && !window.getSelection()?.isCollapsed) return;
     const place = placeOfHref(parentOf(from), href);
-    if (!place || !isReadable(place.file)) return;
+    if (!place || !(isReadable(place.file) || isTranscriptPath(place.file))) return;
     const owner = items.find((entry) => entry.file === place.file);
     if (!owner) return;
     event.preventDefault();
@@ -1250,7 +1385,9 @@ export default function App({
       [authorsShort(entry.authors) || entry.title, entry.year]
         .filter(Boolean)
         .join(" ") +
-      (highlight.page ? `, ${placeMark(unitOf(entry.file), highlight.page)}` : "");
+      (hasPlace(highlight.page, unitOf(entry.file))
+        ? `, ${placeMark(unitOf(entry.file), highlight.page)}`
+        : "");
     const href = placeHref(from, {
       file: entry.file ?? "",
       page: highlight.page,
@@ -1393,6 +1530,32 @@ export default function App({
   }, [chatState.dockShown]);
   // The text of sources the search index hasn't read yet, read once.
   const readTexts = useRef(new Map<string, Promise<string[]>>());
+
+  /** A source's text, a string a page, for the assistant and the coded export; null when Binder can't read it. */
+  const textPagesOf = async (entry: Item): Promise<string[] | null> => {
+    const file = entry.file;
+    // A picture's text is its one page, once Binder recognized it.
+    const picture = file && fresh.current?.pages[extractPathOf(file)];
+    const read = picture ? readExtract(picture) : null;
+    if (read && !read.pages) return read.text ? [read.text] : null;
+    // An interview's transcript is one page: a turn a line, with who speaks.
+    if (file && isTranscriptPath(file)) {
+      const turns = readTranscript(fresh.current?.pages[file]).turns;
+      return turns.length ? [transcriptText(turns)] : null;
+    }
+    if (!file || !isReadable(file) || !fileSet.has(file)) return null;
+    // A scan read on our server: its text fills the pages without any.
+    const withScan = (pages: string[] | null) =>
+      withExtractPages(pages ?? undefined, read?.pages) ?? null;
+    const known = indexed.current?.[file]?.pages;
+    if (known?.length) return withScan(known);
+    let text = readTexts.current.get(file);
+    if (!text) {
+      text = readText(store, file);
+      readTexts.current.set(file, text);
+    }
+    return read?.pages ? withScan(await text) : text;
+  };
   useEffect(() => {
     chatHost.current = {
       items: () => (fresh.current ? itemsOf(fresh.current) : []),
@@ -1411,25 +1574,7 @@ export default function App({
           return { name, about: file?.about ?? "", notes: file?.markdown ?? "" };
         });
       },
-      pagesOf: async (entry) => {
-        const file = entry.file;
-        // A picture's text is its one page, once Binder recognized it.
-        const picture = file && fresh.current?.pages[extractPathOf(file)];
-        const read = picture ? readExtract(picture) : null;
-        if (read && !read.pages) return read.text ? [read.text] : null;
-        if (!file || !isReadable(file) || !fileSet.has(file)) return null;
-        // A scan read on our server: its text fills the pages without any.
-        const withScan = (pages: string[] | null) =>
-          withExtractPages(pages ?? undefined, read?.pages) ?? null;
-        const known = indexed.current?.[file]?.pages;
-        if (known?.length) return withScan(known);
-        let text = readTexts.current.get(file);
-        if (!text) {
-          text = readText(store, file);
-          readTexts.current.set(file, text);
-        }
-        return read?.pages ? withScan(await text) : text;
-      },
+      pagesOf: textPagesOf,
       searchPapers: store.searchPapers,
       lookUp: (kind, id) => lookUp({ kind, id }, []),
       freePdfs: store.openAccessPdfs,
@@ -1714,9 +1859,19 @@ export default function App({
         void persist(store.remove(extract));
       }
     }
+    const recording = entry.recording;
+    if (
+      recording &&
+      stemOf(recording) === stemOf(entry.path) &&
+      (current.files ?? []).includes(recording)
+    ) {
+      next = removeFrom(next, recording);
+      void persist(store.remove(recording));
+    }
     for (const companion of [
       highlightsPathOf(entry.path),
       assistantPathOf(entry.path),
+      transcriptPathOf(entry.path),
     ]) {
       if (!(companion in current.pages)) continue;
       next = removeFrom(next, companion);
@@ -1743,7 +1898,8 @@ export default function App({
     const latest = fresh.current;
     if (!latest) return;
     const source = latest.pages[BINDER_FILE];
-    writeSource(BINDER_FILE, writeLists(source, change(readLists(source))));
+    const interviews = itemsOf(latest).some((entry) => entry.kind === "interview");
+    writeSource(BINDER_FILE, writeLists(source, change(readLists(source, interviews))));
   };
 
   /** Starts a list with no filters, and its name ready to type. */
@@ -1823,10 +1979,12 @@ export default function App({
   };
 
   /** Writes a topic's file, with the topics folder in the binder. */
-  const writeTopic = (name: string, changes: { about?: string; markdown?: string }) => {
+  const writeTopic = (name: string, changes: TopicChanges) => {
     const latest = fresh.current;
     if (!latest) return;
     markTopicsFormat();
+    // Topic groups came with version 4.
+    if (changes.group) markFormat(INTERVIEWS_FORMAT);
     const current = fresh.current ?? latest;
     const path =
       topicFiles(current).find((file) => file.name === name)?.path ??
@@ -1858,6 +2016,18 @@ export default function App({
         writeSource(BINDER_FILE, writeTopicOrder(binder, [...order, name]));
     }
     showView({ kind: "topic", name: there ?? name });
+  };
+
+  /** Puts a topic in a group, after the group's other topics; "" takes it out of its group. */
+  const groupTopic = (name: string, group: string) => {
+    writeTopic(name, { group });
+    const current = fresh.current;
+    if (!current) return;
+    const all = topicsIn(current, itemsOf(current));
+    writeSource(
+      BINDER_FILE,
+      writeTopicOrder(current.pages[BINDER_FILE], orderAfterRegroup(all, name, group)),
+    );
   };
 
   /** Puts the topics in the sidebar in this order. */
@@ -1928,15 +2098,19 @@ export default function App({
     );
   };
 
-  /** Saves the overview as a Markdown table. */
-  const exportOverview = () => {
+  /** Saves the overview, as shown, as a Markdown table. */
+  const exportOverview = (shown: OverviewSources) => {
     const current = fresh.current;
     if (!current) return;
     const text = overviewMarkdown(
-      topicNames,
+      topics,
       topicOverview(current, items, topicNames),
+      shown,
       {
-        source: t("Source"),
+        topic: t("Topic"),
+        about: t("What it means"),
+        papers: t("Papers"),
+        other: t("Other"),
         onTopic: t("On topic"),
       },
     );
@@ -2105,6 +2279,11 @@ export default function App({
     [pages, selected],
   );
   const fileSet = useMemo(() => new Set(files ?? []), [files]);
+  /** Whether the reader opens a file: a source Binder reads, or an interview's transcript. */
+  const opensInReader = (file: string) =>
+    isTranscriptPath(file)
+      ? Boolean(project && file in project.pages)
+      : isReadable(file) && fileSet.has(file);
   const latest = useRef({ open, addNote, addAttachments, offerNew });
   useEffect(() => {
     latest.current = { open, addNote, addAttachments, offerNew };
@@ -2206,6 +2385,23 @@ export default function App({
     reading && project
       ? (items.find((entry) => entry.path === reading.path) ?? null)
       : null;
+  // An interview's recording, to play above its transcript.
+  const recordingPath = readingItem?.recording ?? null;
+  const [recordingUrl, setRecordingUrl] = useState<{
+    path: string;
+    url: string | null;
+  } | null>(null);
+  useEffect(() => {
+    if (!recordingPath) return;
+    let current = true;
+    store.fileUrl(recordingPath).then(
+      (url) => current && setRecordingUrl({ path: recordingPath, url }),
+      () => current && setRecordingUrl({ path: recordingPath, url: null }),
+    );
+    return () => {
+      current = false;
+    };
+  }, [store, recordingPath, filesVersion]);
   const marksSource =
     readingItem && project
       ? project.pages[highlightsPathOf(readingItem.path)]
@@ -2231,7 +2427,25 @@ export default function App({
     () => (proposedSource ? proposedHighlights(readAssistant(proposedSource)) : []),
     [proposedSource],
   );
-  const readBytes = useCallback((path: string) => store.readBytes(path), [store]);
+  // A transcript is a Markdown file of the binder: the reader gets its text as bytes.
+  const transcriptSource =
+    readingItem?.file && isTranscriptPath(readingItem.file)
+      ? project?.pages[readingItem.file]
+      : undefined;
+  const readBytes = useCallback(
+    (path: string) =>
+      isTranscriptPath(path)
+        ? Promise.resolve(
+            fresh.current && path in fresh.current.pages
+              ? (new TextEncoder().encode(fresh.current.pages[path])
+                  .buffer as ArrayBuffer)
+              : null,
+          )
+        : store.readBytes(path),
+    // A changed transcript is read again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [store, transcriptSource],
+  );
   /** Saves a PDF with the text recognized in it; its text is read again, for search and the assistant. */
   const saveRecognized = async (file: string, bytes: Uint8Array) => {
     if (!file) return;
@@ -2472,9 +2686,7 @@ export default function App({
         changeAssistant(item.path, (note) => withPart(note, part, ""))
       }
       onRead={
-        item.file && isReadable(item.file) && fileSet.has(item.file)
-          ? () => readSource(item.path)
-          : undefined
+        item.file && opensInReader(item.file) ? () => readSource(item.path) : undefined
       }
       onItemAssistant={(on) =>
         changeItem(item.path, { assistant: on ? null : "false" })
@@ -2487,6 +2699,11 @@ export default function App({
   const relatedId = item && store.related ? relatedIdOf(item) : null;
   const relatedShown = related && relatedId !== null && item !== null;
   const itemDoi = itemLookup?.kind === "doi" ? itemLookup.id : null;
+  // An interview made by Mumble names its recording there.
+  const mumbleId =
+    item?.kind === "interview" && project
+      ? readTranscript(project.pages[transcriptPathOf(item.path)]).mumble
+      : undefined;
   const itemView = item && source !== null && (
     <div className="contents" onClickCapture={(event) => followPlace(event, item.path)}>
       <ItemView
@@ -2522,7 +2739,7 @@ export default function App({
         }
         relatedOpen={relatedShown}
         onRead={
-          item.file && isReadable(item.file) && fileSet.has(item.file)
+          item.file && opensInReader(item.file)
             ? () => readSource(item.path)
             : undefined
         }
@@ -2544,6 +2761,27 @@ export default function App({
         findingPdf={findingPdf.has(item.path)}
         noFreePdf={Boolean(itemDoi && noFreePdf.has(itemDoi.toLowerCase()))}
         onDelete={() => setDeleting(item)}
+        onMove={mover && !readOnly ? () => setMoving({ item }) : undefined}
+        moveBar={
+          fromMumble && !readOnly && item.kind === "interview"
+            ? {
+                latest: latestBinder?.name ?? null,
+                onLatest: () =>
+                  latestBinder && setMoving({ item, chosen: latestBinder }),
+                onOther: () => setMoving({ item }),
+              }
+            : undefined
+        }
+        onListen={
+          item.recording && item.file && opensInReader(item.file)
+            ? () => readSource(item.path)
+            : undefined
+        }
+        onEditInMumble={
+          mumbleId && onOpenPage
+            ? () => onOpenPage(`/mumble/recordings/${encodeURIComponent(mumbleId)}`)
+            : undefined
+        }
         readOnly={Boolean(readOnly)}
         addedBy={item.addedBy && item.addedBy !== me ? item.addedBy : undefined}
         addedByPerson={people?.find((person) => person.name === item.addedBy)}
@@ -2594,6 +2832,9 @@ export default function App({
       title={readingItem.title}
       file={readingItem.file}
       readBytes={readBytes}
+      recording={
+        recordingPath && recordingUrl?.path === recordingPath ? recordingUrl.url : null
+      }
       highlights={readingHighlights}
       onAddHighlight={(added) =>
         changeHighlights(readingItem.path, (list) => [
@@ -2715,6 +2956,8 @@ export default function App({
         </>
       }
       onAbout={(about) => writeTopic(topic.name, { about })}
+      groups={[...new Set(topics.map((entry) => entry.group).filter(Boolean))]}
+      onGroup={(group) => groupTopic(topic.name, group)}
       onMarkdown={(markdown) => writeTopic(topic.name, { markdown })}
       editorRef={topicEditor}
       quoteOf={(entry, highlight) =>
@@ -2790,8 +3033,10 @@ export default function App({
   );
   const overview = view.kind === "topics" && (
     <TopicsOverview
-      topics={topicNames}
+      topics={topics}
       rows={topicOverview(project, items, topicNames)}
+      readOnly={Boolean(readOnly)}
+      onGroup={groupTopic}
       start={menuButton}
       end={
         <>
@@ -2835,6 +3080,7 @@ export default function App({
         topics={topics.map((entry) => ({
           name: entry.name,
           count: entry.highlights + entry.items,
+          group: entry.group,
         }))}
         onNewTopic={readOnly ? undefined : newTopic}
         onOrderTopics={readOnly ? undefined : orderTopics}
@@ -3135,6 +3381,7 @@ export default function App({
           onAddPaper={addPaper}
           zoteroInBinder={inBinder}
           onAddFromZotero={addFromZotero}
+          onAddInterview={addInterview}
           onSettings={(section) => {
             setAdding(null);
             setSettings(section);
@@ -3149,6 +3396,7 @@ export default function App({
           listName={title}
           listItems={shown}
           allItems={items}
+          coded={{ project, topics, pagesOf: textPagesOf }}
           onClose={() => setExporting(false)}
         />
       )}
@@ -3182,6 +3430,26 @@ export default function App({
             deleteTopic(deletingTopic);
             setDeletingTopic(null);
           }}
+        />
+      )}
+      {moving && mover && (
+        <MoveDialog
+          title={moving.item.title}
+          path={moving.item.path}
+          mover={mover}
+          chosen={moving.chosen}
+          onMoved={() => {
+            // The binder hears of it by sync; the item's place goes to the next one now.
+            const path = moving.item.path;
+            if (reading?.path === path) setReading(null);
+            if (selected === path) {
+              const at = shown.findIndex((other) => other.path === path);
+              const following = board ? null : (shown[at + 1] ?? shown[at - 1] ?? null);
+              setSelected(following?.path ?? null);
+              setOpened((n) => n + 1);
+            }
+          }}
+          onClose={() => setMoving(null)}
         />
       )}
       {deleting && (
@@ -3325,7 +3593,8 @@ export default function App({
             if (
               place.kind === "page" ||
               place.kind === "chapter" ||
-              place.kind === "webpage"
+              place.kind === "webpage" ||
+              place.kind === "transcript"
             ) {
               // A passage found by meaning shares no words to find: it is marked instead.
               const meant = group.meaning && hit ? excerptWords(hit.excerpt) : "";

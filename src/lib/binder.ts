@@ -16,7 +16,7 @@ import { highlightsPathOf, readHighlights } from "./highlights";
  */
 
 /** The newest version of the format this Binder reads and writes. */
-export const FORMAT = 3;
+export const FORMAT = 4;
 /**
  * The version a binder keeps until it gets its first topic: Binder 0.9
  * and older read it, and can't read the highlights of version 2.
@@ -26,6 +26,8 @@ export const FIRST_FORMAT = 1;
 export const TOPICS_FORMAT = 2;
 /** The version that brought the text of pictures, in a file next to each. */
 export const PICTURE_TEXT_FORMAT = 3;
+/** The version that brought interviews, with their transcripts next to them. */
+export const INTERVIEWS_FORMAT = 4;
 /** The file that makes a folder a binder and holds its research question. */
 export const BINDER_FILE = "binder.md";
 /** The folder new items are written to. */
@@ -38,6 +40,7 @@ export type Kind =
   | "webpage"
   | "lecture"
   | "slides"
+  | "interview"
   | "note"
   | "thought"
   | "file";
@@ -49,6 +52,7 @@ export const KINDS: Array<{ id: Kind; label: string }> = [
   { id: "webpage", label: t("Web page") },
   { id: "lecture", label: t("Lecture") },
   { id: "slides", label: t("Slides") },
+  { id: "interview", label: t("Interview") },
   { id: "note", label: t("Note") },
   { id: "thought", label: t("Thought") },
   { id: "file", label: t("File") },
@@ -101,6 +105,8 @@ export interface Item {
   url: string;
   /** The original file, as a path in the binder. */
   file: string | null;
+  /** An interview's recording, as a path in the binder, kept next to the item. */
+  recording: string | null;
   /** The `zotero://select/…` link of the item in Zotero. */
   zotero: string;
   tags: string[];
@@ -112,6 +118,10 @@ export interface Item {
   added: string;
   /** Who added it, in a shared binder: their name. Empty otherwise. */
   addedBy: string;
+  /** When an interview took place, `YYYY-MM-DD`; empty for other kinds. */
+  recorded: string;
+  /** Who speaks in an interview, the interviewer first; empty for other kinds. */
+  speakers: string[];
   /** The notes: the file's body. */
   markdown: string;
   /** False when the assistant is to stay away from the item. */
@@ -122,6 +132,8 @@ export interface Item {
 const KEYS = [
   "kind",
   "status",
+  "recorded",
+  "speakers",
   "authors",
   "year",
   "published-in",
@@ -135,6 +147,7 @@ const KEYS = [
   "pmid",
   "url",
   "file",
+  "recording",
   "zotero",
   "zotero-version",
   "tags",
@@ -145,7 +158,7 @@ const KEYS = [
 ] as const;
 type Key = (typeof KEYS)[number];
 
-const LIST_KEYS = new Set<Key>(["authors", "tags", "topics"]);
+const LIST_KEYS = new Set<Key>(["authors", "speakers", "tags", "topics"]);
 
 const text = (properties: Property[], key: string): string => {
   const found = properties.find((p) => p.kind !== "raw" && p.key === key);
@@ -178,6 +191,7 @@ export function readItem(path: string, source: string): Item {
   const kind: Kind = isKind(kindText) ? kindText : "note";
   const statusText = text(properties, "status").toLowerCase();
   const fileText = text(properties, "file");
+  const recordingText = text(properties, "recording");
   return {
     path,
     title: titleOf(path, page.title),
@@ -196,12 +210,15 @@ export function readItem(path: string, source: string): Item {
     pmid: text(properties, "pmid"),
     url: text(properties, "url"),
     file: fileText ? join(parentOf(path), fileText) : null,
+    recording: recordingText ? join(parentOf(path), recordingText) : null,
     zotero: text(properties, "zotero"),
     tags: list(properties, "tags"),
     topics: list(properties, "topics"),
     highlightTopics: [],
     added: text(properties, "added"),
     addedBy: text(properties, "added-by"),
+    recorded: text(properties, "recorded"),
+    speakers: list(properties, "speakers"),
     markdown: page.markdown,
     assistant: !keepsOut(text(properties, "assistant")),
   };
@@ -243,7 +260,8 @@ export function setProperties(source: string, changes: ItemChanges): string {
           ? { kind: "boolean", key, value: false }
           : key === "year" && /^\d+$/.test(value)
             ? { kind: "number", key, value }
-            : key === "added" && /^\d{4}-\d{2}-\d{2}$/.test(value)
+            : (key === "added" || key === "recorded") &&
+                /^\d{4}-\d{2}-\d{2}$/.test(value)
               ? { kind: "date", key, value }
               : { kind: "text", key, value: value.trim() };
     if (at >= 0) {
@@ -287,6 +305,10 @@ export interface NewItem {
   tags?: string[];
   /** The topics the whole item is on. */
   topics?: string[];
+  /** When an interview took place, `YYYY-MM-DD`. */
+  recorded?: string;
+  /** Who speaks in an interview, the interviewer first. */
+  speakers?: string[];
   markdown?: string;
   /** Who added it, in a shared binder. */
   addedBy?: string;
@@ -310,6 +332,8 @@ export function newItemSource(item: NewItem, added = today()): string {
   return setProperties(base, {
     kind: item.kind,
     status,
+    recorded: item.recorded ?? null,
+    speakers: item.speakers ?? null,
     authors: item.authors ?? null,
     year: item.year ?? null,
     "published-in": item.publishedIn ?? null,
@@ -407,11 +431,11 @@ export function writeBinderFormat(source: string | undefined, version: number): 
 }
 
 /**
- * Files next to an item that aren't items: its highlights, what the assistant wrote and the text
- * read from its picture.
+ * Files next to an item that aren't items: its highlights, what the assistant wrote, an
+ * interview's transcript and the text read from its picture.
  */
 export const isCompanionPath = (path: string) =>
-  /\.(?:highlights|assistant)\.md$/i.test(path) || isExtractPath(path);
+  /\.(?:highlights|assistant|transcript)\.md$/i.test(path) || isExtractPath(path);
 
 /** Whether a file is a topic: `kind: topic` in its front matter. */
 export function isTopicSource(source: string): boolean {

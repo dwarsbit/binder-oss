@@ -6,6 +6,7 @@ import {
   Globe,
   GraduationCap,
   Lightbulb,
+  Mic,
   NotebookPen,
   Presentation,
 } from "lucide-react";
@@ -18,6 +19,7 @@ const ICONS = {
   webpage: Globe,
   lecture: GraduationCap,
   slides: Presentation,
+  interview: Mic,
   note: NotebookPen,
   thought: Lightbulb,
   file: File,

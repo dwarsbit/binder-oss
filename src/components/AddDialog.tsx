@@ -1,7 +1,9 @@
 import {
+  FileText,
   Library,
   Link2,
   Loader2,
+  Mic,
   PenLine,
   Search,
   Sparkles,
@@ -28,10 +30,30 @@ import {
 } from "@scholarkit/editor/references/lookup";
 import type { ZoteroItem, ZoteroLibrary } from "@scholarkit/editor/references/zotero";
 import { urlOf } from "@/lib/items";
-import { t } from "@scholarkit/i18n";
+import { titleOfFile } from "@/lib/binder";
+import {
+  importTranscript,
+  minutesOf,
+  renameSpeakers,
+  speakersOf,
+  TRANSCRIPT_EXTENSIONS,
+  type Turn,
+} from "@/lib/transcript";
+import { t, tn } from "@scholarkit/i18n";
 import { ZoteroPanel } from "./ZoteroPanel";
 
-export type AddTab = "reference" | "find" | "zotero" | "note";
+export type AddTab = "reference" | "find" | "zotero" | "interview" | "note";
+
+/** An interview to add: its name, when it took place, and its transcript's turns. */
+export interface NewInterview {
+  title: string;
+  /** `YYYY-MM-DD`, or empty. */
+  recorded: string;
+  /** The turns, with each speaker under the name chosen for them. */
+  turns: Turn[];
+  /** Who speaks, in the order they first speak. */
+  speakers: string[];
+}
 
 const LAST_TAB = "binder.add-tab";
 
@@ -39,7 +61,13 @@ const LAST_TAB = "binder.add-tab";
 export function lastAddTab(): AddTab {
   try {
     const tab = localStorage.getItem(LAST_TAB);
-    if (tab === "reference" || tab === "find" || tab === "zotero" || tab === "note")
+    if (
+      tab === "reference" ||
+      tab === "find" ||
+      tab === "zotero" ||
+      tab === "interview" ||
+      tab === "note"
+    )
       return tab;
   } catch {
     // Storage may be off.
@@ -85,9 +113,9 @@ function readReference(text: string, freePdfs: boolean) {
 }
 
 /**
- * Adds to the binder, in four tabs: a reference by its link, DOI, ISBN,
+ * Adds to the binder, in five tabs: a reference by its link, DOI, ISBN,
  * arXiv or PubMed ID, or a file; a paper found by its title or authors;
- * works from Zotero; a thought or a note.
+ * works from Zotero; an interview from its transcript; a thought or a note.
  */
 export function AddDialog({
   tab: initialTab,
@@ -100,6 +128,7 @@ export function AddDialog({
   onAddPaper,
   zoteroInBinder,
   onAddFromZotero,
+  onAddInterview,
   onSettings,
   onPlans,
   onClose,
@@ -121,6 +150,8 @@ export function AddDialog({
   onAddPaper: (paper: FoundPaper) => Promise<void>;
   zoteroInBinder: (library: string, key: string) => boolean;
   onAddFromZotero: (library: ZoteroLibrary, items: ZoteroItem[]) => Promise<number>;
+  /** Adds an interview from its transcript. Rejects with why not. */
+  onAddInterview: (interview: NewInterview) => Promise<void>;
   /** Opens the settings on a section: Paper search or Sources. */
   onSettings: (section: string) => void;
   /** Opens the account's plans, where the app has an account. */
@@ -138,6 +169,7 @@ export function AddDialog({
     ["reference", t("Reference"), <Link2 key="r" className="size-3.5" aria-hidden />],
     ["find", t("Find a paper"), <Search key="f" className="size-3.5" aria-hidden />],
     ["zotero", t("Zotero"), <Library key="z" className="size-3.5" aria-hidden />],
+    ["interview", t("Interview"), <Mic key="i" className="size-3.5" aria-hidden />],
     ["note", t("Note"), <PenLine key="n" className="size-3.5" aria-hidden />],
   ];
 
@@ -194,6 +226,9 @@ export function AddDialog({
               onSettings={() => onSettings("sources")}
               onClose={onClose}
             />
+          )}
+          {tab === "interview" && (
+            <InterviewTab onAddInterview={onAddInterview} onClose={onClose} />
           )}
           {tab === "note" && (
             <NoteTab
@@ -709,5 +744,266 @@ function NoteTab({
         </button>
       </div>
     </form>
+  );
+}
+
+/** A transcript file read for import: its name, turns and who speaks in it. */
+interface ReadTranscript {
+  name: string;
+  turns: Turn[];
+  speakers: Array<{ name: string; turns: number }>;
+  /** When the file was last changed, `YYYY-MM-DD`: a guess at when the interview was. */
+  date: string;
+}
+
+const FIELD =
+  "h-8 w-full rounded-md border bg-background px-2.5 text-[13px] outline-none focus:border-ring";
+
+/** `YYYY-MM-DD` of a moment, in the computer's time zone. */
+const dayOf = (time: number) => {
+  const date = new Date(time);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+};
+
+function InterviewTab({
+  onAddInterview,
+  onClose,
+}: {
+  onAddInterview: (interview: NewInterview) => Promise<void>;
+  onClose: () => void;
+}) {
+  const [file, setFile] = useState<ReadTranscript | null>(null);
+  const [title, setTitle] = useState("");
+  const [recorded, setRecorded] = useState("");
+  const [names, setNames] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [over, setOver] = useState(false);
+  const picker = useRef<HTMLInputElement>(null);
+
+  const read = async (chosen: File | undefined) => {
+    if (!chosen) return;
+    setProblem(null);
+    const extension = chosen.name.toLowerCase().slice(chosen.name.lastIndexOf("."));
+    if (!TRANSCRIPT_EXTENSIONS.includes(extension)) {
+      setProblem(t("Binder reads transcripts as .docx, .txt, .vtt or .srt files."));
+      return;
+    }
+    try {
+      const turns = importTranscript(
+        chosen.name,
+        new Uint8Array(await chosen.arrayBuffer()),
+      );
+      if (!turns.length) {
+        setProblem(t("This file holds no text Binder can read as a transcript."));
+        return;
+      }
+      const speakers = speakersOf(turns);
+      setFile({
+        name: chosen.name,
+        turns,
+        speakers,
+        date: chosen.lastModified ? dayOf(chosen.lastModified) : "",
+      });
+      setNames(
+        Object.fromEntries(speakers.map((speaker) => [speaker.name, speaker.name])),
+      );
+      const other = speakers[1]?.name;
+      setTitle(
+        speakers.length === 2 && other && !/\s\d+$/.test(other)
+          ? t("Interview with {name}", { name: other })
+          : titleOfFile(chosen.name),
+      );
+      setRecorded(chosen.lastModified ? dayOf(chosen.lastModified) : "");
+    } catch {
+      setProblem(t("This file can't be read. It may be damaged, or not a transcript."));
+    }
+  };
+
+  const add = async () => {
+    if (!file || !title.trim() || busy) return;
+    setBusy(true);
+    setProblem(null);
+    try {
+      const turns = renameSpeakers(file.turns, names);
+      await onAddInterview({
+        title: title.trim(),
+        recorded: /^\d{4}-\d{2}-\d{2}$/.test(recorded) ? recorded : "",
+        turns,
+        speakers: speakersOf(turns).map((speaker) => speaker.name),
+      });
+      onClose();
+    } catch (error) {
+      setProblem(messageOf(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const minutes = file ? minutesOf(file.turns) : null;
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        void add();
+      }}
+    >
+      {file ? (
+        <div className="flex items-center gap-2.5 rounded-md border bg-muted px-3 py-2">
+          <FileText className="size-4 flex-none text-muted-foreground" aria-hidden />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[13px] font-medium">{file.name}</p>
+            <p className="text-xs text-muted-foreground">
+              {[
+                minutes !== null && tn(minutes, "{count} min", "{count} min"),
+                tn(file.turns.length, "{count} turn", "{count} turns"),
+                tn(
+                  file.speakers.length,
+                  "{count} speaker found",
+                  "{count} speakers found",
+                ),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+          </div>
+          <button
+            type="button"
+            className="text-xs font-medium text-tint-foreground hover:underline"
+            onClick={() => picker.current?.click()}
+          >
+            {t("Change")}
+          </button>
+        </div>
+      ) : (
+        <div
+          onDragOver={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            setOver(true);
+          }}
+          onDragLeave={() => setOver(false)}
+          onDrop={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            setOver(false);
+            void read(event.dataTransfer.files[0]);
+          }}
+          className={cn(
+            "rounded-md border border-dashed p-5 text-center text-xs text-muted-foreground",
+            over && "border-tint bg-tint-soft",
+          )}
+        >
+          <p>
+            {t("Drop a transcript here, or")}{" "}
+            <button
+              type="button"
+              autoFocus
+              className="font-medium text-tint-foreground hover:underline"
+              onClick={() => picker.current?.click()}
+            >
+              {t("choose a file…")}
+            </button>
+          </p>
+          <p className="mt-1">
+            {t(
+              "Binder reads Word, text and subtitle files (.docx, .txt, .vtt, .srt) from Teams, Zoom, Otter and others.",
+            )}
+          </p>
+        </div>
+      )}
+      <input
+        ref={picker}
+        type="file"
+        hidden
+        accept={TRANSCRIPT_EXTENSIONS.join(",")}
+        onChange={(event) => {
+          const chosen = event.target.files?.[0];
+          event.target.value = "";
+          void read(chosen);
+        }}
+      />
+      {file && (
+        <div className="mt-3 grid grid-cols-[7rem_1fr] items-center gap-x-3 gap-y-2 text-[13px]">
+          <label htmlFor="interview-title" className="text-muted-foreground">
+            {t("Name")}
+          </label>
+          <input
+            id="interview-title"
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+            className={FIELD}
+          />
+          <label htmlFor="interview-recorded" className="text-muted-foreground">
+            {t("Recorded")}
+          </label>
+          <input
+            id="interview-recorded"
+            type="date"
+            value={recorded}
+            onChange={(event) => setRecorded(event.target.value)}
+            className={cn(FIELD, "w-40")}
+          />
+          {file.speakers.length > 0 && (
+            <>
+              <span className="self-start pt-1.5 text-muted-foreground">
+                {t("Who is who")}
+              </span>
+              <div className="grid grid-cols-[minmax(0,10rem)_1fr] items-center gap-x-3 gap-y-1.5">
+                {file.speakers.map((speaker) => (
+                  <SpeakerRow
+                    key={speaker.name}
+                    speaker={speaker}
+                    value={names[speaker.name] ?? ""}
+                    onChange={(value) =>
+                      setNames((now) => ({ ...now, [speaker.name]: value }))
+                    }
+                  />
+                ))}
+                <p className="col-span-2 text-xs text-muted-foreground">
+                  {t("Use a code, not a name, to keep a participant anonymous.")}
+                </p>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+      <Hint problem={problem} />
+      <div className="mt-2 flex justify-end">
+        <button
+          type="submit"
+          className={PRIMARY_BUTTON}
+          disabled={!file || !title.trim() || busy}
+        >
+          {busy ? t("Adding…") : t("Add interview")}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function SpeakerRow({
+  speaker,
+  value,
+  onChange,
+}: {
+  speaker: { name: string; turns: number };
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <>
+      <span className="truncate text-xs text-muted-foreground" title={speaker.name}>
+        “{speaker.name}” · {tn(speaker.turns, "{count} turn", "{count} turns")}
+      </span>
+      <input
+        aria-label={t("Name for {speaker}", { speaker: speaker.name })}
+        value={value}
+        placeholder={speaker.name}
+        onChange={(event) => onChange(event.target.value)}
+        className={FIELD}
+      />
+    </>
   );
 }

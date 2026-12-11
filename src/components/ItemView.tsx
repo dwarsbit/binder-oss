@@ -6,6 +6,8 @@ import {
   ChevronUp,
   ExternalLink,
   FileDown,
+  FolderInput,
+  Headphones,
   Network,
   Trash2,
   X,
@@ -178,15 +180,18 @@ const FIELDS: Record<Kind, Array<keyof typeof LABELS>> = {
   webpage: ["authors", "year", "publishedIn", "url"],
   lecture: ["authors", "year", "url"],
   slides: ["authors", "year", "url"],
+  interview: ["recorded", "speakers"],
   note: [],
   thought: [],
   file: ["authors", "year", "url"],
 };
 
 /** The details a source shows even when they are empty. */
-const ALWAYS: Array<keyof typeof LABELS> = ["authors", "year"];
+const ALWAYS: Array<keyof typeof LABELS> = ["authors", "year", "recorded", "speakers"];
 
 const LABELS = {
+  recorded: t("Recorded"),
+  speakers: t("Speakers"),
   authors: t("Authors"),
   year: t("Year"),
   publishedIn: t("Published in"),
@@ -202,6 +207,8 @@ const LABELS = {
 } as const;
 
 const KEY_OF = {
+  recorded: "recorded",
+  speakers: "speakers",
   authors: "authors",
   year: "year",
   publishedIn: "published-in",
@@ -219,6 +226,8 @@ const KEY_OF = {
 const PLACEHOLDERS: Partial<Record<keyof typeof LABELS, string>> = {
   authors: t("Family, Given; Family, Given"),
   pages: "45-67",
+  recorded: "2026-11-04",
+  speakers: t("You, P03"),
 };
 
 /** The title: it wraps, and Enter goes on to the notes. */
@@ -342,6 +351,17 @@ export interface ItemViewProps {
   /** Whether a free PDF was looked for and none was found. */
   noFreePdf?: boolean;
   onDelete: () => void;
+  /** Moves the item to another binder of the account; absent where the binder isn't in it. */
+  onMove?: () => void;
+  /**
+   * In the binder Mumble saves to, an interview's way on to the binder you work in: Move to the
+   * binder you changed last (`latest`), or to another one.
+   */
+  moveBar?: { latest: string | null; onLatest: () => void; onOther: () => void };
+  /** An interview's recording, next to it: Listen opens the transcript with the player. */
+  onListen?: () => void;
+  /** Opens the interview in Mumble, where it was transcribed. */
+  onEditInMumble?: () => void;
   /**
    * The binder was shared with you to read: the item shows as it is, with nothing to
    * change it with.
@@ -478,6 +498,17 @@ export function ItemView({ focusRef, focusEndRef, titleRef, ...props }: ItemView
             </button>
           </>
         )}
+        {props.onMove && (
+          <button
+            type="button"
+            aria-label={t("Move to another binder")}
+            title={t("Move to another binder")}
+            onClick={props.onMove}
+            className="grid size-6 place-items-center rounded-md hover:bg-muted hover:text-foreground"
+          >
+            <FolderInput className="size-3.5" aria-hidden />
+          </button>
+        )}
         {!props.readOnly && (
           <button
             type="button"
@@ -553,15 +584,21 @@ export function ItemView({ focusRef, focusEndRef, titleRef, ...props }: ItemView
               <TextField
                 key={field}
                 label={LABELS[field]}
-                value={field === "authors" ? item.authors.join("; ") : item[field]}
+                value={
+                  field === "authors"
+                    ? item.authors.join("; ")
+                    : field === "speakers"
+                      ? item.speakers.join(", ")
+                      : item[field]
+                }
                 placeholder={PLACEHOLDERS[field]}
                 readOnly={props.readOnly}
                 onCommit={(value) =>
                   props.onChange({
                     [KEY_OF[field]]:
-                      field === "authors"
+                      field === "authors" || field === "speakers"
                         ? value
-                            .split(";")
+                            .split(field === "authors" ? ";" : ",")
                             .map((name) => name.trim())
                             .filter(Boolean)
                         : value,
@@ -634,19 +671,64 @@ export function ItemView({ focusRef, focusEndRef, titleRef, ...props }: ItemView
             )}
             {item.file && (
               <>
-                <dt>{t("File")}</dt>
+                <dt>{item.kind === "interview" ? t("Transcript") : t("File")}</dt>
                 <dd>
                   <span className="min-w-0 truncate" title={item.file}>
                     {baseName(item.file)}
                   </span>
-                  <button
-                    type="button"
-                    className={LINK_BUTTON}
-                    onClick={() => item.file && props.onOpenFile(item.file)}
-                  >
-                    <ExternalLink className="size-3" aria-hidden />
-                    {t("Open")}
-                  </button>
+                  {item.kind === "interview" ? (
+                    <>
+                      {props.onRead && (
+                        <button
+                          type="button"
+                          className={LINK_BUTTON}
+                          onClick={props.onRead}
+                        >
+                          <BookOpen className="size-3" aria-hidden />
+                          {t("Read")}
+                        </button>
+                      )}
+                      {props.onEditInMumble && (
+                        <button
+                          type="button"
+                          className={LINK_BUTTON}
+                          onClick={props.onEditInMumble}
+                        >
+                          <ExternalLink className="size-3" aria-hidden />
+                          {t("Edit in Mumble")}
+                        </button>
+                      )}
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      className={LINK_BUTTON}
+                      onClick={() => item.file && props.onOpenFile(item.file)}
+                    >
+                      <ExternalLink className="size-3" aria-hidden />
+                      {t("Open")}
+                    </button>
+                  )}
+                </dd>
+              </>
+            )}
+            {item.recording && (
+              <>
+                <dt>{t("Recording")}</dt>
+                <dd>
+                  <span className="min-w-0 truncate" title={item.recording}>
+                    {baseName(item.recording)}
+                  </span>
+                  {props.onListen && (
+                    <button
+                      type="button"
+                      className={LINK_BUTTON}
+                      onClick={props.onListen}
+                    >
+                      <Headphones className="size-3" aria-hidden />
+                      {t("Listen")}
+                    </button>
+                  )}
                 </dd>
               </>
             )}
@@ -701,8 +783,37 @@ export function ItemView({ focusRef, focusEndRef, titleRef, ...props }: ItemView
           <Backlinks links={props.backlinks} />
         </article>
       </div>
-      {item.status === "inbox" && !props.readOnly && (
-        <AcceptBar item={item} onStatus={(status) => props.onChange({ status })} />
+      {props.moveBar && !props.readOnly ? (
+        <div
+          className="accept-bar"
+          role="group"
+          aria-label={t("Move to another binder")}
+        >
+          <span className="mr-1 text-muted-foreground">
+            {t("Work on it with your other sources:")}
+          </span>
+          {props.moveBar.latest && (
+            <button
+              type="button"
+              onClick={props.moveBar.onLatest}
+              className="h-7 max-w-56 truncate rounded-md border border-primary-edge bg-primary-fill px-2.5 text-xs font-medium text-primary-foreground hover:bg-primary-fill/85"
+            >
+              {t("Move to {binder}", { binder: props.moveBar.latest })}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={props.moveBar.onOther}
+            className="h-7 rounded-md border bg-background px-2.5 text-xs font-medium hover:bg-muted"
+          >
+            {t("Move to another binder…")}
+          </button>
+        </div>
+      ) : (
+        item.status === "inbox" &&
+        !props.readOnly && (
+          <AcceptBar item={item} onStatus={(status) => props.onChange({ status })} />
+        )
       )}
     </div>
   );

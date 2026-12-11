@@ -70,6 +70,14 @@ const SCOPE_LABELS: Record<SearchScope, string> = {
   pages: msg("Pages"),
 };
 
+/** A time in a transcript: `03:44`, or `1:03:44` from an hour on. */
+const clock = (seconds: number) => {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const h = Math.floor(seconds / 3600);
+  const rest = `${pad(Math.floor((seconds % 3600) / 60))}:${pad(Math.floor(seconds % 60))}`;
+  return h ? `${h}:${rest}` : rest;
+};
+
 /** Where in an item a place is, in a few words: “p. 3”, “Highlight”. */
 export function placeLabel(place: SearchPlace): string {
   switch (place.kind) {
@@ -85,6 +93,8 @@ export function placeLabel(place: SearchPlace): string {
       return t("Kept page");
     case "picture":
       return t("Picture");
+    case "transcript":
+      return place.n === null ? t("Transcript") : clock(place.n);
     case "highlight":
       return t("Highlighted");
     case "topic":

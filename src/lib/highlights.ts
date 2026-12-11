@@ -3,6 +3,7 @@ import { formatProperties, parseProperties } from "@scholarkit/editor/lib/proper
 import { relativeHref } from "@scholarkit/editor/lib/links";
 import { baseName, parentOf } from "@scholarkit/editor/lib/paths";
 import { msg, t } from "@scholarkit/i18n";
+import { formatTime, isTranscriptPath, parseTime } from "./transcript";
 
 /**
  * The highlights in a source, kept next to its item in
@@ -29,7 +30,10 @@ export const categoryLabel = (category: Category) => t(fileLabel(category));
 export interface Highlight {
   id: string;
   category: Category;
-  /** The page in a PDF or the chapter in an EPUB, from 1; null on a web page. */
+  /**
+   * The page in a PDF or the chapter in an EPUB, from 1; in an interview's transcript, the time
+   * its turn starts, in seconds from 0; null on a web page.
+   */
   page: number | null;
   /** The highlighted text, on one line. */
   text: string;
@@ -46,19 +50,25 @@ export const itemPathOfHighlights = (path: string) =>
   path.replace(/\.highlights\.md$/i, ".md");
 
 const LINE =
-  /^[-*] \*\*([A-Za-z]+)\*\*(?: · (?:p|ch)\. (\d+))? · “(.*)”(?: · ((?:\[\[[^\]]+\]\][ \t]*)+))? \^([A-Za-z0-9]+)\s*$/;
+  /^[-*] \*\*([A-Za-z]+)\*\*(?: · (?:(?:p|ch)\. (\d+)|t\. (\d{1,2}:\d{2}(?::\d{2})?)))? · “(.*)”(?: · ((?:\[\[[^\]]+\]\][ \t]*)+))? \^([A-Za-z0-9]+)\s*$/;
 
 /** The topics at the end of a highlight's line: `[[Recall]] [[Reading on screen]]`. */
 const topicsOfLinks = (links: string | undefined) =>
   links ? [...links.matchAll(/\[\[([^\]]+)\]\]/g)].map((link) => link[1].trim()) : [];
 
-/** How a source counts its places: pages in a PDF, chapters in an EPUB. */
-export type Unit = "page" | "chapter";
+/** How a source counts its places: pages in a PDF, chapters in an EPUB, time in a transcript. */
+export type Unit = "page" | "chapter" | "time";
 export const unitOf = (file: string | null | undefined): Unit =>
-  file && /\.epub$/i.test(file) ? "chapter" : "page";
-/** A place as the files and quotes write it, in English: “p. 4”, “ch. 3”. */
+  file && /\.epub$/i.test(file)
+    ? "chapter"
+    : file && isTranscriptPath(file)
+      ? "time"
+      : "page";
+/** A place as the files and quotes write it, in English: “p. 4”, “ch. 3”, “t. 03:44”. */
 export const placeMark = (unit: Unit, n: number) =>
-  `${unit === "chapter" ? "ch." : "p."} ${n}`;
+  unit === "time" ? `t. ${formatTime(n)}` : `${unit === "chapter" ? "ch." : "p."} ${n}`;
+/** A place's key in a link: `page`, `chapter`, or `t` in a transcript. */
+const placeKey = (unit: Unit) => (unit === "time" ? "t" : unit);
 
 /** One line of text: what a highlight keeps of a selection. */
 export const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
@@ -83,12 +93,12 @@ export function readHighlightLines(markdown: string): {
     const found = LINE.exec(line);
     const category = found?.[1].toLowerCase() as Category | undefined;
     if (found && category && CATEGORIES.some((entry) => entry.id === category)) {
-      const topics = topicsOfLinks(found[4]);
+      const topics = topicsOfLinks(found[5]);
       highlights.push({
-        id: found[5],
+        id: found[6],
         category,
-        page: found[2] ? Number(found[2]) : null,
-        text: found[3],
+        page: found[2] ? Number(found[2]) : found[3] ? parseTime(found[3]) : null,
+        text: found[4],
         ...(topics.length ? { topics } : {}),
       });
     } else if (line.trim()) {
@@ -98,9 +108,13 @@ export function readHighlightLines(markdown: string): {
   return { highlights, other };
 }
 
+/** Whether a place is one: a page from 1, or any time in a transcript, from 0. */
+export const hasPlace = (n: number | null | undefined, unit: Unit): n is number =>
+  typeof n === "number" && (unit === "time" ? n >= 0 : n > 0);
+
 /** A highlight as a line of its file. */
 export const highlightLine = (h: Highlight, unit: Unit = "page") =>
-  `- **${fileLabel(h.category)}**${h.page ? ` · ${placeMark(unit, h.page)}` : ""} · “${oneLine(h.text)}”${
+  `- **${fileLabel(h.category)}**${hasPlace(h.page, unit) ? ` · ${placeMark(unit, h.page)}` : ""} · “${oneLine(h.text)}”${
     h.topics?.length ? ` · ${h.topics.map((topic) => `[[${topic}]]`).join(" ")}` : ""
   } ^${h.id}`;
 
@@ -154,8 +168,11 @@ const linkPath = (href: string) => href.replace(/\(/g, "%28").replace(/\)/g, "%2
 
 /** A link from a page in `fromDir` to a place in a source file. */
 export function placeHref(fromDir: string, place: Place): string {
+  const unit = unitOf(place.file);
   const params = [
-    place.page ? `${unitOf(place.file)}=${place.page}` : "",
+    hasPlace(place.page, unit)
+      ? `${placeKey(unit)}=${unit === "time" ? formatTime(place.page) : place.page}`
+      : "",
     place.highlight ? `highlight=${place.highlight}` : "",
     place.text ? `text=${encodeText(place.text)}` : "",
   ].filter(Boolean);
@@ -191,12 +208,16 @@ export function resolveHref(fromDir: string, href: string): string | null {
 export function placeOfHref(fromDir: string, href: string): Place | null {
   const hash = href.indexOf("#");
   const file = resolveHref(fromDir, hash < 0 ? href : href.slice(0, hash));
-  if (!file || /\.md$/i.test(file)) return null;
+  if (!file || (/\.md$/i.test(file) && !isTranscriptPath(file))) return null;
   const params = new URLSearchParams(hash < 0 ? "" : href.slice(hash + 1));
-  const page = Number(params.get(unitOf(file)) ?? params.get("page"));
+  const unit = unitOf(file);
+  const page =
+    unit === "time"
+      ? parseTime(params.get("t") ?? "")
+      : Number(params.get(unit) ?? params.get("page"));
   return {
     file,
-    page: Number.isInteger(page) && page > 0 ? page : null,
+    page: page !== null && Number.isInteger(page) && hasPlace(page, unit) ? page : null,
     highlight: params.get("highlight"),
     text: params.get("text"),
   };
