@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.18.0 (unreleased)
+## 0.18.0 (2026-12-11)
 
 - **Interviews** are sources now. **Add to binder**, **Interview** reads a transcript from Teams, Zoom, Otter and others (a Word, text or subtitle file), finds who speaks, and lets you give each speaker a code such as P03. The transcript opens next to your notes, turn by turn with its times. Select a passage and choose **Topic** to put it on a topic: the topics show beside each turn and on the topic's page, as highlights do in papers. Search and the assistant read the transcript. Binder 0.17 and older open a binder with an interview read-only: update Binder on your other computers.
 - **Topic groups**: put topics in groups, such as **Barriers**, in the **Group** field on a topic's page. The sidebar and the topics overview show them by group.
