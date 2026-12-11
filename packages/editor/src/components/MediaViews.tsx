@@ -84,6 +84,8 @@ export function ImageView({
         <img
           src={url}
           alt={alt}
+          // The project file, so an export can name the image it checks.
+          data-file={src}
           title={(node.attrs.title as string) || undefined}
           draggable={false}
           onError={() => setBroken(url)}
