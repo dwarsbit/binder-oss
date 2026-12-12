@@ -703,3 +703,197 @@
 .support-sent .upgrade-dialog-title {
   padding-right: 0;
 }
+
+/* Rate your experience: in the help menu's popover (by the help button) and in the card the
+   app shows on its own in the bottom-right corner. */
+.help-menu-pop.feedback-pop {
+  width: 21.5rem;
+  padding: 0;
+}
+.feedback-card {
+  position: fixed;
+  z-index: 45;
+  right: 20px;
+  /* An app with a status bar along the bottom (Polemic) raises it above the bar. */
+  bottom: var(--feedback-card-bottom, 20px);
+  width: 22rem;
+  max-width: calc(100vw - 2rem);
+  border-radius: 10px;
+  background: var(--popover, var(--card));
+  color: var(--popover-foreground, var(--card-foreground));
+  box-shadow: var(
+    --pop-shadow,
+    0 12px 36px oklch(0 0 0 / 16%),
+    0 0 0 1px var(--border)
+  );
+  font-size: 13px;
+  line-height: 1.35;
+  text-align: left;
+  animation: feedback-in 180ms ease-out;
+}
+@keyframes feedback-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .feedback-card {
+    animation: none;
+  }
+}
+.feedback-panel {
+  position: relative;
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+}
+.feedback-panel p {
+  margin: 0;
+}
+.feedback-title {
+  margin: 0;
+  padding-right: 28px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.feedback-sentence {
+  margin-top: -8px !important;
+  color: var(--muted-foreground);
+  line-height: 1.45;
+}
+.feedback-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+.feedback-close:hover {
+  background: var(--accent);
+  color: inherit;
+}
+.feedback-close:focus-visible,
+.feedback-rating:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.feedback-ratings {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.feedback-rating {
+  display: flex;
+  height: 34px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 8px;
+  border: 1px solid var(--input, var(--border));
+  border-radius: 8px;
+  background: var(--background, var(--card));
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.feedback-rating svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  color: var(--muted-foreground);
+}
+.feedback-rating:hover {
+  background: var(--accent);
+}
+.feedback-rating[aria-checked="true"] {
+  border-color: var(--primary-fill, var(--primary));
+  background: color-mix(in oklab, var(--primary-fill, var(--primary)) 12%, transparent);
+  box-shadow: 0 0 0 1px var(--primary-fill, var(--primary));
+}
+.feedback-rating[aria-checked="true"] svg {
+  color: var(--primary-fill, var(--primary));
+}
+/* In the card, the faces sit above their names. */
+.feedback-panel[data-source="card"] .feedback-rating {
+  height: 64px;
+  flex-direction: column;
+  gap: 6px;
+}
+.feedback-panel[data-source="card"] .feedback-rating svg {
+  width: 22px;
+  height: 22px;
+}
+.feedback-field {
+  display: grid;
+  gap: 6px;
+}
+.feedback-field > span:first-child {
+  font-weight: 550;
+}
+.feedback-optional {
+  color: var(--muted-foreground);
+  font-weight: 400;
+}
+.feedback-field textarea {
+  width: 100%;
+  min-height: 72px;
+  padding: 6px 10px;
+  border: 1px solid var(--input, var(--border));
+  border-radius: 7px;
+  background: var(--background, var(--card));
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+  resize: vertical;
+}
+.feedback-field textarea:focus-visible {
+  border-color: var(--primary-fill, var(--primary));
+  outline: 2px solid
+    color-mix(in oklab, var(--primary-fill, var(--primary)) 25%, transparent);
+  outline-offset: 0;
+}
+.feedback-hint {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.feedback-reply {
+  align-items: flex-start;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.feedback-reply input {
+  margin-top: 2px;
+  flex: none;
+}
+.feedback-problem {
+  color: var(--destructive, var(--warning));
+  font-weight: 500;
+}
+.feedback-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.support-button[data-quiet] {
+  border-color: transparent;
+  background: none;
+}
+.support-button[data-quiet]:hover {
+  background: var(--accent);
+}
+.feedback-thanks {
+  padding: 4px 0;
+  font-weight: 500;
+}

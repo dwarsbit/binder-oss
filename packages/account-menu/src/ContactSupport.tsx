@@ -9,6 +9,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
+import { RateExperience, RateIcon, useFeedback } from "./Feedback";
 import { planName, type MenuTranslator } from "./format";
 
 const ACTIVE: MenuTranslator = { t: activeT, tn: activeTn, formatNumber };
@@ -476,7 +477,8 @@ export interface HelpMenuProps {
 
 /**
  * The help button next to Settings at the foot of the sidebar, the same in every app: the app's
- * guide on the website, its keyboard shortcuts and Contact support. Inside a SupportProvider only.
+ * guide on the website, its keyboard shortcuts, Rate your experience (inside a FeedbackProvider)
+ * and Contact support (inside a SupportProvider).
  */
 export function HelpMenu({
   guide,
@@ -491,26 +493,36 @@ export function HelpMenu({
   const support = useContext(Support);
   const contact = support?.open ?? null;
   const openLink = own ?? support?.openLink;
+  const feedback = useFeedback();
   const [open, setOpen] = useState(false);
+  // "Rate your experience…" turns the menu into the rating panel, by the same button.
+  const [rating, setRating] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const menuId = useId();
+  const close = () => {
+    setOpen(false);
+    setRating(false);
+  };
 
   useEffect(() => {
     if (!open) return;
+    // A click elsewhere closes the menu, but not the rating panel, which may hold a message.
     const away = (event: PointerEvent) => {
-      if (!root.current?.contains(event.target as Node)) setOpen(false);
+      if (!rating && !root.current?.contains(event.target as Node)) close();
     };
     const key = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape") close();
     };
     document.addEventListener("pointerdown", away);
     document.addEventListener("keydown", key);
-    root.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    root.current
+      ?.querySelector<HTMLElement>(rating ? '[role="radio"]' : '[role="menuitem"]')
+      ?.focus();
     return () => {
       document.removeEventListener("pointerdown", away);
       document.removeEventListener("keydown", key);
     };
-  }, [open]);
+  }, [open, rating]);
 
   return (
     <div ref={root} className="help-menu" data-align={align}>
@@ -522,11 +534,21 @@ export function HelpMenu({
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
-        onClick={() => setOpen((was) => !was)}
+        onClick={() => (open ? close() : setOpen(true))}
       >
         <HelpIcon />
       </button>
-      {open && (
+      {open && rating && feedback && (
+        <div className="help-menu-pop feedback-pop">
+          <RateExperience
+            translator={translator}
+            {...feedback}
+            source="menu"
+            onClose={close}
+          />
+        </div>
+      )}
+      {open && !rating && (
         <div id={menuId} role="menu" className="help-menu-pop">
           {start && (
             <a
@@ -578,22 +600,31 @@ export function HelpMenu({
               <span className="account-menu-grow">{t("Keyboard shortcuts")}</span>
             </button>
           )}
+          {(feedback || contact) && <div className="account-menu-sep" />}
+          {feedback && (
+            <button
+              type="button"
+              role="menuitem"
+              className="account-menu-item"
+              onClick={() => setRating(true)}
+            >
+              <RateIcon />
+              <span className="account-menu-grow">{t("Rate your experience…")}</span>
+            </button>
+          )}
           {contact && (
-            <>
-              <div className="account-menu-sep" />
-              <button
-                type="button"
-                role="menuitem"
-                className="account-menu-item"
-                onClick={() => {
-                  setOpen(false);
-                  contact();
-                }}
-              >
-                <BuoyIcon />
-                <span className="account-menu-grow">{t("Contact support…")}</span>
-              </button>
-            </>
+            <button
+              type="button"
+              role="menuitem"
+              className="account-menu-item"
+              onClick={() => {
+                setOpen(false);
+                contact();
+              }}
+            >
+              <BuoyIcon />
+              <span className="account-menu-grow">{t("Contact support…")}</span>
+            </button>
           )}
           {about && (
             <>

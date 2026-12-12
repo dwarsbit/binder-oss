@@ -1,4 +1,5 @@
 import {
+  FeedbackProvider,
   SupportProvider,
   systemDetails,
   UpgradeProvider,
@@ -636,56 +637,64 @@ export function Desktop() {
         }
         openLink={openExternal}
       >
-        <App
-          onPlans={() => openAccountPage("/account#plan")}
-          key={session.id}
-          store={session.appStore}
-          onSwitchBinder={closeBinder}
-          onRenameBinder={renameBinder}
-          status={status}
-          account={accountMenu("header")}
-          accountSettings={signedIn === null ? undefined : accountMenu("settings")}
-          sync={sync}
-          share={<People people={others} onShare={share} />}
-          people={others}
-          readOnly={reader ? { owner: info.owner.name } : undefined}
-          me={account?.name}
-          shared={others.length > 0}
-          mover={mover}
-          onOpenPage={openAccountPage}
-        />
-        {accountDialog}
-        {sharing === "link" && (
-          <ConfirmDialog
-            title={t("Turn on syncing?")}
-            body={t(
-              "To share a binder, it syncs with your Scholarkit account, so the people you invite can open it. Syncing is off, and turning it on syncs every binder you open. Files over 50 MB stay on this computer.",
-            )}
-            confirmLabel={t("Turn on syncing and share")}
-            tone="go"
-            onConfirm={() =>
-              void turnOnSync().then(
-                () => setSharing("dialog"),
-                () => setSharing(null),
-              )
-            }
-            onCancel={() => setSharing(null)}
+        <FeedbackProvider
+          app="binder"
+          account={signedIn ? account : null}
+          version={__APP_VERSION__}
+          send={(feedback) => server.rateExperience(feedback)}
+          shouldAsk={() => server.shouldAskRating("binder")}
+        >
+          <App
+            onPlans={() => openAccountPage("/account#plan")}
+            key={session.id}
+            store={session.appStore}
+            onSwitchBinder={closeBinder}
+            onRenameBinder={renameBinder}
+            status={status}
+            account={accountMenu("header")}
+            accountSettings={signedIn === null ? undefined : accountMenu("settings")}
+            sync={sync}
+            share={<People people={others} onShare={share} />}
+            people={others}
+            readOnly={reader ? { owner: info.owner.name } : undefined}
+            me={account?.name}
+            shared={others.length > 0}
+            mover={mover}
+            onOpenPage={openAccountPage}
           />
-        )}
-        {sharing === "dialog" && info && account && (
-          <ShareDialog
-            shared="binder"
-            server={server}
-            project={info}
-            me={account}
-            onLeft={() => void leave()}
-            openPlans={() => openAccountPage("/account#plan")}
-            onClose={() => {
-              setSharing(null);
-              reload();
-            }}
-          />
-        )}
+          {accountDialog}
+          {sharing === "link" && (
+            <ConfirmDialog
+              title={t("Turn on syncing?")}
+              body={t(
+                "To share a binder, it syncs with your Scholarkit account, so the people you invite can open it. Syncing is off, and turning it on syncs every binder you open. Files over 50 MB stay on this computer.",
+              )}
+              confirmLabel={t("Turn on syncing and share")}
+              tone="go"
+              onConfirm={() =>
+                void turnOnSync().then(
+                  () => setSharing("dialog"),
+                  () => setSharing(null),
+                )
+              }
+              onCancel={() => setSharing(null)}
+            />
+          )}
+          {sharing === "dialog" && info && account && (
+            <ShareDialog
+              shared="binder"
+              server={server}
+              project={info}
+              me={account}
+              onLeft={() => void leave()}
+              openPlans={() => openAccountPage("/account#plan")}
+              onClose={() => {
+                setSharing(null);
+                reload();
+              }}
+            />
+          )}
+        </FeedbackProvider>
       </SupportProvider>
     </UpgradeProvider>
   );

@@ -1,4 +1,5 @@
 import {
+  FeedbackProvider,
   SupportProvider,
   systemDetails,
   UpgradeProvider,
@@ -432,11 +433,19 @@ export function Web() {
         details={systemDetails(__APP_VERSION__, "web")}
         send={(message) => server.contactSupport(message)}
       >
-        {id ? (
-          <OpenBinder key={id} id={id} account={account} />
-        ) : (
-          <NewBinder account={account} />
-        )}
+        <FeedbackProvider
+          app="binder"
+          account={account}
+          version={__APP_VERSION__}
+          send={(feedback) => server.rateExperience(feedback)}
+          shouldAsk={() => server.shouldAskRating("binder")}
+        >
+          {id ? (
+            <OpenBinder key={id} id={id} account={account} />
+          ) : (
+            <NewBinder account={account} />
+          )}
+        </FeedbackProvider>
       </SupportProvider>
     </UpgradeProvider>
   );

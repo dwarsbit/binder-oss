@@ -216,6 +216,20 @@ export class AccountServer {
     await this.call("POST", "/api/support", { json: message });
   }
 
+  /** Rate your experience (POST /api/feedback), signed in. Throws a ServerError to show. */
+  async rateExperience(feedback: object): Promise<void> {
+    await this.call("POST", "/api/feedback", { json: feedback });
+  }
+
+  /** Whether the app shows its "How is … going?" card now (GET /api/feedback/prompt). */
+  async shouldAskRating(app: string): Promise<boolean> {
+    const answer = await this.call<{ ask: boolean }>(
+      "GET",
+      `/api/feedback/prompt?app=${encodeURIComponent(app)}`,
+    );
+    return answer.ask === true;
+  }
+
   /**
    * Looks a work up by its DOI, ISBN, arXiv or PubMed ID on the server,
    * which asks Crossref, DataCite, Open Library or PubMed. Null when

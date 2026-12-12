@@ -291,6 +291,53 @@ export const supportRequest = z.object({
 });
 export type SupportRequest = z.infer<typeof supportRequest>;
 
+/** The apps that ask people to rate their experience: every app, Primer and Rapport too. */
+export const feedbackApp = z.enum([
+  "binder",
+  "polemic",
+  "cursive",
+  "waypoint",
+  "primer",
+  "rapport",
+]);
+export type FeedbackApp = z.infer<typeof feedbackApp>;
+
+/** Rate your experience: Bad, Good or Great. */
+export const feedbackRating = z.enum(["bad", "good", "great"]);
+export type FeedbackRating = z.infer<typeof feedbackRating>;
+
+/** Where a rating came from: the help menu, or the card the app shows now and then. */
+export const feedbackSource = z.enum(["menu", "card"]);
+export type FeedbackSource = z.infer<typeof feedbackSource>;
+
+/** The longest message with a rating, in characters. */
+export const FEEDBACK_MESSAGE_MAX = 2000;
+
+/**
+ * POST /api/feedback (signed in): a rating of the app, with an optional message. A null rating
+ * is the card closed without one, so it waits before asking again; it has no message. mayReply
+ * is "You can reply to me": only then does the email to support reply to the sender.
+ */
+export const feedbackRequest = z
+  .object({
+    app: feedbackApp,
+    rating: feedbackRating.nullable(),
+    source: feedbackSource,
+    message: z.string().trim().max(FEEDBACK_MESSAGE_MAX).optional(),
+    mayReply: z.boolean().optional(),
+    /** The app's version, such as 0.14.0. */
+    version: z.string().trim().max(40).optional(),
+  })
+  .refine((r) => r.rating !== null || (r.source === "card" && !r.message), {
+    message: "Only a closed card comes without a rating, and without a message",
+    path: ["rating"],
+  });
+export type FeedbackRequest = z.infer<typeof feedbackRequest>;
+
+/** GET /api/feedback/prompt?app=binder (signed in): whether the app shows its card now. */
+export const feedbackPromptResponse = z.object({ ask: z.boolean() });
+export type FeedbackPromptResponse = z.infer<typeof feedbackPromptResponse>;
+
 /** POST /api/news/confirm and /api/news/leave: the token from the link in the email. */
 export const newsTokenRequest = z.object({ token: z.string().min(16).max(128) });
 export type NewsTokenRequest = z.infer<typeof newsTokenRequest>;
@@ -1829,6 +1876,8 @@ export const adminInsightsResponse = z.object({
       shares: z.array(z.number().nullable()),
     }),
   ),
+  /** Rate your experience: ratings per week, by rating (bad, good, great), all apps together. */
+  ratings: z.array(insightsSeries),
   /** Update checks per day over the last 7 full days, by app, version and system. */
   updateChecks: z.array(
     z.object({
@@ -1840,6 +1889,48 @@ export const adminInsightsResponse = z.object({
   ),
 });
 export type AdminInsightsResponse = z.infer<typeof adminInsightsResponse>;
+
+/** Bad, Good and Great of one app, on the admin Feedback tab. */
+export const adminFeedbackSummary = z.object({
+  app: feedbackApp,
+  bad: z.number().int().nonnegative(),
+  good: z.number().int().nonnegative(),
+  great: z.number().int().nonnegative(),
+});
+export type AdminFeedbackSummary = z.infer<typeof adminFeedbackSummary>;
+
+/** One rating on the admin Feedback tab. */
+export const adminFeedbackEntry = z.object({
+  id: z.string(),
+  at: z.string(),
+  app: feedbackApp,
+  /** "web" or "desktop". */
+  client: z.string(),
+  version: z.string(),
+  plan: z.string(),
+  rating: feedbackRating,
+  source: feedbackSource,
+  message: z.string(),
+  mayReply: z.boolean(),
+  user: z.object({ id: z.string(), name: z.string(), email: z.string() }),
+});
+export type AdminFeedbackEntry = z.infer<typeof adminFeedbackEntry>;
+
+/** How far back the Feedback tab's summary counts. */
+export const ADMIN_FEEDBACK_SUMMARY_DAYS = 90;
+
+/**
+ * GET /api/admin/feedback?app=&rating=&messages=1&page=: ratings newest first (a closed card is
+ * no rating), and the counts per app over the last ADMIN_FEEDBACK_SUMMARY_DAYS days.
+ */
+export const adminFeedbackResponse = z.object({
+  summary: z.array(adminFeedbackSummary),
+  entries: z.array(adminFeedbackEntry),
+  total: z.number().int().nonnegative(),
+  page: z.number().int().positive(),
+  pageSize: z.number().int().positive(),
+});
+export type AdminFeedbackResponse = z.infer<typeof adminFeedbackResponse>;
 
 export const ADMIN_USAGE_RANGES = ["7d", "30d", "12m"] as const;
 export const adminUsageRange = z.enum(ADMIN_USAGE_RANGES);
