@@ -432,7 +432,7 @@ export default function App({
   openItem?: string;
   /** Moves items to the account's other binders, where this binder is in the account. */
   mover?: ItemMover;
-  /** Opens a page of Scholarkit elsewhere, such as an interview in Mumble. */
+  /** Opens a page of Scholarkit elsewhere, such as an interview in Rapport. */
   onOpenPage?: (page: string) => void;
 }) {
   // Read-only, nothing reaches the binder, whatever asks to change it.
@@ -474,17 +474,17 @@ export default function App({
   const [moving, setMoving] = useState<{ item: Item; chosen?: MoveTarget } | null>(
     null,
   );
-  // In the binder Mumble saves to, an interview offers the binder you changed last.
-  const [fromMumble, setFromMumble] = useState(false);
+  // In the binder Rapport saves to, an interview offers the binder you changed last.
+  const [fromRapport, setFromRapport] = useState(false);
   const [latestBinder, setLatestBinder] = useState<MoveTarget | null>(null);
   useEffect(() => {
     if (!mover || readOnly) return;
     let live = true;
     mover
-      .savesFromMumble()
+      .savesFromRapport()
       .then(async (saves) => {
         if (!live || !saves) return;
-        setFromMumble(true);
+        setFromRapport(true);
         const targets = await mover.targets();
         const latest = [...targets].sort((a, b) =>
           b.updatedAt.localeCompare(a.updatedAt),
@@ -2710,10 +2710,10 @@ export default function App({
   const relatedId = item && store.related ? relatedIdOf(item) : null;
   const relatedShown = related && relatedId !== null && item !== null;
   const itemDoi = itemLookup?.kind === "doi" ? itemLookup.id : null;
-  // An interview made by Mumble names its recording there.
-  const mumbleId =
+  // An interview made by Rapport names its recording there.
+  const rapportId =
     item?.kind === "interview" && project
-      ? readTranscript(project.pages[transcriptPathOf(item.path)]).mumble
+      ? readTranscript(project.pages[transcriptPathOf(item.path)]).rapport
       : undefined;
   const itemView = item && source !== null && (
     <div className="contents" onClickCapture={(event) => followPlace(event, item.path)}>
@@ -2774,7 +2774,7 @@ export default function App({
         onDelete={() => setDeleting(item)}
         onMove={mover && !readOnly ? () => setMoving({ item }) : undefined}
         moveBar={
-          fromMumble && !readOnly && item.kind === "interview"
+          fromRapport && !readOnly && item.kind === "interview"
             ? {
                 latest: latestBinder?.name ?? null,
                 onLatest: () =>
@@ -2788,9 +2788,9 @@ export default function App({
             ? () => readSource(item.path)
             : undefined
         }
-        onEditInMumble={
-          mumbleId && onOpenPage
-            ? () => onOpenPage(`/mumble/recordings/${encodeURIComponent(mumbleId)}`)
+        onEditInRapport={
+          rapportId && onOpenPage
+            ? () => onOpenPage(`/rapport/recordings/${encodeURIComponent(rapportId)}`)
             : undefined
         }
         readOnly={Boolean(readOnly)}

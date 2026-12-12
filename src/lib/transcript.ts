@@ -25,8 +25,8 @@ export interface Transcript {
   language: string;
   /** What made it: `import` for a file brought in, or the speech model that wrote it. */
   madeBy: string;
-  /** The recording in Mumble it was made from, by its id: Edit in Mumble opens it. */
-  mumble?: string;
+  /** The recording in Rapport it was made from, by its id: Edit in Rapport opens it. */
+  rapport?: string;
 }
 
 /** The transcript next to an item, and whether a path is one. */
@@ -90,12 +90,12 @@ export function readTranscript(source: string | undefined): Transcript {
       text: oneLine(found?.[3] ?? paragraph),
     });
   }
-  const mumble = value("mumble");
+  const rapport = value("rapport");
   return {
     turns,
     language: value("language"),
     madeBy: value("made-by"),
-    ...(mumble ? { mumble } : {}),
+    ...(rapport ? { rapport } : {}),
   };
 }
 
@@ -111,8 +111,8 @@ export function writeTranscript(itemPath: string, transcript: Transcript): strin
       ...(transcript.madeBy
         ? [{ kind: "text" as const, key: "made-by", value: transcript.madeBy }]
         : []),
-      ...(transcript.mumble
-        ? [{ kind: "text" as const, key: "mumble", value: transcript.mumble }]
+      ...(transcript.rapport
+        ? [{ kind: "text" as const, key: "rapport", value: transcript.rapport }]
         : []),
     ]),
     markdown: transcript.turns.length

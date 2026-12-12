@@ -26,8 +26,8 @@ export interface ItemMover {
   move(path: string, to: string): Promise<{ binder: string; item: string }>;
   /** Opens another binder of the account, at the item. */
   open(binder: string, item: string): void;
-  /** Whether this is the binder Mumble saves new recordings in. */
-  savesFromMumble(): Promise<boolean>;
+  /** Whether this is the binder Rapport saves new recordings in. */
+  savesFromRapport(): Promise<boolean>;
 }
 
 /**

@@ -85,18 +85,18 @@ describe("the transcript file", () => {
     });
   });
 
-  it("keeps the recording in Mumble it was made from", () => {
+  it("keeps the recording in Rapport it was made from", () => {
     const source = writeTranscript("items/P07.md", {
       turns: TURNS.slice(0, 1),
       language: "nl",
-      madeBy: "mumble voxtral-mini-transcribe-3",
-      mumble: "a1B2c3",
+      madeBy: "rapport voxtral-mini-transcribe-3",
+      rapport: "a1B2c3",
     });
     expect(source).toContain(
-      "made-by: mumble voxtral-mini-transcribe-3\nmumble: a1B2c3\n",
+      "made-by: rapport voxtral-mini-transcribe-3\nrapport: a1B2c3\n",
     );
-    expect(readTranscript(source).mumble).toBe("a1B2c3");
-    expect(readTranscript(retargetTranscript("items/P08.md", source)).mumble).toBe(
+    expect(readTranscript(source).rapport).toBe("a1B2c3");
+    expect(readTranscript(retargetTranscript("items/P08.md", source)).rapport).toBe(
       "a1B2c3",
     );
   });

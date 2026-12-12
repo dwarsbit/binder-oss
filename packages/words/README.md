@@ -1,6 +1,6 @@
 # @scholarkit/words
 
-Counting words as the apps count them, shared with the server so a word count in Outline is the one the app shows.
+Counting words as the apps count them, shared with the server so a word count in Waypoint is the one the app shows.
 
 - `pageWords(source)`: a Cursive page's file, without its front matter. Citations, equations and the reference list aren't words.
 - `countLatexWords(source)`: a Polemic source, texcount-style, with every suggestion accepted. Use `totalWords` for one number.

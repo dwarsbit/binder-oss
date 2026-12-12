@@ -46,4 +46,4 @@ export type SendTurn = (
   options?: TurnOptions,
 ) => Promise<AssistantReply>;
 
-export type AssistantApp = "polemic" | "cursive" | "binder" | "outline";
+export type AssistantApp = "polemic" | "cursive" | "binder" | "waypoint";

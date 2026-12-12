@@ -7,7 +7,7 @@ import { useCallback, useSyncExternalStore } from "react";
  * the browser. Off, the folders stay as they are and their links are kept:
  * turned on again, they pick up where they were.
  *
- * Used by the desktop apps of Outline, Cursive and Binder.
+ * Used by the desktop apps of Waypoint, Cursive and Binder.
  */
 
 const listeners = new Set<() => void>();

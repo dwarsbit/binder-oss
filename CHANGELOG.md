@@ -2,6 +2,7 @@
 
 ## 0.19.0 (unreleased)
 
+- **New names**: Mumble, our transcription app, is now called Rapport, at rapport.scholarkit.app, and **Edit in Rapport** on an interview opens its recording there. Outline, our study planner, is now called Waypoint.
 - **AI credits**: the assistant, reading scans, search by meaning and every other AI feature on our model now use one monthly budget, shown as credits: Plus has 1 a month and Pro 3. The account menu and the assistant show what is left. When they are used, **Buy credits** opens your account page: extra credits are €9 each and kept for 12 months.
 - **The assistant** answers on Mistral Large, and repeats of the same document cost less.
 - **Share** works on Plus too: a binder can have up to 2 people besides you, open invites included. Pro has no limit, and the share dialog says how many there are.

@@ -42,8 +42,8 @@ describe("web addresses", () => {
     expect(projectPage("binder", "a b", from)).toBe(
       "https://binder.scholarkit.app/projects/a%20b",
     );
-    expect(projectPage("outline", undefined, from)).toBe(
-      "https://outline.scholarkit.app/projects",
+    expect(projectPage("waypoint", undefined, from)).toBe(
+      "https://waypoint.scholarkit.app/projects",
     );
     expect(
       webAddress("api", "/api/me", "http://cursive.scholarkit.localhost:8080/"),

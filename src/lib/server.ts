@@ -87,11 +87,11 @@ export class BinderServer extends AccountServer {
     });
   }
 
-  /** The binder Mumble saves new recordings in; null when it has none, or can't be asked. */
-  async mumbleBinder(): Promise<string | null> {
+  /** The binder Rapport saves new recordings in; null when it has none, or can't be asked. */
+  async rapportBinder(): Promise<string | null> {
     const found = await this.call<{ binder: string | null }>(
       "GET",
-      "/api/mumble/settings",
+      "/api/rapport/settings",
     ).catch(() => null);
     return found?.binder ?? null;
   }
@@ -260,6 +260,6 @@ export function serverMover(
         })),
     move: (path, to) => server.moveItem(id, path, to),
     open,
-    savesFromMumble: async () => (await server.mumbleBinder()) === id,
+    savesFromRapport: async () => (await server.rapportBinder()) === id,
   };
 }

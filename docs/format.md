@@ -415,7 +415,7 @@ made-by: import
 | `transcript-of` | The item, as a path from the transcript's folder                                            |
 | `language`      | The language spoken, as a code such as `nl` or `en`. It can be left out.                    |
 | `made-by`       | What made the transcript: `import` for a file brought in, or the speech model that wrote it |
-| `mumble`        | The recording in Mumble the transcript was made from, by its id. It can be left out.        |
+| `rapport`       | The recording in Rapport the transcript was made from, by its id. It can be left out.       |
 
 Each turn is a paragraph of its own, in the order they were spoken:
 
@@ -431,7 +431,7 @@ Binder imports Word, text and subtitle files (`.docx`, `.txt`, `.vtt`,
 
 The recording can be kept next to the item, named as the item is, and
 `recording` names it: `recording: Interview with P03.m4a`. Binder plays
-it above the transcript, from the time of any turn. Mumble keeps it
+it above the transcript, from the time of any turn. Rapport keeps it
 there when asked; it moves and goes away with its item, as the
 transcript does.
 

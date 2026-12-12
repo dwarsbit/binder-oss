@@ -32,7 +32,7 @@ export const PLAN_LINES: Record<PaidPlan, { id: PlanLineId; text: string }[]> = 
     { id: "assistant", text: msg("The assistant on our model, in every app") },
     {
       id: "study",
-      text: msg("Practice in Primer, syllabus import and drafted plans in Outline"),
+      text: msg("Practice in Primer, syllabus import and drafted plans in Waypoint"),
     },
     { id: "papers", text: msg("Paper search by title or author, in every app") },
     { id: "plus-sharing", text: msg("Share a project with up to 2 people") },

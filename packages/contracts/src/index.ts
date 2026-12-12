@@ -89,7 +89,7 @@ export const loopbackRedirectUri = z
 export const appRedirectUri = z
   .string()
   .regex(
-    /^com\.dwarsbit\.(?:outline|cursive|binder):\/callback$/,
+    /^com\.dwarsbit\.(?:waypoint|cursive|binder):\/callback$/,
     "must be com.dwarsbit.<app>:/callback",
   );
 
@@ -98,9 +98,9 @@ export const desktopRedirectUri = z.union([loopbackRedirectUri, appRedirectUri])
 
 /**
  * The Scholarkit apps: Polemic (LaTeX), Cursive (Markdown pages), Binder (research binders) and
- * Outline (course planning). Every list of apps below is this one.
+ * Waypoint (course planning). Every list of apps below is this one.
  */
-export const scholarkitApp = z.enum(["polemic", "cursive", "binder", "outline"]);
+export const scholarkitApp = z.enum(["polemic", "cursive", "binder", "waypoint"]);
 export type ScholarkitApp = z.infer<typeof scholarkitApp>;
 
 /** POST /api/desktop/authorize (browser session): body. */
@@ -256,7 +256,7 @@ export const supportSource = z.enum([
   "polemic",
   "cursive",
   "binder",
-  "outline",
+  "waypoint",
   "account",
   "website",
 ]);
@@ -468,8 +468,8 @@ export const usageResponse = z.object({
     limit: z.number().int().positive().nullable(),
   }),
   /**
-   * The AI budget this UTC month: the assistant, Practice, Outline's imports, OCR, search by
-   * meaning and Mumble on Scholarkit's models all spend from it. Null on Free or when the server
+   * The AI budget this UTC month: the assistant, Practice, Waypoint's imports, OCR, search by
+   * meaning and Rapport on Scholarkit's models all spend from it. Null on Free or when the server
    * has no model. Left out by servers from before the assistant.
    */
   assistant: z
@@ -564,7 +564,7 @@ export type StorageUsage = z.infer<typeof storageUsage>;
 /**
  * The app a project belongs to: "polemic", a LaTeX project of the editor, "cursive", a folder of
  * Markdown pages, "binder", a research binder (Markdown items with their PDFs and kept pages), or
- * "outline", a term of courses (Markdown files of deadlines, tracker items and topics). All keep
+ * "waypoint", a term of courses (Markdown files of deadlines, tracker items and topics). All keep
  * their files in the same document layout and sync the same way.
  */
 export const projectApp = scholarkitApp;
@@ -647,7 +647,7 @@ export const RESERVED_USERNAMES = [
   "mail",
   "moderator",
   "official",
-  "outline",
+  "waypoint",
   "polemic",
   "postmaster",
   "privacy",
@@ -1661,7 +1661,7 @@ export const adminUserResponse = z.object({
       inputTokens: z.number().int().nonnegative(),
       outputTokens: z.number().int().nonnegative(),
       turns: z.number().int().nonnegative(),
-      /** AI jobs per app, e.g. { polemic: 12, mumble: 2 }. */
+      /** AI jobs per app, e.g. { polemic: 12, rapport: 2 }. */
       apps: z.record(z.string(), z.number().int().nonnegative()),
     }),
     /** The assistant, paper search and lookups per day, the last 30 UTC days, oldest first. */
@@ -1909,7 +1909,7 @@ export const adminUsageResponse = z.object({
       budgetUsd: z.number().nonnegative(),
     })
     .nullable(),
-  /** AI cost in euros by app (polemic, binder, cursive, outline, primer, mumble, other). */
+  /** AI cost in euros by app (polemic, binder, cursive, waypoint, primer, rapport, other). */
   aiCost: z.array(insightsSeries),
   /** OpenAlex calls on our key: search, lookup. */
   openalexCalls: z.array(insightsSeries),
@@ -2325,7 +2325,7 @@ export type BinderStatus = z.infer<typeof binderStatus>;
 
 /**
  * POST /api/binders/items/status: sets how far the reader is with items of binders they may
- * edit, as Outline does when a linked reading is done. Binders published one way from the
+ * edit, as Waypoint does when a linked reading is done. Binders published one way from the
  * desktop app are left as they are.
  */
 export const binderItemsStatusRequest = z.object({
@@ -2724,9 +2724,9 @@ export const aiAppAccessRequest = z.object({
 });
 export type AiAppAccessRequest = z.input<typeof aiAppAccessRequest>;
 
-// Syllabus import (Outline): POST /api/outline/import reads a course guide (a PDF, or a link to
+// Syllabus import (Waypoint): POST /api/waypoint/import reads a course guide (a PDF, or a link to
 // the course page) with Scholarkit's model and answers with what it found, for the app to show
-// before anything is added (apps/api/src/outline-import.ts). Plus and Pro, counted in the
+// before anything is added (apps/api/src/waypoint-import.ts). Plus and Pro, counted in the
 // assistant's monthly share. A link to a calendar (.ics) comes back as it is, for the app to read
 // itself: that needs no model, and every signed-in plan may.
 
@@ -2738,7 +2738,7 @@ const optionalTime = z.union([
 ]);
 
 /** What the app knows of the year it imports into, so "week 3" becomes a day. */
-export const outlineImportContext = z.object({
+export const waypointImportContext = z.object({
   today: day,
   /** The year or period the course runs in. */
   starts: day,
@@ -2751,9 +2751,9 @@ export const outlineImportContext = z.object({
   /** The interface language, such as "nl": the names the model writes stay as the guide has them. */
   language: z.string().max(16).default("en"),
 });
-export type OutlineImportContext = z.input<typeof outlineImportContext>;
+export type WaypointImportContext = z.input<typeof waypointImportContext>;
 
-export const outlineImportRequest = z.object({
+export const waypointImportRequest = z.object({
   source: z.discriminatedUnion("kind", [
     /** A PDF, base64. */
     z.object({
@@ -2763,14 +2763,14 @@ export const outlineImportRequest = z.object({
     }),
     z.object({ kind: z.literal("link"), url: z.string().min(1).max(4096) }),
   ]),
-  context: outlineImportContext,
+  context: waypointImportContext,
 });
-export type OutlineImportRequest = z.input<typeof outlineImportRequest>;
+export type WaypointImportRequest = z.input<typeof waypointImportRequest>;
 
 /** One thing the model found; `when` is how the guide says it, for one whose day is a guess. */
 const found = {
   title: z.string().min(1).max(300),
-  /** Its day; empty when the guide gives none Outline could work out. */
+  /** Its day; empty when the guide gives none Waypoint could work out. */
   on: optionalDay,
   time: optionalTime,
   /** True when the day is a guess, as for "week 12, date to confirm". */
@@ -2816,10 +2816,10 @@ export type SyllabusLecture = z.infer<typeof syllabusLecture>;
 export type SyllabusTopic = z.infer<typeof syllabusTopic>;
 
 /**
- * POST /api/outline/readings: adds a course's readings to a binder the caller may edit, or to a
+ * POST /api/waypoint/readings: adds a course's readings to a binder the caller may edit, or to a
  * new binder of theirs with the name given. A reading with a DOI or ISBN is looked up first.
  */
-export const outlineReadingsRequest = z.object({
+export const waypointReadingsRequest = z.object({
   binder: z.union([
     z.object({ id: z.string().min(1).max(64) }),
     z.object({ name: projectName }),
@@ -2837,13 +2837,13 @@ export const outlineReadingsRequest = z.object({
     .min(1)
     .max(100),
 });
-export type OutlineReadingsRequest = z.input<typeof outlineReadingsRequest>;
+export type WaypointReadingsRequest = z.input<typeof waypointReadingsRequest>;
 
 /**
  * The binder, and each reading's item in the order asked: `looked-up` by its DOI or ISBN,
  * `by-title` when it had none or the lookup found nothing, `already` when the binder had it.
  */
-export const outlineReadingsResponse = z.object({
+export const waypointReadingsResponse = z.object({
   binder: z.object({ id: z.string(), name: z.string() }),
   readings: z.array(
     z.object({
@@ -2854,18 +2854,18 @@ export const outlineReadingsResponse = z.object({
     }),
   ),
 });
-export type OutlineReadingsResponse = z.infer<typeof outlineReadingsResponse>;
+export type WaypointReadingsResponse = z.infer<typeof waypointReadingsResponse>;
 
 /** The apps a deadline's work can be written in. */
 export const writingApp = z.enum(["cursive", "polemic"]);
 export type WritingApp = z.infer<typeof writingApp>;
 
 /**
- * POST /api/outline/documents: Start writing on a deadline. Makes a project of the app in the
+ * POST /api/waypoint/documents: Start writing on a deadline. Makes a project of the app in the
  * caller's account with the deadline's brief: Cursive a page with the brief as its properties,
  * Polemic an article with the brief as comments and, with a binder, its works as `references.bib`.
  */
-export const outlineDocumentRequest = z.object({
+export const waypointDocumentRequest = z.object({
   app: writingApp,
   title: z.string().trim().min(1).max(200),
   brief: z
@@ -2882,16 +2882,16 @@ export const outlineDocumentRequest = z.object({
   /** The course's binder: Polemic gets its works as the bibliography. */
   binder: z.string().min(1).max(64).optional(),
 });
-export type OutlineDocumentRequest = z.input<typeof outlineDocumentRequest>;
+export type WaypointDocumentRequest = z.input<typeof waypointDocumentRequest>;
 
-export const outlineDocumentResponse = z.object({
+export const waypointDocumentResponse = z.object({
   project: z.object({ id: z.string(), name: z.string(), app: writingApp }),
   /** How many works of the binder went into the bibliography. */
   references: z.number().int().nonnegative(),
 });
-export type OutlineDocumentResponse = z.infer<typeof outlineDocumentResponse>;
+export type WaypointDocumentResponse = z.infer<typeof waypointDocumentResponse>;
 
-/** POST /api/projects/progress: how far linked documents are, as Outline shows them on deadlines. */
+/** POST /api/projects/progress: how far linked documents are, as Waypoint shows them on deadlines. */
 export const projectsProgressRequest = z.object({
   projects: z.array(z.string().min(1).max(64)).min(1).max(50),
 });
@@ -2921,11 +2921,11 @@ export type ProjectsProgressResponse = z.infer<typeof projectsProgressResponse>;
 export type ProjectProgress = ProjectsProgressResponse["projects"][number];
 
 /**
- * POST /api/outline/notes: Take notes on a lecture. Adds a page for the lecture to the course's
+ * POST /api/waypoint/notes: Take notes on a lecture. Adds a page for the lecture to the course's
  * notes, a Cursive project of the caller's; makes that project when the course has none, or when
  * the one it names is gone or can't be written to here.
  */
-export const outlineNotesRequest = z.object({
+export const waypointNotesRequest = z.object({
   /** The course's notes project, if it has one. */
   project: z.string().min(1).max(64).optional(),
   course: z.string().trim().min(1).max(200),
@@ -2937,18 +2937,18 @@ export const outlineNotesRequest = z.object({
     topics: z.array(z.string().trim().min(1).max(200)).max(30).default([]),
   }),
 });
-export type OutlineNotesRequest = z.input<typeof outlineNotesRequest>;
+export type WaypointNotesRequest = z.input<typeof waypointNotesRequest>;
 
 /** The page added and the project it is in: `created` when the project is new. */
-export const outlineNotesResponse = z.object({
+export const waypointNotesResponse = z.object({
   project: z.object({ id: z.string(), name: z.string() }),
   created: z.boolean(),
   page: z.object({ id: z.string(), path: z.string() }),
 });
-export type OutlineNotesResponse = z.infer<typeof outlineNotesResponse>;
+export type WaypointNotesResponse = z.infer<typeof waypointNotesResponse>;
 
-/** POST /api/outline/notes/read: notes pages as they are now, for the lectures and topics that link them. */
-export const outlineNotesReadRequest = z.object({
+/** POST /api/waypoint/notes/read: notes pages as they are now, for the lectures and topics that link them. */
+export const waypointNotesReadRequest = z.object({
   project: z.string().min(1).max(64),
   /** Each page's file id, and where it was: it finds a page whose id changed. */
   pages: z
@@ -2961,13 +2961,13 @@ export const outlineNotesReadRequest = z.object({
     .min(1)
     .max(50),
 });
-export type OutlineNotesReadRequest = z.input<typeof outlineNotesReadRequest>;
+export type WaypointNotesReadRequest = z.input<typeof waypointNotesReadRequest>;
 
 /**
  * Each asked page: `found` with its path and title now, its words and the start of its text,
  * or `missing`. A project the caller can't open answers every page `missing`.
  */
-export const outlineNotesReadResponse = z.object({
+export const waypointNotesReadResponse = z.object({
   pages: z.array(
     z.discriminatedUnion("state", [
       z.object({
@@ -2985,16 +2985,16 @@ export const outlineNotesReadResponse = z.object({
     ]),
   ),
 });
-export type OutlineNotesReadResponse = z.infer<typeof outlineNotesReadResponse>;
-export type NotesPage = OutlineNotesReadResponse["pages"][number];
+export type WaypointNotesReadResponse = z.infer<typeof waypointNotesReadResponse>;
+export type NotesPage = WaypointNotesReadResponse["pages"][number];
 
-// Practice (Primer, Quiz me in Outline before): questions written from the student's own material, the part of a lecture's
+// Practice (Primer, Quiz me in Waypoint before): questions written from the student's own material, the part of a lecture's
 // notes page in Cursive on the topic and the passages of their Binder readings about it, each
-// question with the passage it rests on (apps/api/src/outline-quiz.ts). Plus and Pro, in the
+// question with the passage it rests on (apps/api/src/waypoint-quiz.ts). Plus and Pro, in the
 // assistant's monthly share.
 
 /** A source to quiz from: a notes page of a Cursive project, or an item of a binder. */
-export const outlineQuizSource = z.discriminatedUnion("kind", [
+export const waypointQuizSource = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("notes"),
     project: z.string().min(1).max(64),
@@ -3010,27 +3010,27 @@ export const outlineQuizSource = z.discriminatedUnion("kind", [
     path: z.string().max(1024).default(""),
   }),
 ]);
-export type OutlineQuizSource = z.input<typeof outlineQuizSource>;
+export type WaypointQuizSource = z.input<typeof waypointQuizSource>;
 
 /** The topic a quiz is on, as the course file has it. */
-export const outlineQuizTopic = z.object({
+export const waypointQuizTopic = z.object({
   course: z.string().trim().max(200).default(""),
   title: z.string().trim().min(1).max(200),
   lecture: z.string().trim().max(100).default(""),
   covers: z.string().trim().max(2000).default(""),
-  /** The topic's own notes in Outline. */
+  /** The topic's own notes in Waypoint. */
   notes: z.string().trim().max(8000).default(""),
   /** Where it went wrong before, the newest last. */
   missed: z.array(z.string().trim().max(500)).max(4).default([]),
 });
-export type OutlineQuizTopic = z.input<typeof outlineQuizTopic>;
+export type WaypointQuizTopic = z.input<typeof waypointQuizTopic>;
 
-/** POST /api/outline/quiz/sources: what each source has on the topic, before the quiz. */
-export const outlineQuizSourcesRequest = z.object({
-  topic: outlineQuizTopic,
-  sources: z.array(outlineQuizSource).max(12),
+/** POST /api/waypoint/quiz/sources: what each source has on the topic, before the quiz. */
+export const waypointQuizSourcesRequest = z.object({
+  topic: waypointQuizTopic,
+  sources: z.array(waypointQuizSource).max(12),
 });
-export type OutlineQuizSourcesRequest = z.input<typeof outlineQuizSourcesRequest>;
+export type WaypointQuizSourcesRequest = z.input<typeof waypointQuizSourcesRequest>;
 
 /** Why a source has no text to quiz from. */
 export const quizNoText = z.enum([
@@ -3047,7 +3047,7 @@ export type QuizNoText = z.infer<typeof quizNoText>;
  * has no text (a scanned PDF before Recognize the text), `nothing_on_topic` when it says nothing
  * on the topic, or `missing` when it is gone or the caller can't open it.
  */
-export const outlineQuizSourceState = z.discriminatedUnion("state", [
+export const waypointQuizSourceState = z.discriminatedUnion("state", [
   z.object({
     state: z.literal("ready"),
     title: z.string(),
@@ -3063,23 +3063,23 @@ export const outlineQuizSourceState = z.discriminatedUnion("state", [
   z.object({ state: z.literal("nothing_on_topic"), title: z.string() }),
   z.object({ state: z.literal("missing") }),
 ]);
-export type OutlineQuizSourceState = z.infer<typeof outlineQuizSourceState>;
+export type WaypointQuizSourceState = z.infer<typeof waypointQuizSourceState>;
 
-export const outlineQuizSourcesResponse = z.object({
-  sources: z.array(outlineQuizSourceState),
+export const waypointQuizSourcesResponse = z.object({
+  sources: z.array(waypointQuizSourceState),
 });
-export type OutlineQuizSourcesResponse = z.infer<typeof outlineQuizSourcesResponse>;
+export type WaypointQuizSourcesResponse = z.infer<typeof waypointQuizSourcesResponse>;
 
-/** POST /api/outline/quiz: a quiz on a topic, from the sources picked, or from the topic alone. */
-export const outlineQuizRequest = z.object({
-  topic: outlineQuizTopic,
+/** POST /api/waypoint/quiz: a quiz on a topic, from the sources picked, or from the topic alone. */
+export const waypointQuizRequest = z.object({
+  topic: waypointQuizTopic,
   /** The language to write the questions in, as a code: `nl`. */
   language: z.string().trim().min(2).max(35).default("en"),
-  sources: z.array(outlineQuizSource).max(8).default([]),
+  sources: z.array(waypointQuizSource).max(8).default([]),
 });
-export type OutlineQuizRequest = z.input<typeof outlineQuizRequest>;
+export type WaypointQuizRequest = z.input<typeof waypointQuizRequest>;
 
-export const outlineQuizQuestion = z.object({
+export const waypointQuizQuestion = z.object({
   question: z.string(),
   /** Two to four choices; the right one at `answer`. */
   choices: z.array(z.string()).min(2).max(4),
@@ -3097,25 +3097,25 @@ export const outlineQuizQuestion = z.object({
     })
     .nullable(),
 });
-export type OutlineQuizQuestion = z.infer<typeof outlineQuizQuestion>;
+export type WaypointQuizQuestion = z.infer<typeof waypointQuizQuestion>;
 
 /**
  * The questions, and whether they come from the sources: false when none could be read or the
  * model's questions couldn't be found in them, and the quiz was written from the topic alone.
  */
-export const outlineQuizResponse = z.object({
-  questions: z.array(outlineQuizQuestion).min(1),
+export const waypointQuizResponse = z.object({
+  questions: z.array(waypointQuizQuestion).min(1),
   fromMaterial: z.boolean(),
   /** This month's share of the assistant used after the quiz, 0 to 100. */
   usedPercent: z.number().int().min(0).max(100),
 });
-export type OutlineQuizResponse = z.infer<typeof outlineQuizResponse>;
+export type WaypointQuizResponse = z.infer<typeof waypointQuizResponse>;
 
 // Practice's quiz master (Primer, Plus and Pro): our model writes the whole quiz up front, one tool
 // call a question, with the answers, a hint and the points a good answer makes. The server seals
 // that plan into a token, so the app gets only the questions; answers are checked by the server,
 // by code where it can and by a marking call for short answers and sketches
-// (apps/api/src/outline-quiz-master.ts).
+// (apps/api/src/waypoint-quiz-master.ts).
 
 /** How a quiz runs: practice gets harder as it goes and helps; an exam rehearsal mixes topics. */
 export const quizStyle = z.enum(["practice", "exam"]);
@@ -3248,12 +3248,12 @@ export type QuizMasterQuestion = z.infer<typeof quizMasterQuestion>;
 
 /** One topic of a quiz and the material picked for it. Practice has one; an exam up to 8. */
 export const quizMasterPart = z.object({
-  topic: outlineQuizTopic,
-  sources: z.array(outlineQuizSource).max(8).default([]),
+  topic: waypointQuizTopic,
+  sources: z.array(waypointQuizSource).max(8).default([]),
 });
 export type QuizMasterPart = z.input<typeof quizMasterPart>;
 
-/** POST /api/outline/quiz-master/plan: write a quiz. */
+/** POST /api/waypoint/quiz-master/plan: write a quiz. */
 export const quizMasterPlanRequest = z.object({
   style: quizStyle,
   parts: z.array(quizMasterPart).min(1).max(8),
@@ -3363,7 +3363,7 @@ export const quizMasterResult = z.object({
 });
 export type QuizMasterResult = z.infer<typeof quizMasterResult>;
 
-/** POST /api/outline/quiz-master/answer: mark answers; practice sends one, an exam all at the end. */
+/** POST /api/waypoint/quiz-master/answer: mark answers; practice sends one, an exam all at the end. */
 export const quizMasterAnswerRequest = z.object({
   token: z.string().min(1).max(200_000),
   answers: z
@@ -3379,7 +3379,7 @@ export const quizMasterAnswerResponse = z.object({
 });
 export type QuizMasterAnswerResponse = z.infer<typeof quizMasterAnswerResponse>;
 
-/** POST /api/outline/quiz-master/ask: a question about one question, at most 3 a question. */
+/** POST /api/waypoint/quiz-master/ask: a question about one question, at most 3 a question. */
 export const quizMasterAskRequest = z.object({
   token: z.string().min(1).max(200_000),
   id: z.string().min(1).max(8),
@@ -3408,7 +3408,7 @@ export const quizMasterAskResponse = z.object({
 });
 export type QuizMasterAskResponse = z.infer<typeof quizMasterAskResponse>;
 
-export const outlineImportResponse = z.discriminatedUnion("kind", [
+export const waypointImportResponse = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("syllabus"),
     syllabus,
@@ -3420,38 +3420,38 @@ export const outlineImportResponse = z.discriminatedUnion("kind", [
   /** A calendar: its text, for the app to read. */
   z.object({ kind: z.literal("calendar"), text: z.string() }),
 ]);
-export type OutlineImportResponse = z.infer<typeof outlineImportResponse>;
+export type WaypointImportResponse = z.infer<typeof waypointImportResponse>;
 
-// Learning platform sync (Outline): the calendar link of Brightspace, Canvas, Moodle or Blackboard,
-// fetched by the server (apps/api/src/outline-calendar.ts) for the app to read. Every plan.
+// Learning platform sync (Waypoint): the calendar link of Brightspace, Canvas, Moodle or Blackboard,
+// fetched by the server (apps/api/src/waypoint-calendar.ts) for the app to read. Every plan.
 
-/** POST /api/outline/calendar: a calendar link, https or webcal. */
-export const outlineCalendarRequest = z.object({
+/** POST /api/waypoint/calendar: a calendar link, https or webcal. */
+export const waypointCalendarRequest = z.object({
   url: z.string().trim().min(1).max(4096),
 });
-export type OutlineCalendarRequest = z.input<typeof outlineCalendarRequest>;
+export type WaypointCalendarRequest = z.input<typeof waypointCalendarRequest>;
 
-export const outlineCalendarResponse = z.object({
+export const waypointCalendarResponse = z.object({
   /** The calendar, as the platform gave it (.ics). */
   text: z.string(),
 });
-export type OutlineCalendarResponse = z.infer<typeof outlineCalendarResponse>;
+export type WaypointCalendarResponse = z.infer<typeof waypointCalendarResponse>;
 
-// Calendar feed (Outline): a degree's deadlines, and its lectures if asked, as a calendar that
-// calendar apps subscribe to (apps/api/src/outline-feed.ts). Plus and Pro. One feed per degree
+// Calendar feed (Waypoint): a degree's deadlines, and its lectures if asked, as a calendar that
+// calendar apps subscribe to (apps/api/src/waypoint-feed.ts). Plus and Pro. One feed per degree
 // and person; its link has a secret, and Reset makes a new one.
 
-/** GET, POST and DELETE /api/outline/feed: the feed of a degree, or none. */
-export const outlineFeedRequest = z.object({
+/** GET, POST and DELETE /api/waypoint/feed: the feed of a degree, or none. */
+export const waypointFeedRequest = z.object({
   project: z.string().min(1).max(64),
   /** The lectures too, not only the deadlines. */
   lectures: z.boolean().default(false),
   /** Make a new link: the old one stops working. */
   reset: z.boolean().default(false),
 });
-export type OutlineFeedRequest = z.input<typeof outlineFeedRequest>;
+export type WaypointFeedRequest = z.input<typeof waypointFeedRequest>;
 
-export const outlineFeedResponse = z.object({
+export const waypointFeedResponse = z.object({
   feed: z
     .object({
       /** The https link calendar apps subscribe to. */
@@ -3464,36 +3464,36 @@ export const outlineFeedResponse = z.object({
   /** Whether the plan has the feed (Plus and Pro). */
   allowed: z.boolean(),
 });
-export type OutlineFeedResponse = z.infer<typeof outlineFeedResponse>;
+export type WaypointFeedResponse = z.infer<typeof waypointFeedResponse>;
 
-// Monday email (Outline): GET /api/outline/week?project=…, POST /api/outline/week.
-export const outlineWeekRequest = z.object({
+// Monday email (Waypoint): GET /api/waypoint/week?project=…, POST /api/waypoint/week.
+export const waypointWeekRequest = z.object({
   project: z.string().min(1).max(64),
   on: z.boolean(),
   /** The browser's IANA time zone: the email comes on Monday at 07:00 there. */
   timeZone: z.string().trim().min(1).max(64),
 });
-export type OutlineWeekRequest = z.input<typeof outlineWeekRequest>;
+export type WaypointWeekRequest = z.input<typeof waypointWeekRequest>;
 
-export const outlineWeekResponse = z.object({
+export const waypointWeekResponse = z.object({
   on: z.boolean(),
   /** Whether the plan has it: Plus and Pro. */
   allowed: z.boolean(),
   /** Where it goes: the account's address. */
   email: z.string(),
 });
-export type OutlineWeekResponse = z.infer<typeof outlineWeekResponse>;
+export type WaypointWeekResponse = z.infer<typeof waypointWeekResponse>;
 
-// Degrees on the web home (Outline): GET /api/outline/degrees?today=YYYY-MM-DD. Every degree the
+// Degrees on the web home (Waypoint): GET /api/waypoint/degrees?today=YYYY-MM-DD. Every degree the
 // caller can open, with its years, where today falls and the deadlines of today's week, read
-// from the degree's files the way the feed is (apps/api/src/outline-degrees.ts).
-export const outlineDegreesQuery = z.object({
+// from the degree's files the way the feed is (apps/api/src/waypoint-degrees.ts).
+export const waypointDegreesQuery = z.object({
   /** The reader's own day: their week and the year it falls in. */
   today: day,
 });
-export type OutlineDegreesQuery = z.input<typeof outlineDegreesQuery>;
+export type WaypointDegreesQuery = z.input<typeof waypointDegreesQuery>;
 
-export const outlineDegree = z.object({
+export const waypointDegree = z.object({
   project: projectInfo,
   /** First year first. */
   years: z.array(
@@ -3509,7 +3509,7 @@ export const outlineDegree = z.object({
       now: z.boolean(),
     }),
   ),
-  /** The year Outline opens on: the one today falls in, else the next, else the last. Null without years. */
+  /** The year Waypoint opens on: the one today falls in, else the next, else the last. Null without years. */
   current: z
     .object({
       folder: z.string(),
@@ -3532,16 +3532,16 @@ export const outlineDegree = z.object({
     }),
   ),
 });
-export type OutlineDegree = z.infer<typeof outlineDegree>;
+export type WaypointDegree = z.infer<typeof waypointDegree>;
 
-export const outlineDegreesResponse = z.object({ degrees: z.array(outlineDegree) });
-export type OutlineDegreesResponse = z.infer<typeof outlineDegreesResponse>;
+export const waypointDegreesResponse = z.object({ degrees: z.array(waypointDegree) });
+export type WaypointDegreesResponse = z.infer<typeof waypointDegreesResponse>;
 
 // ---------- Primer: cards, review and practice ----------
 //
 // Primer is the tutor app: practice and exam rehearsals (the quiz master, also under
 // /api/primer/quiz…), and cards reviewed with spaced repetition. Cards are kept in the account,
-// in decks; a deck may belong to a course of an Outline degree. Cards are free on every plan.
+// in decks; a deck may belong to a course of a Waypoint degree. Cards are free on every plan.
 
 /** The most cards one person keeps, over all their decks. */
 export const PRIMER_MOST_CARDS = 50_000;
@@ -3564,7 +3564,7 @@ export const PRIMER_SCHEDULER = {
 export const primerDeck = z.object({
   id: z.string(),
   name: z.string(),
-  /** The Outline degree (its project id) and course file the deck is for, or null for neither. */
+  /** The Waypoint degree (its project id) and course file the deck is for, or null for neither. */
   degree: z.string().nullable(),
   course: z.string().nullable(),
   /** Its cards, those reviewed before and due now, and those never reviewed (not suspended). */
@@ -3757,18 +3757,18 @@ export const primerStatsResponse = z.object({
 });
 export type PrimerStatsResponse = z.infer<typeof primerStatsResponse>;
 
-// ---------- Study plan templates (Outline) ----------
+// ---------- Study plan templates (Waypoint) ----------
 //
 // A teacher publishes courses or years of a study plan as a template, at
 // <SITES_URL>/@<username>/<slug>; students add what they need to their own study plan
-// (apps/api/src/outline-templates.ts, packages/degree/src/template.ts). Free on every plan.
+// (apps/api/src/waypoint-templates.ts, packages/degree/src/template.ts). Free on every plan.
 
 /** The most a template's files may hold together, in characters. */
-export const OUTLINE_TEMPLATE_MOST_CHARS = 2_000_000;
+export const WAYPOINT_TEMPLATE_MOST_CHARS = 2_000_000;
 /** The most files a template may have. */
-export const OUTLINE_TEMPLATE_MOST_FILES = 400;
+export const WAYPOINT_TEMPLATE_MOST_FILES = 400;
 /** The most templates one account may publish. */
-export const OUTLINE_TEMPLATE_MOST = 100;
+export const WAYPOINT_TEMPLATE_MOST = 100;
 
 /** A file's path in a template: a folder and a Markdown file, or template.md. */
 const templatePath = z
@@ -3784,23 +3784,23 @@ const templatePath = z
     "Not a template file",
   );
 
-export const outlineTemplateFiles = z
-  .record(templatePath, z.string().max(OUTLINE_TEMPLATE_MOST_CHARS))
+export const waypointTemplateFiles = z
+  .record(templatePath, z.string().max(WAYPOINT_TEMPLATE_MOST_CHARS))
   .refine(
-    (files) => Object.keys(files).length <= OUTLINE_TEMPLATE_MOST_FILES,
+    (files) => Object.keys(files).length <= WAYPOINT_TEMPLATE_MOST_FILES,
     "Too many files",
   )
   .refine(
     (files) =>
       Object.values(files).reduce((sum, text) => sum + text.length, 0) <=
-      OUTLINE_TEMPLATE_MOST_CHARS,
+      WAYPOINT_TEMPLATE_MOST_CHARS,
     "Too large",
   )
   .refine((files) => "template.md" in files, "A template needs its template.md");
-export type OutlineTemplateFiles = z.infer<typeof outlineTemplateFiles>;
+export type WaypointTemplateFiles = z.infer<typeof waypointTemplateFiles>;
 
-/** One change between two versions, as Outline lists it for the teacher (diffTemplates). */
-export const outlineTemplateChange = z.object({
+/** One change between two versions, as Waypoint lists it for the teacher (diffTemplates). */
+export const waypointTemplateChange = z.object({
   course: z.string().max(300),
   courseTitle: z.string().max(300),
   kind: z.enum(["deadline", "item", "topic"]).nullable(),
@@ -3815,10 +3815,10 @@ export const outlineTemplateChange = z.object({
     .optional(),
   fields: z.array(z.string().max(40)).max(20).optional(),
 });
-export type OutlineTemplateChange = z.infer<typeof outlineTemplateChange>;
+export type WaypointTemplateChange = z.infer<typeof waypointTemplateChange>;
 
-/** POST /api/outline/templates: publishes a template's first version. */
-export const outlineTemplatePublish = z.object({
+/** POST /api/waypoint/templates: publishes a template's first version. */
+export const waypointTemplatePublish = z.object({
   /** The teacher's study plan it is made from. */
   project: z.string().min(1).max(64),
   /** Its courses in the template, by path. */
@@ -3828,12 +3828,12 @@ export const outlineTemplatePublish = z.object({
   for: z.string().trim().max(300).default(""),
   includeNotes: z.boolean().default(false),
   primerDeck: z.string().min(1).max(64).nullable().default(null),
-  files: outlineTemplateFiles,
+  files: waypointTemplateFiles,
 });
-export type OutlineTemplatePublish = z.input<typeof outlineTemplatePublish>;
+export type WaypointTemplatePublish = z.input<typeof waypointTemplatePublish>;
 
-/** POST /api/outline/templates/:id/versions: publishes changes as the next version. */
-export const outlineTemplateVersionRequest = z.object({
+/** POST /api/waypoint/templates/:id/versions: publishes changes as the next version. */
+export const waypointTemplateVersionRequest = z.object({
   /** The version the changes were made against: refused when it is no longer the newest. */
   after: z.number().int().min(1),
   courses: z.array(z.string().min(1).max(300)).min(1).max(200),
@@ -3841,19 +3841,19 @@ export const outlineTemplateVersionRequest = z.object({
   for: z.string().trim().max(300).default(""),
   includeNotes: z.boolean().default(false),
   primerDeck: z.string().min(1).max(64).nullable().default(null),
-  files: outlineTemplateFiles,
-  changes: z.array(outlineTemplateChange).max(2000).default([]),
+  files: waypointTemplateFiles,
+  changes: z.array(waypointTemplateChange).max(2000).default([]),
   note: z.string().trim().max(1000).default(""),
 });
-export type OutlineTemplateVersionRequest = z.input<
-  typeof outlineTemplateVersionRequest
+export type WaypointTemplateVersionRequest = z.input<
+  typeof waypointTemplateVersionRequest
 >;
 
-/** A template of one's own, as Outline lists them. */
-export const outlineTemplate = z.object({
+/** A template of one's own, as Waypoint lists them. */
+export const waypointTemplate = z.object({
   id: z.string(),
   slug: z.string(),
-  /** "@a-jansen/cog-neuro": how the public routes and Outline's links name it. */
+  /** "@a-jansen/cog-neuro": how the public routes and Waypoint's links name it. */
   address: z.string(),
   url: z.string(),
   name: z.string(),
@@ -3875,25 +3875,25 @@ export const outlineTemplate = z.object({
     }),
   ),
 });
-export type OutlineTemplate = z.infer<typeof outlineTemplate>;
+export type WaypointTemplate = z.infer<typeof waypointTemplate>;
 
-export const outlineTemplatesResponse = z.object({
-  templates: z.array(outlineTemplate),
+export const waypointTemplatesResponse = z.object({
+  templates: z.array(waypointTemplate),
   /** Where a new template's address starts: "https://scholark.it/@a-jansen/". */
   baseUrl: z.string(),
 });
-export type OutlineTemplatesResponse = z.infer<typeof outlineTemplatesResponse>;
+export type WaypointTemplatesResponse = z.infer<typeof waypointTemplatesResponse>;
 
-/** GET /api/outline/templates/@<username>/<slug>?version=&since=: a template, to anyone. */
-export const outlineTemplateQuery = z.object({
+/** GET /api/waypoint/templates/@<username>/<slug>?version=&since=: a template, to anyone. */
+export const waypointTemplateQuery = z.object({
   /** A version to get; the newest without it. */
   version: z.coerce.number().int().min(1).optional(),
   /** The changes of every version after this one come along. */
   since: z.coerce.number().int().min(0).optional(),
 });
-export type OutlineTemplateQuery = z.input<typeof outlineTemplateQuery>;
+export type WaypointTemplateQuery = z.input<typeof waypointTemplateQuery>;
 
-export const outlineTemplatePublic = z.object({
+export const waypointTemplatePublic = z.object({
   /** Its address, as scholark.it/@a-jansen/cog-neuro: what a course remembers it by. */
   source: z.string(),
   url: z.string(),
@@ -3913,24 +3913,24 @@ export const outlineTemplatePublic = z.object({
       version: z.number().int(),
       publishedAt: z.string(),
       note: z.string(),
-      changes: z.array(outlineTemplateChange),
+      changes: z.array(waypointTemplateChange),
     }),
   ),
 });
-export type OutlineTemplatePublic = z.infer<typeof outlineTemplatePublic>;
+export type WaypointTemplatePublic = z.infer<typeof waypointTemplatePublic>;
 
-/** POST /api/outline/templates/@<username>/<slug>/deck: a copy of the template's Primer deck. */
-export const outlineTemplateDeckRequest = z.object({
+/** POST /api/waypoint/templates/@<username>/<slug>/deck: a copy of the template's Primer deck. */
+export const waypointTemplateDeckRequest = z.object({
   /** The study plan (its project id) and course file the copy is for, or null for neither. */
   degree: z.string().min(1).max(64).nullable().default(null),
   course: z.string().trim().min(1).max(1024).nullable().default(null),
 });
-export type OutlineTemplateDeckRequest = z.input<typeof outlineTemplateDeckRequest>;
+export type WaypointTemplateDeckRequest = z.input<typeof waypointTemplateDeckRequest>;
 
-export const outlineTemplateDeckResponse = z.object({
+export const waypointTemplateDeckResponse = z.object({
   /** The caller's new deck. */
   deck: z.string(),
   name: z.string(),
   cards: z.number().int().nonnegative(),
 });
-export type OutlineTemplateDeckResponse = z.infer<typeof outlineTemplateDeckResponse>;
+export type WaypointTemplateDeckResponse = z.infer<typeof waypointTemplateDeckResponse>;

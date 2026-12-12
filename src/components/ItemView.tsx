@@ -354,14 +354,14 @@ export interface ItemViewProps {
   /** Moves the item to another binder of the account; absent where the binder isn't in it. */
   onMove?: () => void;
   /**
-   * In the binder Mumble saves to, an interview's way on to the binder you work in: Move to the
+   * In the binder Rapport saves to, an interview's way on to the binder you work in: Move to the
    * binder you changed last (`latest`), or to another one.
    */
   moveBar?: { latest: string | null; onLatest: () => void; onOther: () => void };
   /** An interview's recording, next to it: Listen opens the transcript with the player. */
   onListen?: () => void;
-  /** Opens the interview in Mumble, where it was transcribed. */
-  onEditInMumble?: () => void;
+  /** Opens the interview in Rapport, where it was transcribed. */
+  onEditInRapport?: () => void;
   /**
    * The binder was shared with you to read: the item shows as it is, with nothing to
    * change it with.
@@ -688,14 +688,14 @@ export function ItemView({ focusRef, focusEndRef, titleRef, ...props }: ItemView
                           {t("Read")}
                         </button>
                       )}
-                      {props.onEditInMumble && (
+                      {props.onEditInRapport && (
                         <button
                           type="button"
                           className={LINK_BUTTON}
-                          onClick={props.onEditInMumble}
+                          onClick={props.onEditInRapport}
                         >
                           <ExternalLink className="size-3" aria-hidden />
-                          {t("Edit in Mumble")}
+                          {t("Edit in Rapport")}
                         </button>
                       )}
                     </>
