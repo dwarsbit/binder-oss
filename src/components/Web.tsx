@@ -132,6 +132,7 @@ function NewBinder({ account }: { account: Account }) {
     <StartPage
       mark={<Mark className="size-11" />}
       title={t("New binder")}
+      guide="https://scholarkit.app/docs/binder/getting-started/"
       corner={
         <HomeMark href={dashboardPage()} label={t("Scholarkit home")}>
           <Mark className="size-[22px]" />

@@ -607,6 +607,7 @@ export function Sidebar(props: SidebarProps) {
             />
           </div>
           <HelpButton
+            start="https://scholarkit.app/docs/binder/getting-started/"
             guide={{
               label: t("Binder on scholarkit.app"),
               url: "https://scholarkit.app/binder",

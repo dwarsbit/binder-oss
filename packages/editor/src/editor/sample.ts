@@ -23,9 +23,9 @@ We run the pilot with **40 students** from the second-year methods course, two w
 
 | Week | Step | Who |
 | --- | --- | --- |
-| 46 | Final questionnaire, print 50 copies | Leon |
-| 47 | Pilot session and debrief | Leon, Maya |
-| 48 | Score responses, check item timing | Leon |
+| 46 | Final questionnaire, print 50 copies | Noor |
+| 47 | Pilot session and debrief | Noor, Maya |
+| 48 | Score responses, check item timing | Noor |
 
 ## Questions to settle
 
@@ -73,7 +73,7 @@ Lab meeting, 26 November 2026
 
 # Pilot study: what 40 students told us
 
-Leon, survey methods group
+Noor, survey methods group
 
 \`\`\`notes
 Thank Maya for running the second session. Keep this to ten minutes, questions at the end.

@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
+import { t } from "@scholarkit/i18n";
 import { cn } from "../lib/cn";
+import { openExternal } from "../lib/platform";
 
 /**
  * The page an app shows with no project open, the same in Binder and Cursive
@@ -16,6 +18,7 @@ export function StartPage({
   onDrag,
   children,
   below,
+  guide,
 }: {
   /** The app's icon, large, over the title. */
   mark: ReactNode;
@@ -30,6 +33,8 @@ export function StartPage({
   children: ReactNode;
   /** A line under the card, such as where the projects are. */
   below?: ReactNode;
+  /** The address of the app's Getting started tutorial, linked under the card for someone new. */
+  guide?: string;
 }) {
   return (
     <div className="relative flex h-full flex-col items-center overflow-y-auto px-4 pt-[max(3.5rem,9vh)] pb-16">
@@ -50,7 +55,28 @@ export function StartPage({
           {below}
         </p>
       )}
+      {guide && <GuideLink url={guide} className={below ? "mt-1.5" : "mt-3.5"} />}
     </div>
+  );
+}
+
+/** The link to the app's Getting started tutorial, in the browser or the desktop app. */
+export function GuideLink({ url, className }: { url: string; className?: string }) {
+  return (
+    <p className={cn("flex-none text-center text-xs text-muted-foreground", className)}>
+      <a
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="underline underline-offset-2 hover:text-foreground"
+        onClick={(event) => {
+          event.preventDefault();
+          openExternal(url);
+        }}
+      >
+        {t("New here? Start with the ten-minute tutorial")}
+      </a>
+    </p>
   );
 }
 

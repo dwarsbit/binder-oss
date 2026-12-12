@@ -400,12 +400,19 @@ export function useContactSupport(): (() => void) | null {
   return useContext(Support)?.open ?? null;
 }
 
-// Lucide's circle-help, book-open, life-buoy and external-link (ISC).
+// Lucide's circle-help, signpost, book-open, life-buoy and external-link (ISC).
 const HelpIcon = () => (
   <svg {...ICON} width={16} height={16} strokeWidth={2}>
     <circle cx="12" cy="12" r="10" />
     <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
     <path d="M12 17h.01" />
+  </svg>
+);
+const SignpostIcon = () => (
+  <svg {...ICON} width={14} height={14} strokeWidth={2}>
+    <path d="M12 13v8" />
+    <path d="M12 3v3" />
+    <path d="M18 6a2 2 0 0 1 1.387.56l2.307 2.22a1 1 0 0 1 0 1.44l-2.307 2.22A2 2 0 0 1 18 13H6a2 2 0 0 1-1.387-.56l-2.306-2.22a1 1 0 0 1 0-1.44l2.306-2.22A2 2 0 0 1 6 6z" />
   </svg>
 );
 const BookIcon = () => (
@@ -447,6 +454,8 @@ const ExternalIcon = () => (
 export interface HelpMenuProps {
   /** The app's guide on the website: "Polemic documentation" and its address. */
   guide: { label: string; url: string };
+  /** The address of the app's Getting started tutorial in the docs, first in the menu. */
+  start?: string;
   /** Opens the app's list of keyboard shortcuts; there is no row without it. */
   onShortcuts?: () => void;
   /** "About Polemic" at the foot of the menu, where the app has an About dialog. */
@@ -471,6 +480,7 @@ export interface HelpMenuProps {
  */
 export function HelpMenu({
   guide,
+  start,
   onShortcuts,
   about,
   openLink: own,
@@ -518,6 +528,25 @@ export function HelpMenu({
       </button>
       {open && (
         <div id={menuId} role="menu" className="help-menu-pop">
+          {start && (
+            <a
+              role="menuitem"
+              className="account-menu-item"
+              href={start}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(event) => {
+                setOpen(false);
+                if (!openLink) return;
+                event.preventDefault();
+                openLink(start);
+              }}
+            >
+              <SignpostIcon />
+              <span className="account-menu-grow">{t("Getting started")}</span>
+              <ExternalIcon />
+            </a>
+          )}
           <a
             role="menuitem"
             className="account-menu-item"

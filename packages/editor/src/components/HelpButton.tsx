@@ -5,21 +5,24 @@ import { shortcut } from "../lib/platform";
 import { Dialog } from "./Dialog";
 
 /**
- * The help button at the foot of the sidebar: the app's page on the
- * website, its keyboard shortcuts and Contact support. Each shortcut is
- * a spec such as "Mod+N" and what it does.
+ * The help button at the foot of the sidebar: the app's Getting started
+ * tutorial and page on the website, its keyboard shortcuts and Contact
+ * support. Each shortcut is a spec such as "Mod+N" and what it does.
  */
 export function HelpButton({
+  start,
   guide,
   shortcuts,
 }: {
+  /** The address of the app's Getting started tutorial. */
+  start?: string;
   guide: { label: string; url: string };
   shortcuts: Array<[keys: string, label: string]>;
 }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <HelpMenu guide={guide} onShortcuts={() => setOpen(true)} />
+      <HelpMenu start={start} guide={guide} onShortcuts={() => setOpen(true)} />
       {open && (
         <Dialog title={t("Keyboard shortcuts")} onClose={() => setOpen(false)}>
           <ul className="mt-3 divide-y rounded-lg border">

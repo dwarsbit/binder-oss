@@ -152,6 +152,11 @@ export function BinderPicker({
         title={t("New binder")}
         onDrag={dragWindow}
         account={account}
+        guide={
+          recent?.length === 0
+            ? "https://scholarkit.app/docs/binder/getting-started/"
+            : undefined
+        }
       >
         <form
           onSubmit={(event) => {
