@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.19.0 (unreleased)
+## 0.19.0 (2026-12-13)
 
 - **New names**: Mumble, our transcription app, is now called Rapport, at rapport.scholarkit.app, and **Edit in Rapport** on an interview opens its recording there. Outline, our study planner, is now called Waypoint.
 - **AI credits**: the assistant, reading scans, search by meaning and every other AI feature on our model now use one monthly budget, shown as credits: Plus has 1 a month and Pro 3. The account menu and the assistant show what is left. When they are used, **Buy credits** opens your account page: extra credits are €9 each and kept for 12 months.
