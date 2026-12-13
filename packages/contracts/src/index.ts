@@ -13,6 +13,29 @@ export const healthResponse = z.object({
 export type HealthResponse = z.infer<typeof healthResponse>;
 
 /**
+ * A compile pool on GET /api/health/full: "ok" when at least one of its servers answers, "off"
+ * when it has none.
+ */
+export const compilePoolHealth = z.object({
+  state: z.enum(["ok", "unavailable", "off"]),
+  /** Servers in the pool, and of those the ones that answered. */
+  servers: z.number().int().nonnegative(),
+  answering: z.number().int().nonnegative(),
+  /** Slots free on the servers that answered. */
+  free: z.number().int().nonnegative(),
+});
+export type CompilePoolHealth = z.infer<typeof compilePoolHealth>;
+
+/**
+ * GET /api/health/full, for the uptime monitor: /api/health plus the compile servers, which sit on
+ * private networks no outside check can reach. 503 when any part is down.
+ */
+export const fullHealthResponse = healthResponse.extend({
+  compile: z.object({ free: compilePoolHealth, paid: compilePoolHealth }),
+});
+export type FullHealthResponse = z.infer<typeof fullHealthResponse>;
+
+/**
  * The plan sets the limits of the online services: storage, compile time a day and active
  * review links. Every plan has every service; Plus and Pro are paid. Plus also has a student price,
  * which gives the same plan.
