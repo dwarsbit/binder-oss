@@ -314,6 +314,126 @@ export const supportRequest = z.object({
 });
 export type SupportRequest = z.infer<typeof supportRequest>;
 
+/** What a reporter says is wrong with a page (Report this page). */
+export const REPORT_REASONS = [
+  "phishing",
+  "malware",
+  "spam",
+  "illegal",
+  "copyright",
+  "other",
+] as const;
+export const reportReason = z.enum(REPORT_REASONS);
+export type ReportReason = z.infer<typeof reportReason>;
+export const REPORT_DETAILS_MAX = 5000;
+
+/**
+ * POST /api/reports: a report of a public page, signed in or not, with a solved challenge in the
+ * x-altcha header. page is the address the reporter gives; email is where we tell them what we
+ * decided. website is the field people don't see, as for support.
+ */
+export const reportRequest = z.object({
+  page: z.string().trim().min(1).max(2000),
+  reason: reportReason,
+  details: z.string().trim().max(REPORT_DETAILS_MAX).default(""),
+  email: z.string().trim().toLowerCase().pipe(z.email().max(254)).optional(),
+  website: z.string().max(200).optional(),
+});
+export type ReportRequest = z.infer<typeof reportRequest>;
+
+/**
+ * What a report is about: a Cursive site, a Waypoint study plan template, an @username page or a
+ * review link; unknown when the address matched none of them.
+ */
+export const reportTargetKind = z.enum([
+  "site",
+  "template",
+  "owner",
+  "review",
+  "unknown",
+]);
+export type ReportTargetKind = z.infer<typeof reportTargetKind>;
+/** A report's state: open, or resolved by taking the page down or dismissing it. "flagged" reasons come from the automatic checks. */
+export const reportStatus = z.enum(["open", "taken_down", "dismissed"]);
+export type ReportStatus = z.infer<typeof reportStatus>;
+
+/** The grounds an admin gives for taking a page down: they go in the owner's email. */
+export const takeDownGround = reportReason;
+export type TakeDownGround = ReportReason;
+
+/** A page admins can take down: a site, a template or a review link. An @username page goes with its account. */
+export const takeDownTarget = z.object({
+  kind: z.enum(["site", "template", "review"]),
+  id: z.string().min(1).max(200),
+});
+export type TakeDownTarget = z.infer<typeof takeDownTarget>;
+
+/** POST /api/admin/reports/take-down: the page goes offline, its open reports close, the owner gets an email. */
+export const takeDownRequest = takeDownTarget
+  .extend({
+    ground: takeDownGround,
+    /** In the owner's email, under the ground. */
+    note: z.string().trim().max(1000).optional(),
+    /** Also suspend the account behind the page. */
+    suspend: z.boolean().default(false),
+  })
+  .refine((r) => r.ground !== "other" || (r.note ?? "") !== "", {
+    message: "Tell the owner what the page breaks",
+    path: ["note"],
+  });
+export type TakeDownRequest = z.infer<typeof takeDownRequest>;
+
+/** POST /api/admin/reports/dismiss: closes these open reports without action. */
+export const dismissReportsRequest = z.object({
+  reports: z.array(z.string().min(1).max(100)).min(1).max(500),
+});
+export type DismissReportsRequest = z.infer<typeof dismissReportsRequest>;
+
+export const adminReportEntry = z.object({
+  id: z.string(),
+  url: z.string(),
+  /** A reporter's reason, or "flagged" for an automatic flag. */
+  reason: z.string(),
+  details: z.string(),
+  reporterEmail: z.string().nullable(),
+  createdAt: z.iso.datetime(),
+});
+export type AdminReportEntry = z.infer<typeof adminReportEntry>;
+
+/** The reports about one page, in one state. */
+export const adminReportGroup = z.object({
+  kind: reportTargetKind,
+  /** Null for an unknown address. */
+  id: z.string().nullable(),
+  /** "@maria/notes", "Review link: Thesis" or the address itself. */
+  label: z.string(),
+  /** The page's address now, or the reported one. */
+  url: z.string(),
+  owner: z
+    .object({
+      id: z.string(),
+      email: z.string(),
+      username: z.string().nullable(),
+      plan: z.string(),
+      createdAt: z.iso.datetime(),
+      suspended: z.boolean(),
+    })
+    .nullable(),
+  /** When the site or template was last published, and its pages. */
+  published: z.object({ at: z.iso.datetime(), pages: z.number().int() }).nullable(),
+  takenDown: z.object({ at: z.iso.datetime(), ground: z.string() }).nullable(),
+  reports: z.array(adminReportEntry),
+});
+export type AdminReportGroup = z.infer<typeof adminReportGroup>;
+
+/** GET /api/admin/reports?status=: the reports in one state, by page, newest first, and the count of each state. */
+export const adminReportsResponse = z.object({
+  status: reportStatus,
+  counts: z.record(reportStatus, z.number().int().nonnegative()),
+  groups: z.array(adminReportGroup),
+});
+export type AdminReportsResponse = z.infer<typeof adminReportsResponse>;
+
 /** The apps that ask people to rate their experience: every app, Primer and Rapport too. */
 export const feedbackApp = z.enum([
   "binder",
@@ -1810,6 +1930,10 @@ export const adminActionName = z.enum([
   "delete",
   /** Downloaded the release news list; names no account. */
   "export_news_list",
+  /** Took a site, template or review link down after a report. */
+  "take_down",
+  "lift_take_down",
+  "dismiss_reports",
 ]);
 export type AdminActionName = z.infer<typeof adminActionName>;
 
@@ -1889,6 +2013,8 @@ export const adminInsightsResponse = z.object({
   signUps: z.array(insightsSeries),
   /** By the ?ref= of the link they came from; "" for none. */
   signUpSources: z.array(insightsSeries),
+  /** Sign-ups turned away, by reason: "throwaway", "challenge" or "emails". */
+  signUpsRefused: z.array(insightsSeries),
   /** Accounts active in each week, by app. */
   weeklyActive: z.array(insightsSeries),
   /** By app. */
