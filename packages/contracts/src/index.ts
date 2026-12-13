@@ -496,6 +496,11 @@ export type NewsTokenRequest = z.infer<typeof newsTokenRequest>;
 export const accountNews = z.object({ subscribed: z.boolean() });
 export type AccountNews = z.infer<typeof accountNews>;
 
+/** The account page's email switches: getting started emails and plan limit emails. */
+export const accountEmails = z.object({ tips: z.boolean(), limits: z.boolean() });
+export type AccountEmails = z.infer<typeof accountEmails>;
+export const accountEmailsRequest = accountEmails.partial();
+
 /** GET /api/admin/news: the size of the list. The addresses come only as the CSV export. */
 export const adminNewsResponse = z.object({
   confirmed: z.number().int().nonnegative(),
