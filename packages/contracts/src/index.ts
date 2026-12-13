@@ -357,6 +357,13 @@ export const feedbackRequest = z
   });
 export type FeedbackRequest = z.infer<typeof feedbackRequest>;
 
+/**
+ * POST /api/activation (signed in): the account took the app's first real step, such as a compile
+ * after editing in Polemic or 5 sources in one binder. Counted once per account and app.
+ */
+export const activationRequest = z.object({ app: feedbackApp });
+export type ActivationRequest = z.infer<typeof activationRequest>;
+
 /** GET /api/feedback/prompt?app=binder (signed in): whether the app shows its card now. */
 export const feedbackPromptResponse = z.object({ ask: z.boolean() });
 export type FeedbackPromptResponse = z.infer<typeof feedbackPromptResponse>;
@@ -1873,7 +1880,7 @@ export const adminInsightsResponse = z.object({
     accounts: insightsTotal,
     weeklyActive: insightsTotal,
     newAccounts: insightsTotal,
-    /** Share (0 to 1) of the accounts made 7 to 35 days ago with a project in their first week. */
+    /** Share (0 to 1) of the accounts made 7 to 35 days ago that activated in an app within 7 days. */
     activation: insightsTotal,
     /** Null while billing is off. */
     paying: insightsTotal.nullable(),
@@ -1901,6 +1908,32 @@ export const adminInsightsResponse = z.object({
   ),
   /** Rate your experience: ratings per week, by rating (bad, good, great), all apps together. */
   ratings: z.array(insightsSeries),
+  /**
+   * From sign-up to paid: the last eight weekly sign-up cohorts, this week last. Activated: in an
+   * app within 7 days of signing up. Back in week 2: active in the week after the sign-up week,
+   * null until it starts. Paying: with a paid plan now; null while billing is off.
+   */
+  funnel: z.array(
+    z.object({
+      weekStart: z.string(),
+      signUps: z.number().int().nonnegative(),
+      activated: z.number().int().nonnegative(),
+      backInWeek2: z.number().int().nonnegative().nullable(),
+      paying: z.number().int().nonnegative().nullable(),
+    }),
+  ),
+  /**
+   * Activation per app: accounts that first used the app 7 to 35 days ago, how many took its
+   * first real step within 7 days, and the median time it took (null with none).
+   */
+  activationByApp: z.array(
+    z.object({
+      app: feedbackApp,
+      started: z.number().int().nonnegative(),
+      activated: z.number().int().nonnegative(),
+      medianMinutes: z.number().nonnegative().nullable(),
+    }),
+  ),
   /** Update checks per day over the last 7 full days, by app, version and system. */
   updateChecks: z.array(
     z.object({

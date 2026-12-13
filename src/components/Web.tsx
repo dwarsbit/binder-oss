@@ -307,6 +307,7 @@ function OpenBinder({ id, account }: { id: string; account: Account }) {
         mover={mover}
         onOpenPage={(page) => window.open(pageAddress(page), "_blank", "noopener")}
         onSwitchBinder={() => go(ADDRESS.list)}
+        onActivated={() => void server.reportActivation()}
         homeHref="/"
         account={accountMenu(account)}
         accountSettings={accountMenu(account, "settings")}

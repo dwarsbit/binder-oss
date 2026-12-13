@@ -42,6 +42,7 @@ import { IndexSearch } from "@scholarkit/search/indexed";
 import { VectorMeaning } from "@scholarkit/search/vectors";
 import { MemorySearch } from "@scholarkit/search/memory";
 import { ServerSearch } from "@scholarkit/search/server";
+import { useGrowthGoal } from "@scholarkit/editor/lib/activation";
 import { searchEntries } from "@/lib/search-entries";
 import { SettingsDialog } from "@/components/SettingsDialog";
 import { Mark } from "@/components/Mark";
@@ -292,6 +293,9 @@ import { clipHighlights, sameUrl, subscribeClips } from "@/lib/clipper";
 import type { ClipPayload } from "@scholarkit/contracts";
 import { t, tn } from "@scholarkit/i18n";
 
+/** Binder's first real step: this many sources in one binder (activation, for Insights). */
+const ACTIVATION_ITEMS = 5;
+
 const escapeHtml = (text: string) =>
   text
     .replace(/&/g, "&amp;")
@@ -397,6 +401,7 @@ export default function App({
   openItem,
   mover,
   onOpenPage,
+  onActivated,
 }: {
   store: BinderStore;
   /** Opens another binder, where the app can. */
@@ -434,6 +439,8 @@ export default function App({
   mover?: ItemMover;
   /** Opens a page of Scholarkit elsewhere, such as an interview in Rapport. */
   onOpenPage?: (page: string) => void;
+  /** Binder's first real step: the binder grew to ACTIVATION_ITEMS items. Signed in only. */
+  onActivated?: () => void;
 }) {
   // Read-only, nothing reaches the binder, whatever asks to change it.
   const locked = useRef(Boolean(readOnly));
@@ -594,6 +601,11 @@ export default function App({
   );
 
   const items = useMemo(() => (project ? sortItems(itemsOf(project)) : []), [project]);
+  useGrowthGoal(
+    project ? items.length : null,
+    ACTIVATION_ITEMS,
+    readOnly ? undefined : onActivated,
+  );
   const info = useMemo(
     () =>
       project

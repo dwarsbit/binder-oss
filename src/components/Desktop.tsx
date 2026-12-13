@@ -661,6 +661,7 @@ export function Desktop() {
             shared={others.length > 0}
             mover={mover}
             onOpenPage={openAccountPage}
+            onActivated={signedIn ? () => void server.reportActivation() : undefined}
           />
           {accountDialog}
           {sharing === "link" && (
