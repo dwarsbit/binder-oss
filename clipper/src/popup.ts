@@ -14,6 +14,7 @@ import {
   type PageReport,
   type SaveAnswer,
   type SaveRequest,
+  type NewBinderAnswer,
   type ToBg,
 } from "./shared";
 
@@ -64,9 +65,9 @@ function h<K extends keyof HTMLElementTagNameMap>(
 }
 
 const SVG = "http://www.w3.org/2000/svg";
-function icon(paths: string, strokeWidth = "1.6"): SVGSVGElement {
+function icon(paths: string, strokeWidth = "1.6", size = 16): SVGSVGElement {
   const svg = document.createElementNS(SVG, "svg");
-  svg.setAttribute("viewBox", "0 0 16 16");
+  svg.setAttribute("viewBox", `0 0 ${size} ${size}`);
   svg.setAttribute("fill", "none");
   svg.setAttribute("stroke", "currentColor");
   svg.setAttribute("stroke-width", strokeWidth);
@@ -82,8 +83,9 @@ const CHECK = "m3.5 8.5 3 3 6-7";
 const FILE = "M4 1.8h5l3 3v9.4H4z|M9 1.8v3h3";
 const BOOKMARK = "M3 2.5h10v11l-5-3-5 3z";
 const CHEVRON = "m4 6 4 4 4-4";
+/** The settings gear the apps show (Lucide's "settings"), on a 24 grid. */
 const GEAR =
-  "M8 5.8a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4z|M8 1.8v1.6M8 12.6v1.6M1.8 8h1.6M12.6 8h1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M3.6 12.4l1.1-1.1M11.3 4.7l1.1-1.1";
+  "M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915|M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0";
 
 function show(...children: Child[]) {
   main.replaceChildren(
@@ -166,7 +168,7 @@ let state: ClipperState = { origin: "", user: null };
 function header() {
   const avatar = document.getElementById("avatar")!;
   const settings = document.getElementById("settings")!;
-  settings.replaceChildren(icon(GEAR, "1.4"));
+  settings.replaceChildren(icon(GEAR, "2", 24));
   settings.title = t("Clipper settings");
   settings.setAttribute("aria-label", t("Clipper settings"));
   settings.onclick = () => void chrome.runtime.openOptionsPage();
@@ -275,7 +277,58 @@ function workCard(report: Extract<PageReport, { ok: true }>) {
   );
 }
 
-/** The binder picker: a button that opens the list, with the arrow keys and Enter. */
+/**
+ * A name field and Create button that make a binder in the account. Enter makes it,
+ * Escape calls onCancel, when there is one.
+ */
+function newBinderForm(
+  onCreated: (binder: ClipperBinder) => void,
+  onCancel?: () => void,
+) {
+  const input = h("input", {
+    type: "text",
+    class: "text",
+    placeholder: t("Name of the new binder"),
+    "aria-label": t("Name of the new binder"),
+    maxlength: "200",
+  });
+  const create = h("button", { type: "button", class: "secondary" }, t("Create"));
+  const problem = h("p", { class: "error", hidden: true });
+  const submit = async () => {
+    const name = input.value.trim();
+    if (!name) return input.focus();
+    create.disabled = input.disabled = true;
+    const answer = await send<NewBinderAnswer>({ type: "new-binder", name });
+    create.disabled = input.disabled = false;
+    if (answer.ok) return onCreated(answer.binder);
+    problem.textContent = answer.message;
+    problem.hidden = false;
+    input.focus();
+  };
+  create.onclick = () => void submit();
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      void submit();
+    } else if (event.key === "Escape" && onCancel) {
+      event.preventDefault();
+      event.stopPropagation();
+      onCancel();
+    }
+  });
+  queueMicrotask(() => input.focus());
+  return h(
+    "div",
+    { class: "new-binder" },
+    h("div", { class: "inline" }, input, create),
+    problem,
+  );
+}
+
+/**
+ * The binder picker: a button that opens the list, with the arrow keys and Enter.
+ * The list ends with New binder, which asks for a name in its place.
+ */
 function binderPicker(
   binders: ClipperBinder[],
   selected: string,
@@ -297,7 +350,10 @@ function binderPicker(
   button.append(icon(CHEVRON));
   button.lastElementChild?.setAttribute("class", "chev");
   const list = h("ul", { class: "options", role: "listbox", hidden: true });
+  const wrap = h("div", { class: "select" }, button, list);
   const name = (id: string) => binders.find((b) => b.id === id)?.name ?? "";
+  /** The options: the binders, then New binder. */
+  const count = () => binders.length + 1;
   const render = () => {
     label.textContent = name(current);
     list.replaceChildren(
@@ -313,6 +369,16 @@ function binderPicker(
           h("span", {}, binder.name),
           binder.shared ? h("small", {}, t("Shared")) : null,
         ),
+      ),
+      h(
+        "li",
+        {
+          role: "option",
+          "aria-selected": "false",
+          class: "new",
+          onclick: () => startNew(),
+        },
+        h("span", {}, t("New binder…")),
       ),
     );
   };
@@ -334,6 +400,20 @@ function binderPicker(
     button.focus();
     onChange(id);
   };
+  const back = () => {
+    wrap.replaceChildren(button, list);
+    button.focus();
+  };
+  const startNew = () => {
+    open(false);
+    wrap.replaceChildren(
+      newBinderForm((binder) => {
+        binders.push(binder);
+        back();
+        pick(binder.id);
+      }, back),
+    );
+  };
   button.addEventListener("click", () => open(list.hidden !== false));
   button.addEventListener("keydown", (event) => {
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -341,23 +421,24 @@ function binderPicker(
       if (list.hidden) open(true);
       active = Math.max(
         0,
-        Math.min(binders.length - 1, active + (event.key === "ArrowDown" ? 1 : -1)),
+        Math.min(count() - 1, active + (event.key === "ArrowDown" ? 1 : -1)),
       );
       mark();
       list.children[active]?.scrollIntoView({ block: "nearest" });
     } else if (event.key === "Enter" && !list.hidden && active >= 0) {
       event.preventDefault();
-      pick(binders[active]!.id);
+      if (active === binders.length) startNew();
+      else pick(binders[active]!.id);
     } else if (event.key === "Escape" && !list.hidden) {
       event.preventDefault();
       open(false);
     }
   });
   document.addEventListener("click", (event) => {
-    if (!button.parentElement?.contains(event.target as Node)) open(false);
+    if (!wrap.contains(event.target as Node)) open(false);
   });
   render();
-  return h("div", { class: "select" }, button, list);
+  return wrap;
 }
 
 function tagsInput(tags: string[]) {
@@ -504,19 +585,16 @@ function saveForm(report: Extract<PageReport, { ok: true }>, error?: string) {
         { class: "body" },
         workCard(report),
         h(
-          "p",
-          { class: "error" },
-          t("You have no binder to save to yet. Make one in Binder first."),
-        ),
-        h(
-          "button",
-          {
-            type: "button",
-            class: "primary",
-            onclick: () =>
-              void chrome.tabs.create({ url: binderPage(state.origin, "") }),
-          },
-          t("Open Binder"),
+          "div",
+          { class: "field" },
+          h(
+            "span",
+            { class: "label" },
+            t("You have no binder yet. Name one to save to."),
+          ),
+          newBinderForm((binder) =>
+            saveForm({ ...report, binders: [binder], binder: binder.id }),
+          ),
         ),
       ),
     );

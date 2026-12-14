@@ -130,7 +130,12 @@ export type ToBg =
   | { type: "save"; request: SaveRequest }
   | { type: "add-highlights"; binder: string }
   | { type: "highlight-mode"; on: boolean }
-  | { type: "count"; count: number };
+  | { type: "count"; count: number }
+  | { type: "new-binder"; name: string };
+
+/** What making a binder from the popup answers. */
+export type NewBinderAnswer =
+  { ok: true; binder: ClipperBinder } | { ok: false; message: string };
 
 export interface ClipperState {
   origin: string;

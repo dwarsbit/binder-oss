@@ -5,6 +5,7 @@ import {
   desktopTokenResponse,
   lookupWorkResponse,
   openAccessResponse,
+  projectInfo,
   type ClipHighlight,
   type ClipPdf,
   type ClipRequest,
@@ -28,6 +29,7 @@ import {
   setJSON,
   type BgMessage,
   type Captured,
+  type NewBinderAnswer,
   type CategoryLabel,
   type ClipperState,
   type PageReport,
@@ -110,11 +112,25 @@ chrome.runtime.onMessage.addListener((message: ToBg, sender, sendResponse) => {
       return answer(addHighlights(message.binder));
     case "highlight-mode":
       return answer(highlightMode(message.on));
+    case "new-binder":
+      return answer(newBinder(message.name));
     case "count":
       if (sender.tab?.id !== undefined) showCount(sender.tab.id, message.count);
       return;
   }
 });
+
+/** Makes a binder in the account, kept online like one made in Binder on the web. */
+async function newBinder(name: string): Promise<NewBinderAnswer> {
+  const project = projectInfo.parse(
+    await api("/api/projects", {
+      method: "POST",
+      body: JSON.stringify({ name: name.trim(), source: "online", app: "binder" }),
+    }),
+  );
+  await setJSON(LS.binder, project.id);
+  return { ok: true, binder: { id: project.id, name: project.name, shared: false } };
+}
 
 // The badge counts the active page's highlights; a new page starts without one.
 chrome.tabs.onUpdated.addListener((tabId, change) => {

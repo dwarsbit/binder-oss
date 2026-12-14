@@ -8,6 +8,7 @@ Web Store, Edge Add-ons and Firefox Add-ons; see
 
 - **Sign in with Scholarkit**: the Clipper uses your Scholarkit account, with one Allow click, and appears under signed-in devices on your account page.
 - **Save without Binder open**: pages and papers go straight to the binder you pick, with a status, tags and a note.
+- **New binder**: make a binder from the Clipper's binder list, or your first one when you have none.
 - **Papers**: on a journal's page, arXiv or PubMed, the Clipper finds the paper's DOI, arXiv ID or PubMed ID and looks up its details.
 - **PDFs**: save a paper's PDF with it, as you can open it, or a free copy Unpaywall knows.
 - **Highlights**: highlight in five categories while you read. On a page you saved before, the Clipper shows its highlights and adds only the new ones.

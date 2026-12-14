@@ -278,6 +278,35 @@ button {
 .options li.active {
   background: var(--muted);
 }
+.options li.new {
+  color: var(--tint-foreground);
+  font-weight: 500;
+  border-top: 1px solid var(--border);
+  border-radius: 0 0 5px 5px;
+  margin-top: 4px;
+}
+.new-binder .inline {
+  display: flex;
+  gap: 8px;
+}
+.new-binder input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  border: 1px solid var(--input);
+  border-radius: 7px;
+  padding: 0 10px;
+  background: var(--field);
+  font-size: 13px;
+}
+.new-binder .secondary {
+  width: auto;
+  height: 30px;
+  padding: 0 12px;
+}
+.new-binder .error {
+  margin: 6px 0 0;
+}
 .options li small {
   color: var(--muted-foreground);
   font-weight: 400;
