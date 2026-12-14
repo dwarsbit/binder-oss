@@ -66,3 +66,59 @@ The builds report errors to Sentry once the `SENTRY_DSN` variable is set in
 dwarsbit/binder-oss, and send their source maps there once the `SENTRY_AUTH_TOKEN`
 secret and the `SENTRY_ORG` and `SENTRY_PROJECT` variables are set too.
 Without them a release sends no reports; builds from a fork never do.
+
+## The Binder Clipper
+
+The Binder Clipper, Binder's browser extension (`clipper/`), has versions
+of its own, in [clipper/CHANGELOG.md](../clipper/CHANGELOG.md), and is
+released apart from Binder by **Clipper release** in Scholarkit
+(`.github/workflows/clipper-release.yml` at its root). A Binder release
+doesn't touch it.
+
+1. Keep the Clipper's next changes under a `## X.Y.Z (unreleased)` heading
+   in its changelog. The build takes its version from the newest heading.
+2. With green CI on Scholarkit's `main` (as for Binder), run **Clipper
+   release** from the Actions tab, on `main`. It takes no input.
+
+It dates the heading, commits "Release Binder Clipper vX.Y.Z" with the tag
+`clipper-vX.Y.Z`, and builds the extension. Then it:
+
+- attaches `binder-clipper-X.Y.Z-chrome.zip` (Chrome and Edge),
+  `-firefox.zip` and `-source.zip` to a GitHub Release `clipper-vX.Y.Z` in
+  dwarsbit/binder-oss (with `MIRROR_TOKEN`);
+- sends the Chrome zip to the **Chrome Web Store** and **Edge Add-ons**,
+  and the Firefox zip with its source to **Firefox Add-ons**, where each
+  store reviews it before it reaches people.
+
+A store whose settings aren't there is skipped, with a note in the run.
+If a store fails, upload its zip from the GitHub Release by hand in that
+store's dashboard: a store doesn't take the same version twice, so
+running the job again only works for the stores that didn't take it.
+
+### Setting up the stores
+
+The first version goes into each store by hand, with the listing texts
+and answers in [clipper/store/README.md](../clipper/store/README.md) and
+screenshots. After that the workflow sends new versions. Secrets and
+variables are set in Scholarkit's repository settings, under **Secrets
+and variables**, **Actions**.
+
+- **Chrome Web Store**: register as a developer (a one-time fee), add
+  the item and upload the first zip. Then turn on the Chrome Web Store
+  API in a Google Cloud project, make an OAuth client (Desktop app) and a
+  refresh token for it with the `chromewebstore` scope. Secrets
+  `CWS_CLIENT_ID`, `CWS_CLIENT_SECRET`, `CWS_REFRESH_TOKEN`; variables
+  `CWS_PUBLISHER_ID` and `CWS_ITEM_ID` (the extension's id).
+- **Edge Add-ons**: register in Partner Center, add the extension and
+  upload the first zip. Under **Publish API**, make API credentials.
+  Secrets `EDGE_CLIENT_ID` and `EDGE_API_KEY`; variable `EDGE_PRODUCT_ID`.
+- **Firefox Add-ons**: sign in at addons.mozilla.org, submit the first
+  version as listed, with the source zip, and keep the id
+  `clipper@scholarkit.app`. Under **Tools**, **Manage API Keys**, make a
+  key. Secrets `AMO_API_KEY` (the JWT issuer) and `AMO_API_SECRET`.
+
+Once the stores give the extension its ids, set `CLIPPER_EXTENSION_IDS` on
+the API to them (comma-separated), so only those extensions can sign in as
+the Clipper. The Chrome and Edge ids are in each store's dashboard; the
+Firefox one is the first part of the address `browser.identity.getRedirectURL()`
+gives, `https://<id>.extensions.allizom.org/`.

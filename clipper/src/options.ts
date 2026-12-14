@@ -1,10 +1,16 @@
 import { startLanguage, t, type Catalog, type CatalogLoaders } from "@scholarkit/i18n";
-import { binderPages, DEFAULT_ORIGIN, LS, setJSON, getJSON } from "./shared";
+import {
+  DEFAULT_ORIGIN,
+  getJSON,
+  LS,
+  setJSON,
+  type ClipperState,
+  type ToBg,
+} from "./shared";
 
 /**
- * The options page: the address of the Scholarkit server the clips go to.
- * Another address than the default needs its own permission, which is asked
- * for here, and a content script registered for its Binder pages.
+ * The settings page: who the Clipper is signed in as, and the address of the Scholarkit server
+ * it saves to. Another server than ours needs its own permission, which is asked for here.
  */
 
 const files = import.meta.glob<{ default: Catalog }>("../../src/locales/*.json");
@@ -15,6 +21,12 @@ const catalogs: CatalogLoaders = Object.fromEntries(
 );
 await startLanguage({ loaders: catalogs, dev: false });
 
+const dark = matchMedia("(prefers-color-scheme: dark)");
+const applyTheme = () =>
+  document.documentElement.classList.toggle("dark", dark.matches);
+applyTheme();
+dark.addEventListener("change", applyTheme);
+
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const status = $("status");
 const originInput = $<HTMLInputElement>("origin");
@@ -24,32 +36,32 @@ const say = (text: string, error = false) => {
   status.className = error ? "error" : "";
 };
 
-async function registerContentScript(origin: string) {
-  const registration = {
-    id: "binder-web",
-    matches: [binderPages(origin)],
-    js: ["content.js"],
-    runAt: "document_idle" as const,
-    persistAcrossSessions: true,
-  };
-  try {
-    await chrome.scripting.registerContentScripts([registration]);
-  } catch {
-    await chrome.scripting
-      .unregisterContentScripts({ ids: ["binder-web"] })
-      .catch(() => {});
-    await chrome.scripting.registerContentScripts([registration]);
-  }
+const send = <T>(message: ToBg) => chrome.runtime.sendMessage(message) as Promise<T>;
+
+async function showAccount() {
+  const state = await send<ClipperState>({ type: "state" });
+  $("account").textContent = state.user
+    ? t("Signed in as {email}.", { email: state.user.email })
+    : t("Not signed in. Open Binder Clipper from the toolbar to sign in.");
+  $("sign-out").hidden = !state.user;
 }
 
 async function main() {
+  document.title = t("Binder Clipper settings");
   $("title").textContent = t("Binder Clipper settings");
-  $("origin-label").textContent = t("Scholarkit server");
+  $("account-title").textContent = t("Account");
+  $("sign-out").textContent = t("Sign out");
+  $("origin-title").textContent = t("Scholarkit server");
   $("save").textContent = t("Save");
   $("note").textContent = t(
-    "Clips go to the Binder web app of this server. For a server of your own, its address, such as https://scholarkit.example.com.",
+    "Leave this as it is unless you run Scholarkit on a server of your own. Then enter its address, such as https://scholarkit.example.com.",
   );
   originInput.value = await getJSON(LS.origin, DEFAULT_ORIGIN);
+  await showAccount();
+
+  $("sign-out").addEventListener("click", () => {
+    void send({ type: "sign-out" }).then(showAccount);
+  });
 
   $("save").addEventListener("click", () => {
     let url: URL;
@@ -66,23 +78,21 @@ async function main() {
     const origin = url.origin;
     void (async () => {
       if (origin !== DEFAULT_ORIGIN) {
-        const granted = await chrome.permissions.request({
-          origins: [`${origin}/*`, binderPages(origin)],
-        });
+        const granted = await chrome.permissions.request({ origins: [`${origin}/*`] });
         if (!granted) {
           say(
-            t("The permission wasn't given, so clips can't reach that server."),
+            t("The permission wasn't given, so the Clipper can't reach that server."),
             true,
           );
           return;
         }
-        await registerContentScript(origin);
-      } else {
-        await chrome.scripting
-          .unregisterContentScripts({ ids: ["binder-web"] })
-          .catch(() => {});
       }
-      await setJSON(LS.origin, origin);
+      if (origin !== (await getJSON(LS.origin, DEFAULT_ORIGIN))) {
+        // A token is for one server: signing in again on the new one.
+        await send({ type: "sign-out" });
+        await setJSON(LS.origin, origin);
+        await showAccount();
+      }
       say(t("Saved."));
     })();
   });

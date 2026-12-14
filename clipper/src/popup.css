@@ -1,0 +1,643 @@
+/* The popup in the Polemic UI kit, as Binder has it: the editor's tokens (mauve grays), petrol
+   as the one tint, DM Sans. The values are the ones in packages/editor/src/tokens.css and
+   apps/binder/src/index.css; the popup has no Tailwind, so they are written out here. */
+@import "@fontsource-variable/dm-sans/opsz.css";
+
+:root {
+  color-scheme: light;
+  --background: oklch(1 0 0);
+  --foreground: oklch(14.5% 0.008 326);
+  --card: oklch(1 0 0);
+  --muted: oklch(96% 0.003 325.6);
+  --muted-foreground: oklch(54.2% 0.034 322.5);
+  --border: oklch(92.2% 0.005 325.62);
+  --input: oklch(92.2% 0.005 325.62);
+  --sidebar: oklch(98.5% 0 0);
+  --field: oklch(1 0 0);
+  --tint: oklch(43.2% 0.069 205);
+  --tint-foreground: oklch(36.5% 0.058 205);
+  --tint-soft: oklch(43.2% 0.069 205 / 8%);
+  --tint-edge: oklch(43.2% 0.069 205 / 25%);
+  --primary-foreground: oklch(98.5% 0 0);
+  --success: oklch(59.6% 0.145 163.225);
+  --destructive: oklch(57.7% 0.245 27.325);
+  --ring: oklch(43.2% 0.069 205 / 50%);
+  --pop-shadow: 0 12px 32px oklch(14.5% 0.008 326 / 16%), 0 0 0 1px var(--border);
+}
+:root.dark {
+  color-scheme: dark;
+  --background: oklch(14.5% 0.008 326);
+  --foreground: oklch(98.5% 0 0);
+  --card: oklch(21.2% 0.019 322.12);
+  --muted: oklch(26.3% 0.024 320.12);
+  --muted-foreground: oklch(71.1% 0.019 323.02);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --sidebar: oklch(17.5% 0.012 322);
+  --field: oklch(17.5% 0.012 322);
+  --tint: oklch(77% 0.075 200);
+  --tint-foreground: oklch(85% 0.06 200);
+  --tint-soft: oklch(77% 0.075 200 / 15%);
+  --tint-edge: oklch(77% 0.075 200 / 35%);
+  --primary-foreground: oklch(14.5% 0.008 326);
+  --success: oklch(76.5% 0.177 163.223);
+  --destructive: oklch(70.4% 0.191 22.216);
+  --ring: oklch(77% 0.075 200 / 50%);
+  --pop-shadow: 0 12px 32px oklch(0 0 0 / 50%), 0 0 0 1px var(--border);
+}
+
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+}
+body {
+  width: 360px;
+  background: var(--card);
+  color: var(--foreground);
+  font:
+    14px/1.45 "DM Sans Variable",
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    system-ui,
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+[hidden] {
+  display: none !important;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 12px 0 14px;
+  border-bottom: 1px solid var(--border);
+}
+.head .name {
+  font-weight: 600;
+  font-size: 13.5px;
+}
+.space {
+  flex: 1;
+}
+.icon {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted-foreground);
+}
+.icon:hover {
+  background: var(--muted);
+}
+.icon svg {
+  width: 16px;
+  height: 16px;
+}
+.avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--tint);
+  color: var(--primary-foreground);
+  font-size: 10.5px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+}
+
+.body {
+  padding: 14px;
+}
+.loading {
+  padding: 40px 14px;
+  text-align: center;
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+
+.work {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+  background: var(--sidebar);
+}
+.kind {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--tint-foreground);
+  background: var(--tint-soft);
+  border: 1px solid var(--tint-edge);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+.work .title {
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 1.35;
+  margin: 8px 0 4px;
+  overflow-wrap: anywhere;
+}
+.work .authors {
+  font-size: 12.5px;
+}
+.work .meta,
+.work .found {
+  font-size: 11.5px;
+  color: var(--muted-foreground);
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+.work .found {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.work .found svg {
+  width: 13px;
+  height: 13px;
+  color: var(--success);
+  flex: none;
+}
+
+.field {
+  margin-top: 12px;
+}
+.field > label,
+.field > .label {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  margin-bottom: 5px;
+}
+.row2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+/* The binder picker: a button and its list, not the browser's own dropdown. */
+.select {
+  position: relative;
+}
+.select > button {
+  width: 100%;
+  height: 30px;
+  border: 1px solid var(--input);
+  border-radius: 7px;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  gap: 8px;
+  font-size: 13px;
+  background: var(--field);
+  text-align: left;
+}
+.select > button .value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--tint);
+  flex: none;
+}
+.chev {
+  color: var(--muted-foreground);
+  width: 12px;
+  height: 12px;
+  flex: none;
+}
+.options {
+  position: absolute;
+  z-index: 3;
+  top: 34px;
+  left: 0;
+  right: 0;
+  max-height: 196px;
+  overflow: auto;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border-radius: 8px;
+  background: var(--card);
+  box-shadow: var(--pop-shadow);
+}
+.options li {
+  height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  border-radius: 5px;
+  font-size: 13px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.options li span:first-child {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.options li[aria-selected="true"] {
+  background: var(--tint-soft);
+  color: var(--tint-foreground);
+  font-weight: 600;
+}
+.options li.active {
+  background: var(--muted);
+}
+.options li small {
+  color: var(--muted-foreground);
+  font-weight: 400;
+}
+
+.seg {
+  display: flex;
+  height: 30px;
+  border: 1px solid var(--input);
+  border-radius: 7px;
+  padding: 2px;
+  gap: 2px;
+}
+.seg button {
+  flex: 1;
+  border: 0;
+  background: transparent;
+  font-size: 12.5px;
+  border-radius: 5px;
+  color: var(--muted-foreground);
+}
+.seg button[aria-pressed="true"] {
+  background: var(--tint-soft);
+  color: var(--tint-foreground);
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--tint-edge);
+}
+
+.tags {
+  min-height: 30px;
+  border: 1px solid var(--input);
+  border-radius: 7px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px;
+  background: var(--field);
+}
+.tags input {
+  flex: 1;
+  min-width: 40px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-size: 12.5px;
+  padding: 0;
+}
+.tag {
+  background: var(--muted);
+  border-radius: 5px;
+  padding: 1px 4px 1px 7px;
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.tag button {
+  border: 0;
+  background: none;
+  padding: 0 2px;
+  color: var(--muted-foreground);
+  line-height: 1;
+}
+
+.link {
+  margin-top: 10px;
+  border: 0;
+  background: none;
+  padding: 0;
+  font-size: 12.5px;
+  color: var(--tint-foreground);
+  font-weight: 500;
+}
+textarea {
+  width: 100%;
+  min-height: 64px;
+  margin-top: 10px;
+  resize: vertical;
+  border: 1px solid var(--input);
+  border-radius: 7px;
+  background: var(--field);
+  padding: 6px 8px;
+  font-size: 13px;
+}
+
+.primary,
+.secondary {
+  width: 100%;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+}
+.primary {
+  height: 34px;
+  border: 0;
+  background: var(--tint);
+  color: var(--primary-foreground);
+  font-weight: 600;
+  font-size: 13.5px;
+  margin-top: 14px;
+}
+.primary:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.secondary {
+  height: 32px;
+  border: 1px solid var(--input);
+  background: transparent;
+  font-weight: 500;
+  font-size: 13px;
+}
+.buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 8px;
+}
+.hint {
+  font-size: 11px;
+  color: var(--muted-foreground);
+  text-align: center;
+  margin-top: 8px;
+}
+kbd {
+  font: inherit;
+  font-weight: 500;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0 4px;
+}
+.error {
+  margin: 10px 0 0;
+  font-size: 12.5px;
+  color: var(--destructive);
+}
+
+.foot {
+  border-top: 1px solid var(--border);
+  height: 42px;
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  gap: 10px;
+  font-size: 12.5px;
+}
+.switch {
+  width: 28px;
+  height: 16px;
+  border-radius: 8px;
+  border: 0;
+  padding: 0;
+  background: var(--input);
+  position: relative;
+  flex: none;
+}
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  transition: left 0.12s;
+}
+.switch[aria-checked="true"] {
+  background: var(--tint);
+}
+.switch[aria-checked="true"]::after {
+  left: 14px;
+}
+:root.dark .switch[aria-checked="true"]::after {
+  background: var(--background);
+}
+.foot label {
+  cursor: pointer;
+}
+.foot .count {
+  margin-left: auto;
+  color: var(--muted-foreground);
+  font-size: 11.5px;
+}
+
+.hero {
+  text-align: center;
+  padding: 26px 22px 22px;
+}
+.hero img {
+  width: 48px;
+  height: 48px;
+}
+.hero h1 {
+  font-size: 17px;
+  margin: 14px 0 6px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.hero p {
+  margin: 0 auto;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  max-width: 280px;
+}
+.small {
+  font-size: 12px;
+  color: var(--muted-foreground);
+  text-align: center;
+  margin-top: 12px;
+}
+.small button {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--tint-foreground);
+  font-weight: 500;
+  font-size: inherit;
+}
+
+.done {
+  text-align: center;
+  padding: 22px 18px 16px;
+}
+.check {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: color-mix(in oklch, var(--success) 15%, transparent);
+  color: var(--success);
+  display: grid;
+  place-items: center;
+  margin: 0 auto;
+}
+.check svg {
+  width: 20px;
+  height: 20px;
+}
+.done h1 {
+  font-size: 15.5px;
+  margin: 12px 0 4px;
+}
+.done p {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--muted-foreground);
+}
+.files {
+  margin: 14px 0 2px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  text-align: left;
+  font-size: 12.5px;
+}
+.files div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+}
+.files div + div {
+  border-top: 1px solid var(--border);
+}
+.files svg {
+  width: 14px;
+  height: 14px;
+  color: var(--muted-foreground);
+  flex: none;
+}
+.files span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.files span:last-child {
+  color: var(--muted-foreground);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.already {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  border: 1px solid var(--tint-edge);
+  background: var(--tint-soft);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 12.5px;
+}
+.already + .already {
+  margin-top: 8px;
+}
+.already svg {
+  width: 16px;
+  height: 16px;
+  color: var(--tint-foreground);
+  flex: none;
+  margin-top: 1px;
+}
+.already b {
+  display: block;
+  font-size: 13px;
+}
+.highlights {
+  margin-top: 12px;
+  font-size: 12.5px;
+  max-height: 240px;
+  overflow: auto;
+}
+.highlights div {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 6px 0;
+  border-top: 1px solid var(--border);
+}
+.highlights div:first-child {
+  border-top: 0;
+}
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  margin-top: 5px;
+  flex: none;
+}
+.highlights em {
+  font-style: normal;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  display: block;
+}
+.highlights .new {
+  margin-left: auto;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--tint-foreground);
+}
+
+.option {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin-top: 12px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.option input {
+  width: 16px;
+  height: 16px;
+  margin: 1px 0 0;
+  accent-color: var(--tint);
+  flex: none;
+}
+.option small {
+  display: block;
+  color: var(--muted-foreground);
+  font-size: 11.5px;
+}

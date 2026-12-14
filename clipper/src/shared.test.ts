@@ -1,34 +1,31 @@
 import { describe, expect, it } from "vitest";
-import { binderOf, binderPage, binderPages } from "./shared";
+import { binderPage, clipUrlKey, newHighlightId, newHighlights } from "./shared";
 
-describe("Binder's pages for the clipper", () => {
-  it("finds Binder on its own host from any of the server's hosts", () => {
-    expect(binderPage("https://api.scholarkit.app", "/projects/a")).toBe(
-      "https://binder.scholarkit.app/projects/a",
+describe("the clipper's shared helpers", () => {
+  it("finds Binder on its own host from the server's address", () => {
+    expect(binderPage("https://api.scholarkit.app", "abc")).toBe(
+      "https://binder.scholarkit.app/projects/abc",
     );
-    expect(binderPages("https://app.scholarkit.app")).toBe(
-      "https://binder.scholarkit.app/*",
+    expect(binderPage("https://api.scholarkit.app", "")).toBe(
+      "https://binder.scholarkit.app/projects",
     );
   });
 
-  it("keeps /binder on a server of one's own", () => {
-    expect(binderPage("https://scholarkit.example.com", "/projects")).toBe(
-      "https://scholarkit.example.com/binder/projects",
-    );
-    expect(binderPages("https://scholarkit.example.com")).toBe(
-      "https://scholarkit.example.com/binder/*",
-    );
+  it("keeps a page's highlights under its address without fragment or trailing slash", () => {
+    expect(clipUrlKey("https://Example.org/a/#x")).toBe("https://example.org/a");
+    expect(clipUrlKey("https://example.org/a?b=1")).toBe("https://example.org/a?b=1");
   });
 
-  it("reads the binder from its page's address", () => {
-    expect(binderOf("https://binder.scholarkit.app/projects/AbC_1?item=x")).toBe(
-      "AbC_1",
-    );
-    expect(binderOf("https://scholarkit.example.com/binder/projects/AbC_1")).toBe(
-      "AbC_1",
-    );
-    expect(binderOf("https://binder.scholarkit.app/projects")).toBeNull();
-    expect(binderOf("https://example.com/projects/AbC_1")).toBeNull();
-    expect(binderOf("not an address")).toBeNull();
+  it("makes ids Binder takes", () => {
+    expect(newHighlightId()).toMatch(/^[a-z0-9]{6}$/);
+  });
+
+  it("tells which highlights a saved item doesn't have yet", () => {
+    const saved = [{ id: "a", category: "claim" as const, text: "We skim." }];
+    const local = [
+      { id: "b", category: "quote" as const, text: "We  skim. " },
+      { id: "c", category: "finding" as const, text: "Paper wins." },
+    ];
+    expect(newHighlights(local, saved).map((h) => h.id)).toEqual(["c"]);
   });
 });

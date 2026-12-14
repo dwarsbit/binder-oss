@@ -302,7 +302,6 @@ function OpenBinder({ id, account }: { id: string; account: Account }) {
         onPlans={() => window.location.assign(accountPage("/account#plan"))}
         store={store}
         status={status}
-        projectId={id}
         openItem={openItem}
         mover={mover}
         onOpenPage={(page) => window.open(pageAddress(page), "_blank", "noopener")}

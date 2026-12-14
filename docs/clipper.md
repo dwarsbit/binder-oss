@@ -1,15 +1,23 @@
 # The Binder Clipper
 
-The Binder Clipper is a browser extension that saves web pages to your
-binder without leaving the page: the page's article is kept, and the
-passages you highlighted while reading go with it. Clips land in the
-**Inbox** of a binder in your Scholarkit account, and sync to your desktop
-app like anything else you add in the browser.
+The Binder Clipper is a browser extension that saves papers and web pages
+to a binder without leaving the page. A paper is saved with its details,
+looked up by its DOI, arXiv ID or PubMed ID; any other page with its
+article kept, so you can read it in Binder even offline. The passages you
+highlighted while reading go with it. Saves land in a binder in your
+Scholarkit account, and sync to Binder on your computer like anything else
+you add in the browser. Binder doesn't need to be open.
+
+It works in Chrome, Edge and Firefox (140 or later).
 
 ## Install
 
-The extension isn't in a browser store yet. Build it from this repository
-and load it unpacked:
+Install Binder Clipper from your browser's store: the Chrome Web Store
+(Chrome), Edge Add-ons (Edge) or Firefox Add-ons (Firefox). Search for
+"Binder Clipper".
+
+To try a version that isn't in the stores yet, build it from this
+repository and load it unpacked:
 
 ```bash
 pnpm --filter @scholarkit/binder build:clipper
@@ -20,60 +28,97 @@ Edge, and `apps/binder/dist-clipper-firefox` for Firefox.
 
 - **Chrome or Edge**: open `chrome://extensions`, turn on **Developer
   mode**, choose **Load unpacked** and pick `apps/binder/dist-clipper`.
-- **Firefox** (128 or later): open `about:debugging`, choose **This
-  Firefox**, **Load Temporary Add-on…** and pick
+- **Firefox**: open `about:debugging`, choose **This Firefox**, **Load
+  Temporary Add-on…** and pick
   `apps/binder/dist-clipper-firefox/manifest.json`.
 
-The extension needs a Scholarkit account: a clip is saved through the
-Binder web app at scholarkit.app/binder, so sign in there once. If no
-binder tab is open, the clipper opens one; clips wait until it has loaded.
+The Clipper's changes are in [its changelog](../clipper/CHANGELOG.md).
 
-## Use it
+## Sign in
 
-- Choose the extension's toolbar icon and pick the **binder** clips go to,
-  then **Save page** or **Save selection**.
-- Or right-click a page and choose **Save page to Binder**, or select text
-  and choose **Save selection to Binder**.
+Choose the extension's icon in the toolbar, then **Sign in with
+Scholarkit**. A window opens on your Scholarkit account and asks you to
+allow **Binder Clipper**; after **Allow** it closes, and you're signed in.
+If you don't have an account yet, choose **Create one, free**.
 
-A saved page becomes a web page item with its article kept as an HTML file
-next to it, so you can read and highlight it in Binder even offline. A
-saved selection is added as a highlight on the page's item.
+The extension is listed under **Signed-in devices** on your account page,
+as "Binder Clipper in Chrome" for example. Sign it out there, or in the
+extension's settings.
 
-Clipping a page that is in the binder already adds to it instead of making
-a second item: new highlights join its highlights file, and the kept page
-is only written when the item has none.
+## Save a page or a paper
+
+Open the Clipper on the page, with its icon or <kbd>Alt</kbd>
+<kbd>Shift</kbd> <kbd>B</kbd>. It shows what it found:
+
+- **A paper**: on a journal's page, arXiv or PubMed, the Clipper reads the
+  paper's ID from the page and looks its details up through Scholarkit.
+  Where the page has no ID, it uses the details the page gives.
+- **A web page**: anything else is saved as a web page, with its article
+  kept as a file next to the item.
+
+Pick the **binder**, the **status** (**Inbox** or **To read**), add
+**tags** or a **note** if you like, and choose **Save**. The Clipper
+remembers the binder and the status for next time.
+
+Or right-click a page and choose **Save page to Binder**, or select text
+and choose **Save selection to Binder**: these save to the binder you
+saved to last, and the selection as a highlight.
+
+## PDFs
+
+When the paper has a PDF, the Clipper offers to save it too, as the item's
+file, so you can read and highlight it in Binder:
+
+- **A PDF open in the tab**: saved as you can open it, so a PDF your
+  library or the publisher let you in to is saved with that access.
+- **A PDF the page links to** as the paper's: fetched with your access to
+  the site, like the tab. Where the browser doesn't let the extension
+  fetch it, Scholarkit fetches the link instead, which works for open
+  access PDFs only.
+- **A free copy**: for a paper with a DOI and no PDF on the page, the
+  Clipper asks Scholarkit for a free copy that Unpaywall knows.
+
+A PDF that can't be fetched doesn't stop the save: the item is saved
+without it, and the Clipper says why. PDFs count toward your storage, up
+to 50 MB each.
 
 ## Highlight while you read
 
-Turn on **Highlight on this page** in the extension's popup, then select
-text on any page: a small toolbar offers the highlight categories, such as
-**Claim** and **Quote**. The highlights are kept for that page and shown
-again when you return to it, and they are saved with the page when you
-clip it. The last category you picked is the one **Save selection** uses.
+Turn on **Highlight on this page** at the bottom of the Clipper, then
+select text on the page: a small toolbar offers the highlight categories,
+such as **Claim** and **Quote**. The highlights are kept in the browser for
+that page, shown again when you come back to it, and counted on the
+Clipper's icon. They go with the page when you save it.
+
+## A page you saved before
+
+Opened on a page or paper a binder holds already, the Clipper says which
+binder, when you added it and its status, and lists its highlights. The
+ones you made since are marked **New**: **Add new highlights** sends them
+to the item. Saving the same page again never makes a second item: the new
+highlights, tags and note go to the one there is.
 
 ## A server of your own
 
-By default clips go to scholarkit.app. For a self-hosted Scholarkit
-server, open the extension's **Clipper settings** (right-click the toolbar
-icon, **Options**), enter the server's address, such as
-`https://scholarkit.example.com`, and choose **Save**. The browser asks
-for permission to reach that address; without it, clips can't be delivered.
+By default the Clipper uses scholarkit.app. For a Scholarkit server of
+your own, open the Clipper's settings (the gear in its popup), enter the
+server's address, such as `https://scholarkit.example.com`, and choose
+**Save**. The browser asks for permission to reach that address. Then sign
+in again, on that server.
 
 ## What the extension can access
 
-The extension asks for the minimum: it reads the page you clip when you
-ask it to, keeps clips and highlights in the browser's own storage until
-they are saved, and talks to the Scholarkit server you picked. It has no
-access to other tabs unless you clip from them, and it never runs on
-pages other than your Binder web app and the page you are clipping.
+The extension reads a page only when you open the Clipper on it or use its
+menu there; it doesn't run on other pages or tabs. It sends what you save
+to your Scholarkit server and nowhere else: lookups of a paper's details
+go through Scholarkit too. Your highlights stay in the browser's own
+storage until you save them, and the extension keeps its sign-in there.
 
 ## Limits
 
-- Clips go to binders in your account, not to binders that stay only on
-  your computer.
-- A page's HTML is kept as you saw it, up to 4 MB; larger pages are saved
-  as a link without a kept copy.
-- PDFs opened in the browser's viewer can't be clipped; add their link
-  instead, and Binder downloads the PDF.
-- In Firefox, highlights show as plain marks until Firefox 140, which adds
-  the CSS Custom Highlight API.
+- The Clipper saves to binders in your account. A binder that is
+  published from Binder on your computer takes saves there, not from the
+  browser.
+- A page's article is kept up to 4 MB; larger pages are saved without it.
+- Highlights can't be made in the browser's PDF viewer. Save the PDF and
+  highlight it in Binder.

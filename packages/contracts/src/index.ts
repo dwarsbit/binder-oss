@@ -116,8 +116,29 @@ export const appRedirectUri = z
     "must be com.dwarsbit.<app>:/callback",
   );
 
-/** Where a desktop or phone app's sign-in sends the browser back to. */
-export const desktopRedirectUri = z.union([loopbackRedirectUri, appRedirectUri]);
+/**
+ * A browser extension's own address, which identity.launchWebAuthFlow catches: Chrome's and Edge's
+ * https://<extension id>.chromiumapp.org/, Firefox's https://<hash>.extensions.allizom.org/.
+ * Only the Binder Clipper signs in this way (`extension: true`).
+ */
+export const extensionRedirectUri = z
+  .string()
+  .max(200)
+  .regex(
+    /^https:\/\/(?:[a-p]{32}\.chromiumapp\.org|[0-9a-f]{40}\.extensions\.allizom\.org)\/[A-Za-z0-9._~/-]*$/,
+    "must be https://<id>.chromiumapp.org/… or https://<id>.extensions.allizom.org/…",
+  );
+
+/** The extension id in an extension's redirect address: the first part of its host. */
+export const extensionIdOf = (redirectUri: string): string =>
+  new URL(redirectUri).hostname.split(".")[0] ?? "";
+
+/** Where a desktop or phone app's sign-in, or the Binder Clipper's, sends the browser back to. */
+export const desktopRedirectUri = z.union([
+  loopbackRedirectUri,
+  appRedirectUri,
+  extensionRedirectUri,
+]);
 
 /**
  * The Scholarkit apps: Polemic (LaTeX), Cursive (Markdown pages), Binder (research binders) and
@@ -133,6 +154,8 @@ export const desktopAuthorizeRequest = z.object({
   state: z.string().min(16).max(200),
   /** The desktop app that asks (the sign-in page's client=…); Polemic when left out. */
   app: scholarkitApp.optional(),
+  /** The Binder Clipper in a browser asks (client=clipper; app is binder). */
+  extension: z.boolean().optional(),
 });
 export type DesktopAuthorizeRequest = z.infer<typeof desktopAuthorizeRequest>;
 
@@ -170,6 +193,8 @@ export const sessionInfo = z.object({
   deviceName: z.string().nullable(),
   /** The desktop app the session belongs to; null for browsers. */
   app: scholarkitApp.nullable(),
+  /** The session is the Binder Clipper's, in the browser deviceName names. */
+  extension: z.boolean().optional(),
   userAgent: z.string().nullable(),
   /** Where the session was created. */
   ipAddress: z.string().nullable(),
@@ -1909,6 +1934,8 @@ export const adminUserResponse = z.object({
       client: z.enum(["browser", "desktop"]),
       deviceName: z.string().nullable(),
       app: projectApp.nullable(),
+      /** The Binder Clipper's session, in the browser deviceName names. */
+      extension: z.boolean().optional(),
       userAgent: z.string().nullable(),
       createdAt: z.iso.datetime(),
       lastActiveAt: z.iso.datetime(),
@@ -2296,70 +2323,6 @@ export const adminBackupsResponse = z.object({
 });
 export type AdminBackupsResponse = z.infer<typeof adminBackupsResponse>;
 
-/**
- * A clip from the Binder browser extension (`apps/binder/clipper`): a web page
- * saved into a binder, with the highlights made on it. The extension hands this
- * to the Binder web app over window.postMessage; the app validates it with this
- * schema before it writes anything. It is not an HTTP payload.
- */
-
-/** The highlight categories, as Binder writes them in the highlights file. */
-export const clipCategory = z.enum([
-  "claim",
-  "definition",
-  "method",
-  "finding",
-  "quote",
-]);
-export type ClipCategory = z.infer<typeof clipCategory>;
-
-export const clipHighlight = z.object({
-  /** The highlight's id in the page, unique per page. */
-  id: z.string().min(1).max(16),
-  category: clipCategory,
-  /** The highlighted text, on one line. */
-  text: z.string().min(1).max(2000),
-});
-export type ClipHighlight = z.infer<typeof clipHighlight>;
-
-/** The largest page HTML a clip carries, in characters. */
-export const CLIP_MAX_HTML = 4_000_000;
-
-/** A web address a clip may carry: http or https, nothing else. */
-const clipUrl = z
-  .string()
-  .max(4096)
-  .refine((value) => {
-    try {
-      const url = new URL(value);
-      return url.protocol === "http:" || url.protocol === "https:";
-    } catch {
-      return false;
-    }
-  }, "Only web addresses can be clipped.");
-
-export const clipPayload = z.object({
-  /** "page" keeps the page's article; "selection" saves the chosen text as a highlight. */
-  kind: z.enum(["page", "selection"]),
-  /** The page's address, as the clipping tab ended up at it. */
-  url: clipUrl,
-  /** The page's title. */
-  title: z.string().max(300),
-  /** The page's byline, when it has one. */
-  author: z.string().max(300).optional(),
-  /** The page's HTML as the clipping tab had it; the app keeps the article it holds. */
-  html: z.string().max(CLIP_MAX_HTML).optional(),
-  /** The selected text, when kind is "selection". */
-  text: z.string().max(20_000).optional(),
-  /** The highlights made on the page so far, including the selection when kind is "selection". */
-  highlights: z.array(clipHighlight).max(500),
-  /** The binder (project) the clip goes to. */
-  binder: z.uuid(),
-  /** When the clip was made. */
-  at: z.iso.datetime().optional(),
-});
-export type ClipPayload = z.infer<typeof clipPayload>;
-
 export * from "./paths.js";
 
 // ---------- Lookups ----------
@@ -2433,6 +2396,147 @@ export type OpenAccessQuery = z.infer<typeof openAccessQuery>;
 /** Links to free PDFs, best first; empty when Unpaywall knows none or doesn't know the DOI. */
 export const openAccessResponse = z.object({ pdfs: z.array(z.string()) });
 export type OpenAccessResponse = z.infer<typeof openAccessResponse>;
+
+// ---------- The Binder Clipper ----------
+
+/**
+ * The Binder Clipper, Binder's browser extension (`apps/binder/clipper`), saves web pages, papers
+ * and the highlights made on them straight into a binder of the account, with a bearer token from
+ * the desktop sign-in (`extension: true`). Its routes are under /api/clipper/.
+ */
+
+/** The highlight categories, as Binder writes them in the highlights file. */
+export const clipCategory = z.enum([
+  "claim",
+  "definition",
+  "method",
+  "finding",
+  "quote",
+]);
+export type ClipCategory = z.infer<typeof clipCategory>;
+
+export const clipHighlight = z.object({
+  /** The highlight's id in the page, unique per page. */
+  id: z.string().regex(/^[A-Za-z0-9]{1,16}$/),
+  category: clipCategory,
+  /** The highlighted text, on one line. */
+  text: z.string().min(1).max(2000),
+});
+export type ClipHighlight = z.infer<typeof clipHighlight>;
+
+/** The largest kept page a clip carries, in characters. */
+export const CLIP_MAX_HTML = 4_000_000;
+/** The longest note a clip adds, in characters. */
+export const CLIP_MAX_NOTE = 20_000;
+
+/** A web address a clip may carry: http or https, nothing else. */
+export const clipUrl = z
+  .string()
+  .max(4096)
+  .refine((value) => {
+    try {
+      const url = new URL(value);
+      return url.protocol === "http:" || url.protocol === "https:";
+    } catch {
+      return false;
+    }
+  }, "Only web addresses can be clipped.");
+
+/** A binder's id: a project id (128 random bits, base64url). */
+export const binderId = z.string().regex(/^[A-Za-z0-9_-]{22}$/);
+
+/** The statuses a clip may start in. */
+export const clipStatus = z.enum(["inbox", "to-read"]);
+export type ClipStatus = z.infer<typeof clipStatus>;
+
+/**
+ * A clip's PDF: one the extension uploaded first (PUT /api/projects/:id/assets/:hash), or a link
+ * the server fetches, such as a free copy Unpaywall knows (GET /api/lookup/open-access).
+ */
+export const clipPdf = z.union([
+  z.object({ hash: assetHash, size: z.number().int().positive() }),
+  z.object({ url: clipUrl }),
+]);
+export type ClipPdf = z.infer<typeof clipPdf>;
+
+/** POST /api/clipper/clips: a page or a paper to save in a binder. */
+export const clipRequest = z.object({
+  binder: binderId,
+  /** The page's address, as the tab ended up at it. */
+  url: clipUrl,
+  /** The page's title. */
+  title: z.string().max(300),
+  /** The page's byline, when it has one. */
+  author: z.string().max(300).optional(),
+  /** A paper: its details, as GET /api/lookup/work found them or the page gave them. */
+  work: lookedUpWork.optional(),
+  /** The page's article, as Binder keeps a web page (apps/binder/docs/format.md). */
+  kept: z.string().max(CLIP_MAX_HTML).optional(),
+  pdf: clipPdf.optional(),
+  /** The highlights made on the page so far. */
+  highlights: z.array(clipHighlight).max(500),
+  /** Inbox when left out. */
+  status: clipStatus.optional(),
+  tags: z.array(z.string().trim().min(1).max(100)).max(20).optional(),
+  /** A note, in Markdown: the start of the item's notes. */
+  note: z.string().max(CLIP_MAX_NOTE).optional(),
+});
+export type ClipRequest = z.infer<typeof clipRequest>;
+
+/** POST /api/clipper/clips: where the clip went. */
+export const clipResponse = z.object({
+  binder: z.object({ id: z.string(), name: z.string() }),
+  item: z.object({ id: z.string(), path: z.string(), title: z.string() }),
+  /** False when the page or paper was in the binder already: the clip added to its item. */
+  added: z.boolean(),
+  /** How many highlights the clip added. */
+  highlights: z.number().int().nonnegative(),
+  /** The item's own file now: its PDF, its kept page, or none. */
+  file: z.enum(["pdf", "page"]).nullable(),
+  /** Bytes the clip stored. */
+  bytes: z.number().int().nonnegative(),
+  /** Why the PDF wasn't kept, when the clip asked for one. */
+  pdfProblem: z.string().optional(),
+});
+export type ClipResponse = z.infer<typeof clipResponse>;
+
+/** A binder the extension can save to. */
+export const clipperBinder = z.object({
+  id: z.string(),
+  name: z.string(),
+  /** Someone else's binder, shared with the caller to edit. */
+  shared: z.boolean(),
+});
+export type ClipperBinder = z.infer<typeof clipperBinder>;
+
+/** GET /api/clipper/binders: the binders the caller can add to, their own first, newest first. */
+export const clipperBindersResponse = z.object({ binders: z.array(clipperBinder) });
+export type ClipperBindersResponse = z.infer<typeof clipperBindersResponse>;
+
+/** GET /api/clipper/match?url=…&doi=…: which binders hold this page or paper already. */
+export const clipMatchQuery = z
+  .object({ url: clipUrl.optional(), doi: z.string().min(1).max(220).optional() })
+  .refine((query) => query.url || query.doi, "Send a url or a doi");
+export type ClipMatchQuery = z.infer<typeof clipMatchQuery>;
+
+export const clipMatch = z.object({
+  binder: z.object({ id: z.string(), name: z.string() }),
+  item: z.object({
+    id: z.string(),
+    path: z.string(),
+    title: z.string(),
+    /** Null for an item without a status. */
+    status: z.string().nullable(),
+    /** As YYYY-MM-DD, or empty. */
+    added: z.string(),
+  }),
+  /** Its highlights, in the order they were made. */
+  highlights: z.array(clipHighlight.extend({ id: z.string() })),
+});
+export type ClipMatch = z.infer<typeof clipMatch>;
+
+export const clipMatchResponse = z.object({ matches: z.array(clipMatch) });
+export type ClipMatchResponse = z.infer<typeof clipMatchResponse>;
 
 /**
  * GET /api/lookup/search?q=…: papers whose title or authors match the words, from OpenAlex. It
