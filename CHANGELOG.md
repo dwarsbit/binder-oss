@@ -3,6 +3,9 @@
 ## 0.20.0 (unreleased)
 
 - **Drawings**: an empty inbox, notes, reading list, topics and suggestions, and the start page with no binders yet, show a drawing in Binder's color, in light and dark mode.
+- **Right-click in text**: fields and the editor show our own menu, with Cut, Copy, Paste and Select all, in the browser and the desktop app. Shift+right-click shows your browser's menu, with its spelling suggestions.
+- **Block menu**: in notes, click the grip next to a block, or right-click it, to turn the block into another kind, add a block below, duplicate, copy, move it up or down, or delete it.
+- **Right-click menus**: right-click an item in a list or on the board to set its status, add it to a topic, add a tag, copy its citation, move it to another binder or delete it. Saved lists and topics in the sidebar have a menu too. A long press opens the menu on a touch screen.
 
 ## 0.19.0 (2026-12-13)
 

@@ -289,6 +289,8 @@ import { authorsOf, openEpub } from "@/lib/epub";
 import { clipHighlights, sameUrl, subscribeClips } from "@/lib/clipper";
 import type { ClipPayload } from "@scholarkit/contracts";
 import { t, tn } from "@scholarkit/i18n";
+import { openContextMenu, type MenuItem } from "@scholarkit/menu";
+import { copyCitation, isExportable } from "@/lib/export";
 
 /** Binder's first real step: this many sources in one binder (activation, for Insights). */
 const ACTIVATION_ITEMS = 5;
@@ -353,6 +355,13 @@ function deleteQuestion(item: Item, place: BinderStore["place"]): string {
 
 /** Whether the window is wide enough to show a list and an item side by side. */
 const wide = () => window.matchMedia("(min-width: 861px)").matches;
+
+/** Focuses an element once it shows, such as a field of an item that is opening. */
+function focusWhenShown(selector: string, tries = 20) {
+  const element = document.querySelector<HTMLElement>(selector);
+  if (element) element.focus();
+  else if (tries > 0) requestAnimationFrame(() => focusWhenShown(selector, tries - 1));
+}
 
 const messageOf = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
@@ -891,6 +900,118 @@ export default function App({
   };
 
   const setStatus = (path: string, status: Status) => changeItem(path, { status });
+
+  /** The right-click menu of a saved list or a topic in the sidebar. */
+  const viewMenu = (event: React.MouseEvent, target: View) => {
+    if (target.kind === "list") {
+      const name = target.name;
+      openContextMenu(event, [
+        { label: t("Open"), onSelect: () => showView(target) },
+        ...(readOnly
+          ? []
+          : ([
+              {
+                label: t("Rename…"),
+                onSelect: () => {
+                  showView(target);
+                  setRenamingList(true);
+                },
+              },
+              { label: t("Duplicate"), onSelect: () => duplicateList(name) },
+              "separator",
+              {
+                label: t("Delete list…"),
+                destructive: true,
+                onSelect: () => setDeletingList(name),
+              },
+            ] satisfies MenuItem[])),
+      ]);
+    } else if (target.kind === "topic") {
+      const name = target.name;
+      openContextMenu(event, [
+        { label: t("Open"), onSelect: () => showView(target) },
+        {
+          label: t("Ask about {topic}", { topic: name }),
+          onSelect: () => {
+            showView(target);
+            void chat.askAboutTopic(name, docked);
+          },
+        },
+        ...(readOnly
+          ? []
+          : ([
+              "separator",
+              {
+                label: t("Delete topic…"),
+                destructive: true,
+                onSelect: () => setDeletingTopic(name),
+              },
+            ] satisfies MenuItem[])),
+      ]);
+    }
+  };
+
+  /** An item's right-click menu, in a list or on the board. */
+  const itemMenu = (event: React.MouseEvent, item: Item) => {
+    const edit = !readOnly;
+    const toggleTopic = (name: string) =>
+      changeItem(item.path, {
+        topics: item.topics.includes(name)
+          ? item.topics.filter((other) => other !== name)
+          : [...item.topics, name],
+      });
+    const entries: MenuItem[] = [{ label: t("Open"), onSelect: () => open(item.path) }];
+    if (edit && !isOwnWriting(item.kind)) {
+      entries.push({
+        label: t("Status"),
+        items: STATUSES.map((status) => ({
+          label: status.label,
+          checked: (item.status ?? "inbox") === status.id,
+          onSelect: () => setStatus(item.path, status.id),
+        })),
+      });
+    }
+    if (edit && topicNames.length > 0) {
+      entries.push({
+        label: t("Topics"),
+        items: topicNames.map((name) => ({
+          label: name,
+          checked: item.topics.includes(name),
+          onSelect: () => toggleTopic(name),
+        })),
+      });
+    }
+    if (edit) {
+      entries.push({
+        label: t("Add a tag…"),
+        onSelect: () => {
+          open(item.path);
+          focusWhenShown(`[data-tag-input="${CSS.escape(item.path)}"]`);
+        },
+      });
+    }
+    if (isExportable(item)) {
+      entries.push("separator", {
+        label: t("Copy citation"),
+        onSelect: () => void copyCitation(item).catch(() => {}),
+      });
+    }
+    if (edit) {
+      entries.push("separator");
+      if (mover) {
+        entries.push({
+          label: t("Move to another binder…"),
+          onSelect: () => setMoving({ item }),
+        });
+      }
+      entries.push({
+        label: t("Delete…"),
+        destructive: true,
+        onSelect: () => setDeleting(item),
+      });
+    }
+    openContextMenu(event, entries);
+  };
 
   /** Adds an item, with its original file next to it. Gives its path. */
   const addItem = async (
@@ -3088,6 +3209,7 @@ export default function App({
         onQuestion={readOnly ? undefined : setQuestion}
         view={view}
         onView={showView}
+        onViewMenu={viewMenu}
         counts={counts}
         tags={tags}
         lists={lists.map((entry) => ({
@@ -3283,6 +3405,7 @@ export default function App({
                     <Board
                       items={shown}
                       onOpen={open}
+                      onMenu={itemMenu}
                       onStatus={readOnly ? undefined : setStatus}
                     />
                   ) : (
@@ -3302,6 +3425,7 @@ export default function App({
                     showStatus={view.kind !== "inbox" && view.kind !== "reading"}
                     empty={null}
                     onOpen={open}
+                    onMenu={itemMenu}
                     proposals={proposals}
                     reading={runs.state.running?.path ?? null}
                   />

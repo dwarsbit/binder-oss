@@ -14,6 +14,9 @@ import { READING } from "@/lib/items";
 import { KindIcon } from "./KindIcon";
 import { t } from "@scholarkit/i18n";
 
+/** Opens an item's right-click menu. */
+export type ItemMenu = (event: React.MouseEvent, item: Item) => void;
+
 function Row({
   item,
   selected,
@@ -21,6 +24,7 @@ function Row({
   proposal,
   reading,
   onOpen,
+  onMenu,
 }: {
   item: Item;
   selected: boolean;
@@ -30,6 +34,7 @@ function Row({
   /** The assistant is reading the item. */
   reading: boolean;
   onOpen: (path: string) => void;
+  onMenu?: ItemMenu;
 }) {
   return (
     <button
@@ -38,6 +43,7 @@ function Row({
       aria-current={selected ? "true" : undefined}
       data-path={item.path}
       onClick={() => onOpen(item.path)}
+      onContextMenu={onMenu ? (event) => onMenu(event, item) : undefined}
     >
       <KindIcon
         kind={item.kind}
@@ -87,6 +93,7 @@ export function ItemList({
   showStatus = false,
   empty,
   onOpen,
+  onMenu,
   proposals,
   reading = null,
 }: {
@@ -96,6 +103,8 @@ export function ItemList({
   showStatus?: boolean;
   empty: React.ReactNode;
   onOpen: (path: string) => void;
+  /** An item's right-click menu. */
+  onMenu?: ItemMenu;
   /** Items the assistant has a proposal for. */
   proposals?: Set<string>;
   /** The item the assistant is reading. */
@@ -116,6 +125,7 @@ export function ItemList({
             proposal={proposals?.has(item.path) ?? false}
             reading={item.path === reading}
             onOpen={onOpen}
+            onMenu={onMenu}
           />
         ))}
       </div>
@@ -148,6 +158,7 @@ export function ItemList({
                 proposal={proposals?.has(item.path) ?? false}
                 reading={item.path === reading}
                 onOpen={onOpen}
+                onMenu={onMenu}
               />
             ))}
           </section>
@@ -171,10 +182,12 @@ export function Board({
   items,
   onOpen,
   onStatus,
+  onMenu,
 }: {
   items: Item[];
   onOpen: (path: string) => void;
   onStatus?: (path: string, status: Status) => void;
+  onMenu?: ItemMenu;
 }) {
   const [drag, setDrag] = useState<{ path: string; over: Status | null } | null>(null);
 
@@ -221,6 +234,7 @@ export function Board({
                 data-dragging={drag?.path === item.path ? "true" : undefined}
                 onPointerDown={(event) => press(event, item)}
                 onClick={() => onOpen(item.path)}
+                onContextMenu={onMenu ? (event) => onMenu(event, item) : undefined}
               >
                 <span className="item-title">{item.title}</span>
                 <span className="item-meta">

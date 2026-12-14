@@ -9,6 +9,7 @@ import {
   suggestKey,
   type ReferenceType,
 } from "@scholarkit/editor/references/reference";
+import { referenceEntry } from "@scholarkit/editor/references/apa";
 import { isOwnWriting, type Item, type Kind } from "./binder";
 import { t } from "@scholarkit/i18n";
 
@@ -82,4 +83,39 @@ export function exportFileName(name: string, format: ExportFormat): string {
   const extension =
     EXPORT_FORMATS.find((entry) => entry.id === format)?.extension ?? "txt";
   return `${base}.${extension}`;
+}
+
+/** An item's entry in an APA reference list, as plain text and as HTML with its italics. */
+export function citationOf(item: Item): { text: string; html: string } | null {
+  const [ref] = exportReferences([item]);
+  if (!ref) return null;
+  const runs = referenceEntry(ref);
+  const escape = (value: string) =>
+    value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return {
+    text: runs.map((run) => run.text).join(""),
+    html: runs
+      .map((run) => (run.italic ? `<i>${escape(run.text)}</i>` : escape(run.text)))
+      .join(""),
+  };
+}
+
+/** Copies an item's reference, with its italics where the place pasted into keeps them. */
+export async function copyCitation(item: Item): Promise<void> {
+  const citation = citationOf(item);
+  if (!citation) return;
+  if (typeof ClipboardItem !== "undefined" && navigator.clipboard.write) {
+    try {
+      await navigator.clipboard.write([
+        new ClipboardItem({
+          "text/plain": new Blob([citation.text], { type: "text/plain" }),
+          "text/html": new Blob([citation.html], { type: "text/html" }),
+        }),
+      ]);
+      return;
+    } catch {
+      // Some browsers take plain text only.
+    }
+  }
+  await navigator.clipboard.writeText(citation.text);
 }

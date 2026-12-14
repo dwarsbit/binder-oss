@@ -8,6 +8,7 @@ import { startMonitoring } from "./lib/monitoring";
 import "./index.css";
 // Light, Dark or the system's, from Settings, before the first paint.
 import "./lib/theme";
+import { ContextMenuHost } from "@scholarkit/menu";
 
 // After a deploy, an open page can ask for a code file that only the other version has. Reload
 // once to get the version now served, instead of leaving part of the page blank. Not again
@@ -104,6 +105,9 @@ async function start() {
   if (import.meta.env.PROD) updater?.start();
 
   ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
-    <React.StrictMode>{app}</React.StrictMode>,
+    <React.StrictMode>
+      {app}
+      <ContextMenuHost />
+    </React.StrictMode>,
   );
 }

@@ -100,9 +100,12 @@ const RELATED_BUTTON =
 /** Tags as chips, with a field that adds one. */
 function Tags({
   tags,
+  path,
   onChange,
 }: {
   tags: string[];
+  /** The item's path, so the item's right-click menu can find its field. */
+  path?: string;
   /** Absent where the binder can't be changed: the chips alone. */
   onChange?: (tags: string[]) => void;
 }) {
@@ -146,6 +149,7 @@ function Tags({
         ))}
         <input
           className="prop-input w-28 flex-1"
+          data-tag-input={path}
           aria-label={t("Add a tag")}
           value={draft}
           placeholder={tags.length ? t("Add tag") : t("Add a tag")}
@@ -752,7 +756,11 @@ export function ItemView({ focusRef, focusEndRef, titleRef, ...props }: ItemView
             {props.readOnly ? (
               item.tags.length > 0 && <Tags tags={item.tags} />
             ) : (
-              <Tags tags={item.tags} onChange={(tags) => props.onChange({ tags })} />
+              <Tags
+                tags={item.tags}
+                path={item.path}
+                onChange={(tags) => props.onChange({ tags })}
+              />
             )}
             {item.added && (
               <>

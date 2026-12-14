@@ -23,6 +23,9 @@ import { viewKey, type View } from "@/lib/items";
 import { Mark } from "./Mark";
 import { t } from "@scholarkit/i18n";
 
+/** Opens the right-click menu of a sidebar row. */
+export type ViewMenu = (event: React.MouseEvent, view: View) => void;
+
 export interface SidebarProps {
   binderName: string;
   question: string;
@@ -30,6 +33,8 @@ export interface SidebarProps {
   onQuestion?: (question: string) => void;
   view: View;
   onView: (view: View) => void;
+  /** The right-click menu of a saved list or a topic. */
+  onViewMenu?: ViewMenu;
   counts: Record<"inbox" | "reading" | "notes", number>;
   tags: Array<{ tag: string; count: number }>;
   /** The saved lists, with how many items each shows. */
@@ -216,6 +221,7 @@ function NavRow({
   active = false,
   onClick,
   onPointerDown,
+  onContextMenu,
 }: {
   icon: React.ReactNode;
   label: string;
@@ -226,6 +232,7 @@ function NavRow({
   active?: boolean;
   onClick: () => void;
   onPointerDown?: (event: React.PointerEvent<HTMLButtonElement>) => void;
+  onContextMenu?: (event: React.MouseEvent) => void;
 }) {
   return (
     <button
@@ -233,6 +240,7 @@ function NavRow({
       aria-current={active ? "page" : undefined}
       onClick={onClick}
       onPointerDown={onPointerDown}
+      onContextMenu={onContextMenu}
       className={cn("row w-full gap-2 px-2 text-left", active && "row-active")}
     >
       <span className="flex-none text-muted-foreground [.row-active_&]:text-tint-foreground">
@@ -327,10 +335,12 @@ function Topics({
   onView,
   onNewTopic,
   onOrderTopics,
+  onMenu,
 }: {
   topics: Array<{ name: string; count: number; group: string }>;
   active: string;
   onView: (view: View) => void;
+  onMenu?: ViewMenu;
   onNewTopic?: (name: string) => void;
   onOrderTopics?: (names: string[]) => void;
 }) {
@@ -406,6 +416,11 @@ function Topics({
               count={topic.count}
               active={active === `topic:${topic.name}`}
               onClick={() => onView({ kind: "topic", name: topic.name })}
+              onContextMenu={
+                onMenu
+                  ? (event) => onMenu(event, { kind: "topic", name: topic.name })
+                  : undefined
+              }
               onPointerDown={
                 onOrderTopics && topics.length > 1
                   ? (event) => {
@@ -565,6 +580,12 @@ export function Sidebar(props: SidebarProps) {
               count={list.count}
               active={active === `list:${list.name}`}
               onClick={() => props.onView({ kind: "list", name: list.name })}
+              onContextMenu={
+                props.onViewMenu
+                  ? (event) =>
+                      props.onViewMenu?.(event, { kind: "list", name: list.name })
+                  : undefined
+              }
             />
           ))}
         </nav>
@@ -573,6 +594,7 @@ export function Sidebar(props: SidebarProps) {
           topics={props.topics}
           active={active}
           onView={props.onView}
+          onMenu={props.onViewMenu}
           onNewTopic={props.onNewTopic}
           onOrderTopics={props.onOrderTopics}
         />
