@@ -208,7 +208,7 @@ export function SuggestionsPage({
           ) : !sources ? (
             <div className="mt-10 flex">
               <EmptyState
-                icon={<Sparkles aria-hidden />}
+                illustration="magnifier"
                 title={t("Add papers with a DOI first")}
               />
             </div>

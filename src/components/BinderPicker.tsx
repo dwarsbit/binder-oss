@@ -21,6 +21,7 @@ import type { ServerProject } from "@/lib/server";
 import { ConfirmDialog } from "@scholarkit/editor/components/ConfirmDialog";
 import { Mark } from "./Mark";
 import { t } from "@scholarkit/i18n";
+import { Illustration } from "@scholarkit/illustrations";
 
 interface Recent {
   name: string;
@@ -219,9 +220,10 @@ export function BinderPicker({
               {t("Loading…")}
             </p>
           ) : recent.length === 0 ? (
-            <p className="px-1.5 py-1.5 text-sm text-muted-foreground">
-              {t("No binders yet")}
-            </p>
+            <div className="flex flex-col items-center gap-1 py-4 text-center">
+              <Illustration name="folder" width={120} />
+              <p className="text-sm text-muted-foreground">{t("No binders yet")}</p>
+            </div>
           ) : (
             <ul className="-mx-1 space-y-0.5">
               {recent.map((binder) => (

@@ -1,11 +1,8 @@
 import {
-  BookOpen,
   Eye,
-  Inbox,
   LayoutGrid,
   List,
   ListFilter,
-  NotebookPen,
   PanelLeft,
   Sparkles,
   Tag,
@@ -2635,22 +2632,20 @@ export default function App({
   };
 
   const title = viewTitle(view);
-  // A view with nothing in it: an icon, a few words and, in the inbox, the way to fill it.
+  // A view with nothing in it: a drawing, a few words and, in the inbox, the way to fill it.
+  // Inbox and Notes start empty, so they get a drawing; filters and tags keep their icon.
   const emptyView = (
     <EmptyState
-      icon={
-        view.kind === "inbox" ? (
-          <Inbox aria-hidden />
-        ) : view.kind === "reading" ? (
-          <BookOpen aria-hidden />
-        ) : view.kind === "notes" ? (
-          <NotebookPen aria-hidden />
-        ) : view.kind === "list" ? (
-          <ListFilter aria-hidden />
-        ) : (
-          <Tag aria-hidden />
-        )
+      illustration={
+        view.kind === "inbox"
+          ? "plant"
+          : view.kind === "reading"
+            ? "lamp"
+            : view.kind === "notes"
+              ? "pages"
+              : undefined
       }
+      icon={view.kind === "list" ? <ListFilter aria-hidden /> : <Tag aria-hidden />}
       title={
         view.kind === "inbox"
           ? t("Inbox is empty")

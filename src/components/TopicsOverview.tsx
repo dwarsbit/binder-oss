@@ -189,7 +189,7 @@ export function TopicsOverview({
       <div className="min-h-0 flex-1 overflow-auto p-4">
         {topics.length === 0 ? (
           <div className="flex h-full">
-            <EmptyState icon={<Layers aria-hidden />} title={t("No topics yet")} />
+            <EmptyState illustration="cards" title={t("No topics yet")} />
           </div>
         ) : (
           <>

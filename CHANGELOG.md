@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.20.0 (unreleased)
+
+- **Drawings**: an empty inbox, notes, reading list, topics and suggestions, and the start page with no binders yet, show a drawing in Binder's color, in light and dark mode.
+
 ## 0.19.0 (2026-12-13)
 
 - **New names**: Mumble, our transcription app, is now called Rapport, at rapport.scholarkit.app, and **Edit in Rapport** on an interview opens its recording there. Outline, our study planner, is now called Waypoint.
