@@ -144,12 +144,18 @@ const messageOf = (error: unknown) =>
 
 const origin = () => getJSON(LS.origin, DEFAULT_ORIGIN);
 
-/** A request to our API with the sign-in's token. A refused token signs the extension out. */
+/**
+ * A request to our API with the sign-in's token. A refused token signs the extension out.
+ * Never with cookies: a browser that is signed in to Scholarkit would send its session
+ * cookie too, and the API takes the cookie over the token and refuses it from an
+ * extension's origin ("Cross-origin request refused").
+ */
 async function api(path: string, init: RequestInit = {}): Promise<unknown> {
   const token = await getJSON<string | null>(LS.token, null);
   if (!token) throw new ApiError(401, t("Sign in first."));
   const response = await fetch(`${await origin()}${path}`, {
     ...init,
+    credentials: "omit",
     headers: {
       ...(typeof init.body === "string" ? { "content-type": "application/json" } : {}),
       ...init.headers,
@@ -233,6 +239,7 @@ async function signIn(create: boolean): Promise<ClipperState> {
     throw new ApiError(0, t("Signing in was cancelled."));
   const response = await fetch(`${server}/api/desktop/token`, {
     method: "POST",
+    credentials: "omit",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
       code,

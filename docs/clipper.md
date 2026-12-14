@@ -20,8 +20,12 @@ To try a version that isn't in the stores yet, build it from this
 repository and load it unpacked:
 
 ```bash
+pnpm --filter "@scholarkit/binder^..." build
 pnpm --filter @scholarkit/binder build:clipper
 ```
+
+The first line builds the workspace packages Binder uses, such as
+`@scholarkit/contracts`: the Clipper reads their built copies.
 
 The build writes two folders: `apps/binder/dist-clipper` for Chrome and
 Edge, and `apps/binder/dist-clipper-firefox` for Firefox.
