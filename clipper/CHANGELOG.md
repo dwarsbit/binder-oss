@@ -4,7 +4,11 @@ The Binder Clipper's own versions. It is released on its own, to the Chrome
 Web Store, Edge Add-ons and Firefox Add-ons; see
 [docs/releasing.md](../docs/releasing.md#the-binder-clipper).
 
-## 1.0.0 (unreleased)
+## 1.0.1 (unreleased)
+
+- **Firefox**: the Clipper is for Firefox on the computer only. It can't sign in in Firefox for Android, so it's no longer offered there.
+
+## 1.0.0 (2026-12-14)
 
 - **Sign in with Scholarkit**: the Clipper uses your Scholarkit account, with one Allow click, and appears under signed-in devices on your account page.
 - **Save without Binder open**: pages and papers go straight to the binder you pick, with a status, tags and a note.

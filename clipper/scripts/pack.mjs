@@ -87,7 +87,8 @@ writeFileSync(
             required: ["websiteContent", "authenticationInfo"],
           },
         },
-        gecko_android: { strict_min_version: "142.0" },
+        // No gecko_android: Firefox for Android has no identity API, so the Clipper
+        // can't sign in there, and declaring it makes Firefox Add-ons list it for Android.
       },
     },
     null,
