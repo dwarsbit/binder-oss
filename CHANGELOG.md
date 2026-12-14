@@ -1,8 +1,11 @@
 # Changelog
 
-## 0.20.0 (2026-12-14)
+## 0.21.0 (unreleased)
 
 - **Binder Clipper**: the browser extension saves straight to your binder through your account, so Binder no longer needs a tab open to receive what it saves. The Clipper now has versions of its own, in [its changelog](clipper/CHANGELOG.md).
+
+## 0.20.0 (2026-12-14)
+
 - **Drawings**: an empty inbox, notes, reading list, topics and suggestions, and the start page with no binders yet, show a drawing in Binder's color, in light and dark mode.
 - **Right-click in text**: fields and the editor show our own menu, with Cut, Copy, Paste and Select all, in the browser and the desktop app. Shift+right-click shows your browser's menu, with its spelling suggestions.
 - **Block menu**: in notes, click the grip next to a block, or right-click it, to turn the block into another kind, add a block below, duplicate, copy, move it up or down, or delete it.
