@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.20.0 (unreleased)
+## 0.20.0 (2026-12-14)
 
 - **Drawings**: an empty inbox, notes, reading list, topics and suggestions, and the start page with no binders yet, show a drawing in Binder's color, in light and dark mode.
 - **Right-click in text**: fields and the editor show our own menu, with Cut, Copy, Paste and Select all, in the browser and the desktop app. Shift+right-click shows your browser's menu, with its spelling suggestions.
