@@ -8,7 +8,7 @@ texts. Public copy speaks as "we" (CONTENT.md).
 ## Name and category
 
 - Name: **Binder Clipper** (the same in every language)
-- Category: Productivity (Chrome, Edge), Productivity / Education (Firefox)
+- Category: Productivity (Chrome, Edge), Bookmarks (Firefox, which has no Productivity or Education)
 - Website: https://scholarkit.app/binder
 - Support: https://scholarkit.app/contact
 - Privacy policy: https://scholarkit.app/privacy#binder-clipper
@@ -165,8 +165,9 @@ from the built popup, over a real journal page. At least one per store.
 
 The extension is built with Vite from TypeScript. Source: the attached
 source archive, or https://github.com/dwarsbit/binder-oss (the folder
-`clipper`). To build: Node 26 and pnpm 12, then `pnpm install` and
-`pnpm build:clipper` at the archive's root; the add-on is in
-`dist-clipper-firefox`. The `Function` constructor in `background.js`
+`clipper`). To build: Node 26 and pnpm 12. At the archive's root, run
+`pnpm install`, then `pnpm --filter "@scholarkit/binder^..." build` (the
+workspace packages the Clipper imports), then `pnpm build:clipper`; the
+add-on is in `dist-clipper-firefox`. The `Function` constructor in `background.js`
 comes from zod, which checks whether it may compile validators and falls
 back when the extension's CSP doesn't allow it.
