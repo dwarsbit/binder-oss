@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.22.0 (unreleased)
+## 0.22.0 (2026-12-15)
 
 - **Argument maps**: type `/argument` in notes on an item or a topic to map an argument: a conclusion, the reasons for it, objections and replies, as boxes with arrows. Switch to **Standard form** to read it as numbered premises and conclusions. The map is written in your notes as an `argdown` block, which Cursive reads too. **Show full size** opens a map over the whole window, with room to work on a large one.
 - **Map argument**: select a passage in the reader and click **Map argument** to start a map in the notes next to it, its conclusion linked to the passage. To link a claim to its words, click **Link source**, select them in the text and click **Link to (3)**. A claim's source opens the reader there.
