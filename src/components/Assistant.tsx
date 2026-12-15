@@ -9,10 +9,12 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { ArgumentForm } from "@scholarkit/editor/components/ArgumentMap";
 import {
   BookOpenText,
   FileSearch,
   Lightbulb,
+  Network,
   NotebookPen,
   Search,
   Sparkles,
@@ -256,6 +258,42 @@ function CardView({
               {
                 label: t("Save as note"),
                 icon: "notebook-pen",
+                primary: true,
+                onClick: () => void chat.accept(card),
+              },
+            ]}
+          />
+        </div>
+      );
+    case "argument":
+      return (
+        <div className="assistant-card" data-state={state}>
+          <div className="assistant-card-head">
+            <Network className="size-3.5" aria-hidden />
+            <span className="assistant-card-title">
+              {card.title || t("Argument map")}
+            </span>
+          </div>
+          <div className="assistant-card-body assistant-argument">
+            <ArgumentForm source={card.argdown} untitled />
+            <p className="assistant-muted">
+              {card.linked === card.stated
+                ? t("Each claim links to its words in the source.")
+                : t("{linked} of {stated} claims link to their words in the source.", {
+                    linked: card.linked,
+                    stated: card.stated,
+                  })}
+            </p>
+          </div>
+          <Foot
+            state={state}
+            note={card.note}
+            done={t("Kept in the notes.")}
+            actions={[
+              { label: t("Discard"), onClick: () => chat.dismiss(card) },
+              {
+                label: t("Keep in notes"),
+                icon: "check",
                 primary: true,
                 onClick: () => void chat.accept(card),
               },

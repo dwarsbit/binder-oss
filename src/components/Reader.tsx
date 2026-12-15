@@ -10,6 +10,8 @@ import {
   ListTree,
   ScanText,
   Search,
+  Link2,
+  Network,
   Sparkles,
   TextQuote,
   Trash2,
@@ -260,7 +262,8 @@ function PdfSource(props: SourceProps) {
 
   /** Draws a page: the picture, its text to select, and the marks. */
   const draw = useRef<(n: number) => void>(() => {});
-  useEffect(() => {
+  // Before the effects below, so a new scale draws with the new scale.
+  useLayoutEffect(() => {
     draw.current = (n: number) => {
       const shell = shells.current[n - 1];
       if (!doc || !shell) return;
@@ -1280,6 +1283,12 @@ export interface ReaderProps {
     left: number;
     top: number;
   }) => void;
+  /** Maps the argument in a selection, in the notes next to the source. */
+  onMapArgument?: (selection: { text: string; page: number | null }) => void;
+  /** A claim of an argument map waits for its source: its number, as "(3)". */
+  linking?: string | null;
+  /** Makes a selection the source of the claim that waits for one. */
+  onLink?: (selection: { text: string; page: number | null }) => void;
 }
 
 /** A source to read and highlight, with the highlights and notes next to it. */
@@ -1834,6 +1843,19 @@ export function Reader(props: ReaderProps) {
           style={{ left: menu.x, top: menu.y }}
           onPointerDown={(event) => event.preventDefault()}
         >
+          {props.linking && props.onLink && !props.readOnly && (
+            <button
+              type="button"
+              className="highlight-link"
+              onClick={() => {
+                props.onLink?.({ text: menu.text, page: menu.page });
+                setMenu(null);
+              }}
+            >
+              <Link2 className="size-3 text-tint" aria-hidden />
+              {t("Link to {label}", { label: props.linking })}
+            </button>
+          )}
           {transcript && !props.readOnly && props.onHighlightTopics && (
             <button
               type="button"
@@ -1876,6 +1898,19 @@ export function Reader(props: ReaderProps) {
             >
               <Sparkles className="size-3 text-tint" aria-hidden />
               {t("Ask")}
+            </button>
+          )}
+          {props.onMapArgument && !props.readOnly && !props.linking && (
+            <button
+              type="button"
+              className="highlight-map"
+              onClick={() => {
+                props.onMapArgument?.({ text: menu.text, page: menu.page });
+                setMenu(null);
+              }}
+            >
+              <Network className="size-3 text-tint" aria-hidden />
+              {t("Map argument")}
             </button>
           )}
         </div>

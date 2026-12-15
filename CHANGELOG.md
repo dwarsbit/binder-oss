@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.22.0 (unreleased)
+
+- **Argument maps**: type `/argument` in notes on an item or a topic to map an argument: a conclusion, the reasons for it, objections and replies, as boxes with arrows. Switch to **Standard form** to read it as numbered premises and conclusions. The map is written in your notes as an `argdown` block, which Cursive reads too. **Show full size** opens a map over the whole window, with room to work on a large one.
+- **Map argument**: select a passage in the reader and click **Map argument** to start a map in the notes next to it, its conclusion linked to the passage. To link a claim to its words, click **Link source**, select them in the text and click **Link to (3)**. A claim's source opens the reader there.
+- **Draft and check argument maps**: with the assistant set up, **Map argument** asks it to draft the map. It proposes the claims, each linked to the words it comes from, and marks premises the text leaves out as unstated; you keep the map in your notes or discard it. A claim whose words it can't find in the source gets no link. **Check** on a map asks the assistant for remarks. It never changes a map.
+- **Highlights in PDFs**: when the reader gets narrower or wider, for example when you open the assistant, or when you zoom, the page is drawn again at its new size and highlights stay on their words. Before, they stayed where the words had been.
+
 ## 0.21.0 (2026-12-15)
 
 - **Binder Clipper**: the browser extension saves straight to your binder through your account, so Binder no longer needs a tab open to receive what it saves. The Clipper now has versions of its own, in [its changelog](clipper/CHANGELOG.md).

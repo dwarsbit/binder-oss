@@ -98,6 +98,8 @@ import {
 } from "@scholarkit/editor/lib/paths";
 import { dragWindow, openExternal } from "@scholarkit/editor/lib/platform";
 import { WorkspaceProvider, type Workspace } from "@scholarkit/editor/lib/workspace";
+import { newMap, writeArgdown } from "@scholarkit/argdown";
+import { passageSource, placeLabel } from "./lib/arguments";
 import { ReferencesProvider } from "@scholarkit/editor/references/context";
 import {
   foundWork,
@@ -114,7 +116,6 @@ import {
   type ZoteroLibrary,
 } from "@scholarkit/editor/references/zotero";
 import {
-  authorsShort,
   BINDER_FILE,
   extensionOf,
   FORMAT,
@@ -182,8 +183,6 @@ import {
   highlightsPathOf,
   newHighlightId,
   placeHref,
-  hasPlace,
-  placeMark,
   placeOfHref,
   readHighlights,
   retargetFileLinks,
@@ -386,6 +385,10 @@ const systemReadsAll =
   typeof navigator !== "undefined" && /Mac|Windows/.test(navigator.userAgent);
 const stemOf = (path: string) => baseName(path).replace(/\.[^.]*$/, "");
 
+/** An argument map's source as a link to a passage: the link's address, or null. */
+const argumentHref = (source: string) =>
+  /^\[[^\]]*\]\(([^)\s]+)\)$/.exec(source)?.[1] ?? null;
+
 export default function App({
   store: given,
   onSwitchBinder,
@@ -521,6 +524,11 @@ export default function App({
   const focusEditorEnd = useRef<(() => void) | null>(null);
   const titleInput = useRef<HTMLTextAreaElement>(null);
   // The source being read, and where in it.
+  /** A claim of an argument map waits for its source, to be selected in the text. */
+  const [linking, setLinking] = useState<{
+    label: string;
+    resolve: (source: string | null) => void;
+  } | null>(null);
   const [reading, setReading] = useState<{ path: string; target: ReaderTarget } | null>(
     null,
   );
@@ -1391,18 +1399,25 @@ export default function App({
     const href = hrefAt(target);
     if (href === null) return;
     if (target.closest?.("a[href]") && !window.getSelection()?.isCollapsed) return;
-    const place = placeOfHref(parentOf(from), href);
-    if (!place || !(isReadable(place.file) || isTranscriptPath(place.file))) return;
-    const owner = items.find((entry) => entry.file === place.file);
-    if (!owner) return;
+    if (!openPlace(from, href)) return;
     event.preventDefault();
     event.stopPropagation();
+  };
+
+  /** Opens the place in a source that a link in the notes at `from` names; false when it names none. */
+  const openPlace = (from: string, href: string) => {
+    const place = placeOfHref(parentOf(from), href);
+    if (!place || !(isReadable(place.file) || isTranscriptPath(place.file)))
+      return false;
+    const owner = items.find((entry) => entry.file === place.file);
+    if (!owner) return false;
     readSource(owner.path, {
       page: place.page,
       highlight: place.highlight,
       find: null,
       passage: place.text ?? null,
     });
+    return true;
   };
 
   /** Changes the highlights of an item. */
@@ -1428,15 +1443,30 @@ export default function App({
     );
   };
 
+  /**
+   * Maps the argument in a passage: a new map at the end of the notes next to the
+   * source, its conclusion linked to the passage, open to type in.
+   */
+  const mapArgument = (entry: Item, passage: { text: string; page: number | null }) => {
+    const editor = notesEditor.current;
+    if (!editor) return;
+    const map = newMap();
+    if (map.root) map.root.source = passageSource(entry, passage);
+    const end = editor.state.doc.content.size;
+    editor
+      .chain()
+      .insertContentAt(editor.isEmpty ? { from: 0, to: end } : end, {
+        type: "codeBlock",
+        attrs: { language: "argdown" },
+        content: [{ type: "text", text: writeArgdown(map) }],
+      })
+      .scrollIntoView()
+      .run();
+  };
+
   /** A highlight as a quote in notes, with a link back to its place. */
   const quoteOf = (entry: Item, highlight: Highlight, from = parentOf(entry.path)) => {
-    const label =
-      [authorsShort(entry.authors) || entry.title, entry.year]
-        .filter(Boolean)
-        .join(" ") +
-      (hasPlace(highlight.page, unitOf(entry.file))
-        ? `, ${placeMark(unitOf(entry.file), highlight.page)}`
-        : "");
+    const label = placeLabel(entry, highlight.page);
     const href = placeHref(from, {
       file: entry.file ?? "",
       page: highlight.page,
@@ -1633,6 +1663,17 @@ export default function App({
       openItem: () => readingItem ?? item,
       readOnly: () => locked.current,
       applyProperties: (path, changes) => applyProperties(path, changes),
+      addArgumentMap: (path, argdown) => {
+        const source = fresh.current?.pages[path];
+        if (source === undefined) throw new Error(t("The item is gone."));
+        const page = readPage(source);
+        const block = `\`\`\`argdown\n${argdown}\n\`\`\`\n`;
+        const markdown = page.markdown.trim()
+          ? `${page.markdown.trimEnd()}\n\n${block}`
+          : block;
+        writeSource(path, writePage({ ...page, markdown }));
+        setOpened((n) => n + 1);
+      },
       saveNote: async (title, markdown) => {
         const path = await addItem({ title, kind: "note", markdown });
         if (!path) throw new Error(t("The note couldn't be saved."));
@@ -2333,9 +2374,12 @@ export default function App({
     isTranscriptPath(file)
       ? Boolean(project && file in project.pages)
       : isReadable(file) && fileSet.has(file);
-  const latest = useRef({ open, addNote, addAttachments, offerNew });
+  // Whether an assistant is set up to draft and check argument maps.
+  const canAssist = !readOnly && modelFor(assistant) !== null;
+  const docked = assistant.layout === "docked";
+  const latest = useRef({ open, addNote, addAttachments, offerNew, openPlace });
   useEffect(() => {
-    latest.current = { open, addNote, addAttachments, offerNew };
+    latest.current = { open, addNote, addAttachments, offerNew, openPlace };
   });
   const workspace = useMemo<Workspace>(
     () => ({
@@ -2353,8 +2397,49 @@ export default function App({
           .catch((error: unknown) => setProblem(messageOf(error))),
       addFiles: (added) => latest.current.addAttachments(added),
       canAddFiles: true,
+      // Argument maps in notes: a passage link opens the source there; Check asks the assistant.
+      arguments: {
+        openSource: (source) => {
+          const href = argumentHref(source);
+          if (href && selected) latest.current.openPlace(selected, href);
+        },
+        check: canAssist
+          ? (argdown) => void chat.checkArgument(argdown, docked)
+          : undefined,
+      },
     }),
-    [pageList, index, selected, fileSet, filesVersion, store],
+    [pageList, index, selected, fileSet, filesVersion, store, canAssist, chat, docked],
+  );
+  // The notes next to a source: a claim's source is picked in the text, and opens there.
+  const readingPath = reading?.path ?? null;
+  const readerWorkspace = useMemo<Workspace>(
+    () =>
+      readingPath === null
+        ? workspace
+        : {
+            ...workspace,
+            arguments: {
+              ...workspace.arguments,
+              openSource: (source) => {
+                const href = argumentHref(source);
+                if (href) latest.current.openPlace(readingPath, href);
+              },
+              pickSource: ({ label, signal }) =>
+                new Promise<string | null>((resolve) => {
+                  const done = (source: string | null) => {
+                    setLinking(null);
+                    resolve(source);
+                  };
+                  signal.addEventListener("abort", () => done(null), { once: true });
+                  setLinking({ label, resolve: done });
+                }),
+              pickHint: (label) =>
+                t("Select the words in the text, then click Link to {label}.", {
+                  label,
+                }),
+            },
+          },
+    [workspace, readingPath],
   );
   // Search: the binder as entries, in an index kept in memory.
   const searchFilters = useMemo<SearchFilterOptions>(
@@ -2852,7 +2937,6 @@ export default function App({
     </div>
   );
 
-  const docked = assistant.layout === "docked";
   const assistantProps: AssistantProps = {
     chat,
     openItem: readingItem ?? item,
@@ -2943,6 +3027,13 @@ export default function App({
           { left: selected.left, top: selected.top },
         );
       }}
+      linking={linking?.label ?? null}
+      onLink={(selected) => linking?.resolve(passageSource(readingItem, selected))}
+      onMapArgument={(selected) =>
+        canAssist
+          ? void chat.mapArgument({ path: readingItem.path, ...selected }, docked)
+          : mapArgument(readingItem, selected)
+      }
       onBack={() => setReading(null)}
       backLabel={t("Back to the item")}
       notes={
@@ -2950,20 +3041,22 @@ export default function App({
           className="reader-notes-page"
           onClickCapture={(event) => followPlace(event, readingItem.path)}
         >
-          <Editor
-            key={`${readingItem.path}:${opened}`}
-            markdown={readingItem.markdown}
-            readOnly={Boolean(readOnly)}
-            editorRef={notesEditor}
-            onChange={(change) => {
-              const latestSource = fresh.current?.pages[readingItem.path];
-              if (latestSource === undefined) return;
-              writeSource(
-                readingItem.path,
-                writePage({ ...readPage(latestSource), markdown: change.markdown }),
-              );
-            }}
-          />
+          <WorkspaceProvider value={readerWorkspace}>
+            <Editor
+              key={`${readingItem.path}:${opened}`}
+              markdown={readingItem.markdown}
+              readOnly={Boolean(readOnly)}
+              editorRef={notesEditor}
+              onChange={(change) => {
+                const latestSource = fresh.current?.pages[readingItem.path];
+                if (latestSource === undefined) return;
+                writeSource(
+                  readingItem.path,
+                  writePage({ ...readPage(latestSource), markdown: change.markdown }),
+                );
+              }}
+            />
+          </WorkspaceProvider>
         </div>
       }
     />

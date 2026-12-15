@@ -206,6 +206,27 @@ binders to cite from in **Settings**, in **Sources**, under **Your binders**.
 Give items tags in the **Tags** field, and find every item with a tag in
 the sidebar.
 
+## Map an argument
+
+Select a passage in the reader and click **Map argument** to map the
+argument in it, in the notes next to the source: the conclusion, the
+reasons for it, objections and replies, as boxes with arrows. Type `/` and
+**Argument map** to start one anywhere in your notes.
+
+- Select a box and add a **Reason** or an **Objection** under it, or
+  press Tab and Shift+Tab. Drag a box onto another to move it.
+- **Link source** links a claim to its words: select them in the text and
+  click **Link to (3)**. The source on a box opens the reader there.
+- **Unstated** marks a premise the text needs but doesn't say. It shows
+  dashed.
+- **Standard form** shows the map as numbered premises over a line, with
+  the conclusion under it, then the objections and replies.
+
+With the assistant set up, **Map argument** asks it to draft the map. It
+links each claim to the words it comes from, checked against the source,
+and you keep the map in your notes or discard it. **Check** asks it for
+remarks on a map. The assistant never changes a map: you do.
+
 ## Gather by topic
 
 Topics are the themes of your research question, such as **Recall** or

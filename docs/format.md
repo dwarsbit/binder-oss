@@ -498,6 +498,38 @@ source, as a Markdown link to the file with the page after `#page=`:
   at the page when the highlight is gone.
 - Other apps open the file; most PDF readers go to the page.
 
+## Argument maps
+
+An argument map in your notes, on an item or a topic, is a code block
+with the language `argdown`: a small part of
+[Argdown](https://argdown.org), which other tools read too. Cursive
+writes the same block. Adding one doesn't change the binder's version.
+
+````markdown
+```argdown
+# Why silencing is wrong
+
+[Never silence]: We should never silence an opinion. [On Liberty, ch. 2](On%20Liberty.epub#chapter=2&text=never%20silence)
+  <+ [May be true]: The silenced opinion may be true.
+    <- [Public authority]: Forbidding error is like any act of authority.
+      <- [Survived challenge]: Acting on an opinion is not forbidding its challenge.
+  <+ [Possible truth]: Losing a possible truth is a wrong. #unstated
+```
+````
+
+- `# ` starts the map's title, on the first line.
+- Each claim is a line `[Title]: text`. The title names the claim; Binder
+  makes it from the first words of the text.
+- The first claim is the conclusion. A claim indented two spaces under
+  another speaks to it: `<+` is a reason for it, `<-` an objection to
+  it. An objection to an objection is a reply.
+- A Markdown link at the end of a claim is its place in the source, as
+  in [A link to a page](#a-link-to-a-page), with the passage after
+  `text=`. A citation such as `[@mill1859, ch. 2]` is one too.
+- `#unstated` marks a premise the text leaves out. Binder draws it dashed,
+  as "Not in the text".
+- Lines Binder doesn't know, such as other Argdown, are kept as they are.
+
 ## What the assistant wrote
 
 What the assistant writes about an item is kept next to it, in a Markdown

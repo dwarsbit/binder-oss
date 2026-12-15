@@ -48,6 +48,8 @@ export interface ChatHost extends BinderHost {
   /** Saves a new note; resolves with its path. */
   saveNote(title: string, markdown: string): Promise<string | null>;
   keepHighlights(path: string, highlights: Array<Omit<Highlight, "id">>): void;
+  /** Adds an argument map to the end of an item's notes. */
+  addArgumentMap(path: string, argdown: string): void;
   /** Adds the topics a card proposes to its items and highlights. */
   applyTopics(entries: TopicProposal[]): void;
   addPaper(paper: FoundPaper): Promise<void>;
@@ -232,6 +234,24 @@ export class BinderChat {
     this.conversation.stop();
   }
 
+  /** Asks for an argument map of a selection in the reader: Map argument, with an assistant. */
+  async mapArgument(selection: Selection, docked: boolean) {
+    if (this.conversation.working) return;
+    this.show(docked);
+    this.set({ selection });
+    await this.ask(t("Map the argument in this passage."));
+  }
+
+  /** Asks for remarks on an argument map: its Check button. */
+  async checkArgument(argdown: string, docked: boolean) {
+    if (this.conversation.working) return;
+    this.show(docked);
+    this.notes.push(
+      `The map to check, in Argdown:\n\n\`\`\`argdown\n${argdown}\n\`\`\``,
+    );
+    await this.ask(t("Check this argument map."));
+  }
+
   /** Asks what the sources say on a topic: the Ask button on its page. */
   async askAboutTopic(topic: string, docked: boolean) {
     if (this.conversation.working) return;
@@ -321,6 +341,12 @@ export class BinderChat {
         case "highlights":
           host.keepHighlights(card.path, card.highlights);
           this.notes.push(`The user kept the highlights of card ${card.id}.`);
+          break;
+        case "argument":
+          host.addArgumentMap(card.path, card.argdown);
+          this.notes.push(
+            `The user kept the argument map of card ${card.id} in the item's notes.`,
+          );
           break;
         case "topics":
           host.applyTopics(card.entries);

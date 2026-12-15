@@ -169,6 +169,49 @@ describe("Binder's tools", () => {
     });
   });
 
+  it("propose an argument map, linking only the claims whose words are in the source", async () => {
+    const kit = binderKit(host(), newNumbering());
+    const { result, attachment } = await run(kit, "propose_argument_map", {
+      path: ROOFS.path,
+      title: "Do green roofs cool?",
+      claims: [
+        { id: "c", text: "Green roofs cool buildings in summer." },
+        {
+          id: "r1",
+          parent: "c",
+          relation: "reason",
+          text: "Green roofs stay far cooler than bitumen.",
+          quote:
+            "stayed between 25 and 30 degrees cooler than a conventional bitumen roof",
+        },
+        {
+          id: "o1",
+          parent: "c",
+          relation: "objection",
+          text: "Without water they stop cooling.",
+          quote: "the roofs lost all of their cooling at once",
+        },
+        {
+          id: "u",
+          parent: "c",
+          text: "A cooler roof makes a cooler building.",
+          unstated: true,
+        },
+      ],
+    });
+    expect(result).toContain("1 of 3 stated claims link to the source");
+    expect(attachment).toMatchObject({ type: "argument", linked: 1, stated: 3 });
+    const argdown = (attachment as { argdown: string }).argdown;
+    expect(argdown).toContain("# Do green roofs cool?");
+    expect(argdown).toContain(
+      "[Santamouris 2014, p. 1](Green%20roofs.pdf#page=1&text=",
+    );
+    expect(argdown).toContain(
+      "<- [Without water they stop]: Without water they stop cooling.\n",
+    );
+    expect(argdown).toContain("A cooler roof makes a cooler building. #unstated");
+  });
+
   it("read a topic, and propose topics for highlights and items", async () => {
     const marks: Highlight[] = [
       {

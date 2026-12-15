@@ -26,6 +26,8 @@ import { CATEGORIES, placeMark, type Category, type Highlight } from "../highlig
 import { itemOfReference } from "../items";
 import { topicName } from "../topics";
 import { isPaged, isReadable } from "../text";
+import { draftMap, passageSource, type DraftClaim } from "../arguments";
+import { writeArgdown } from "@scholarkit/argdown";
 import { findQuote, PassageIndex, passagesOf, type Passage } from "./passages";
 
 /**
@@ -100,6 +102,17 @@ export type BinderCard = { state?: CardState; note?: string | null } & (
   | { type: "pdf"; id: number; path: string; title: string; doi: string }
   | { type: "reading"; id: number; paths: string[]; titles: string[] }
   | { type: "topics"; id: number; entries: TopicProposal[] }
+  | {
+      type: "argument";
+      id: number;
+      path: string;
+      title: string;
+      /** The map, in Argdown, as it goes into the item's notes. */
+      argdown: string;
+      /** How many stated claims link to their words in the source, of how many. */
+      linked: number;
+      stated: number;
+    }
 );
 
 /** What the tools reach in the binder. */
@@ -657,6 +670,112 @@ export function binderKit(host: BinderHost, numbers: Numbering): Toolkit<BinderC
         t("Proposed highlights in “{title}”", { title: titleOf(args) }),
     },
     {
+      name: "propose_argument_map",
+      description:
+        "Proposes an argument map of a passage in an item's source, as a card the user keeps in the item's notes or discards: the conclusion, the reasons for it, objections to them and replies. Use it when the user asks to map an argument. Give each stated claim the words it comes from, copied exactly: they are checked, and a claim whose words aren't in the source gets no link. Add premises the argument needs but the text doesn't state, marked unstated. Never change a map the user made; to comment on one, answer in words.",
+      parameters: objectOf(
+        {
+          path: str("The item's path."),
+          title: str(
+            "The map's title: the question the argument answers, in a few words.",
+          ),
+          claims: {
+            type: "array",
+            description: "The claims. Exactly one, the conclusion, has no parent.",
+            items: {
+              type: "object",
+              properties: {
+                id: str('A short id, such as "c", "r1", "o1".'),
+                parent: str(
+                  "The id of the claim it speaks to. Leave out for the conclusion.",
+                ),
+                relation: {
+                  type: "string",
+                  enum: ["reason", "objection"],
+                  description:
+                    "reason: it supports its parent. objection: it speaks against it; an objection to an objection is a reply.",
+                },
+                text: str("The claim in one plain sentence, in the user's language."),
+                quote: str("The words it comes from, copied exactly, 5 to 40 words."),
+                passage: int(
+                  "The passage's number, from search_sources or read_source.",
+                ),
+                unstated: {
+                  type: "boolean",
+                  description: "A premise the text leaves out. It has no quote.",
+                },
+              },
+              required: ["id", "text"],
+            },
+          },
+        },
+        ["path", "claims"],
+      ),
+      kind: "propose",
+      run: async (args) => {
+        const item = itemAt(args);
+        const all = await passagesOfItem(item);
+        const asked = Array.isArray(args.claims)
+          ? (args.claims as Array<Record<string, unknown>>)
+          : [];
+        const claims: DraftClaim[] = [];
+        let stated = 0;
+        let linked = 0;
+        for (const entry of asked) {
+          const text = typeof entry.text === "string" ? entry.text.trim() : "";
+          const id = typeof entry.id === "string" ? entry.id.trim() : "";
+          if (!text || !id || claims.some((claim) => claim.id === id)) continue;
+          const unstated = entry.unstated === true;
+          const quote = typeof entry.quote === "string" ? entry.quote.trim() : "";
+          let source: string | null = null;
+          if (!unstated) {
+            stated++;
+            const found =
+              all && quote
+                ? findQuote(all, quote, numberArg(entry, "passage") ?? undefined)
+                : null;
+            if (found) {
+              source = passageSource(item, { text: quote, page: found.page });
+              linked++;
+            }
+          }
+          claims.push({
+            id,
+            parent:
+              typeof entry.parent === "string" && entry.parent.trim()
+                ? entry.parent.trim()
+                : null,
+            relation: entry.relation === "objection" ? "objection" : "reason",
+            text,
+            unstated,
+            source,
+          });
+        }
+        const map = draftMap(stringArg(args, "title") ?? "", claims);
+        if (!map) return "The map has no claims.";
+        const id = card();
+        const missed = stated - linked;
+        return {
+          result:
+            `Proposed as card ${id}. ${linked} of ${stated} stated claims link to the source.` +
+            (missed
+              ? ` ${missed} have no link: their words aren't in the source word for word.`
+              : ""),
+          attachment: {
+            type: "argument",
+            id,
+            path: item.path,
+            title: map.title,
+            argdown: writeArgdown(map),
+            linked,
+            stated,
+          },
+        };
+      },
+      describe: (args) =>
+        t("Proposed an argument map of “{title}”", { title: titleOf(args) }),
+    },
+    {
       name: "list_topics",
       description:
         "Lists the binder's topics, the themes of the research question: each with what it covers and how many sources and highlights are on it.",
@@ -987,7 +1106,8 @@ How you work:
 - Answer from the user's sources. Find passages with search_sources or read_source, then check each quote with the quote tool before you use it, and cite it as [n] right after the statement it backs, with the number the tool gave. Never make up a number, and never cite a quote the tool didn't check.
 - When the sources don't say something, say so. Don't fill in from what you know elsewhere, unless the user asks; then say that it isn't from their sources.
 - Topics are the themes of the research question. For a question about a topic, read it with read_topic first and answer from its highlights; search the sources for more when they don't cover it.
-- You change nothing yourself. Properties, notes, highlights, topics, papers, free PDFs and background reading are cards the user accepts. Propose them when they help, and say in one sentence what the card does.${papers ? "\n- To find new papers use find_papers; to fill an item's properties, look_up_work then propose_properties." : ""}
+- You change nothing yourself. Properties, notes, highlights, topics, papers, free PDFs, background reading and argument maps are cards the user accepts. Propose them when they help, and say in one sentence what the card does.
+- To map an argument, read the passage, then propose_argument_map. When the user asks you to check a map, answer with remarks only: a premise that doesn't support its conclusion, a missing premise, an objection the text answers. Don't propose a new map unless they ask.${papers ? "\n- To find new papers use find_papers; to fill an item's properties, look_up_work then propose_properties." : ""}
 - Item paths come from list_items. Some items are kept away from you; they don't show.
 - Write plainly, in short sentences, in the user's language. Keep answers short: a few sentences or a short list.`;
 }
