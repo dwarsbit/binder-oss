@@ -1,4 +1,6 @@
 import {
+  CalendarPlus,
+  CalendarRange,
   ArrowLeft,
   Check,
   Layers,
@@ -62,6 +64,8 @@ import { htmlPages, isEpub, isPaged, isPdf, matchesIn } from "@/lib/text";
 import { keptArticle } from "@/lib/webpage";
 import { formatTime, isTranscriptPath, readTranscript } from "@/lib/transcript";
 import { TopicChip, TopicField, TopicPicker } from "./TopicPicker";
+import { EventDialog, type EventChanges } from "./EventDialog";
+import { dateText, parseDate } from "@/lib/dates";
 import { t } from "@scholarkit/i18n";
 
 /** Where the reader goes: a page, a highlight, a passage, or a text to find. */
@@ -1149,7 +1153,17 @@ function HighlightCard({
   topics,
   onTopics,
   onOpenTopic,
+  event,
+  onOpenName,
 }: {
+  /** What the event box needs; absent where the highlight can't change. */
+  event?: {
+    people: string[];
+    places: string[];
+    citation: string;
+    onSave: (changes: EventChanges) => void;
+  };
+  onOpenName?: (kind: "person" | "place", name: string) => void;
   highlight: Highlight;
   unit: Unit;
   onOpen: () => void;
@@ -1165,6 +1179,8 @@ function HighlightCard({
   /** The highlight shows with its category, and nothing changes it. */
   readOnly?: boolean;
 }) {
+  const [eventAnchor, setEventAnchor] = useState<HTMLElement | null>(null);
+  const dated = parseDate(highlight.date);
   return (
     <li
       className={cn("highlight-card", `card-${highlight.category}`)}
@@ -1196,6 +1212,19 @@ function HighlightCard({
         <span className="flex-1" />
         {!readOnly && (
           <>
+            {event && (
+              <button
+                type="button"
+                className="card-button"
+                aria-label={highlight.date ? t("Edit event") : t("Put on the timeline")}
+                title={highlight.date ? t("Edit event") : t("Put on the timeline")}
+                onClick={(click) =>
+                  setEventAnchor(eventAnchor ? null : click.currentTarget)
+                }
+              >
+                <CalendarPlus className="size-3.5" aria-hidden />
+              </button>
+            )}
             <button
               type="button"
               className="card-button"
@@ -1217,6 +1246,18 @@ function HighlightCard({
           </>
         )}
       </div>
+      {dated && (
+        <div className="flex items-center gap-1 pt-0.5 pl-4 text-2xs text-muted-foreground">
+          <CalendarRange
+            className="size-3 flex-none text-tint-foreground"
+            aria-hidden
+          />
+          <span className="font-medium text-foreground tabular-nums">
+            {dateText(dated)}
+          </span>
+          {highlight.event && <span className="truncate">· {highlight.event}</span>}
+        </div>
+      )}
       <button type="button" className="highlight-text" onClick={onOpen}>
         {highlight.text}
       </button>
@@ -1228,6 +1269,40 @@ function HighlightCard({
         onChange={readOnly ? undefined : onTopics}
         onOpen={onOpenTopic}
       />
+      {((highlight.people?.length ?? 0) > 0 || (highlight.places?.length ?? 0) > 0) && (
+        <div className="flex flex-wrap items-center gap-1 pt-1 pl-4">
+          {(highlight.people ?? []).map((name) => (
+            <TopicChip
+              key={`p:${name}`}
+              kind="person"
+              small
+              name={name}
+              onOpen={onOpenName ? () => onOpenName("person", name) : undefined}
+            />
+          ))}
+          {(highlight.places ?? []).map((name) => (
+            <TopicChip
+              key={`l:${name}`}
+              kind="place"
+              small
+              name={name}
+              onOpen={onOpenName ? () => onOpenName("place", name) : undefined}
+            />
+          ))}
+        </div>
+      )}
+      {eventAnchor && event && (
+        <EventDialog
+          anchor={eventAnchor}
+          highlight={highlight}
+          citation={event.citation}
+          people={event.people}
+          places={event.places}
+          topics={topics}
+          onSave={event.onSave}
+          onClose={() => setEventAnchor(null)}
+        />
+      )}
     </li>
   );
 }
@@ -1251,6 +1326,14 @@ export interface ReaderProps {
   /** Puts a highlight on these topics. */
   onHighlightTopics?: (id: string, topics: string[]) => void;
   onOpenTopic?: (topic: string) => void;
+  /** Every person and place in the binder, for the event box. */
+  people?: string[];
+  places?: string[];
+  /** Where a highlight is, as the timeline cites it: “Bakker 2011, p. 7”. */
+  citation?: (highlight: Highlight) => string;
+  /** Puts a highlight on the timeline, or changes it there. */
+  onHighlightEvent?: (id: string, changes: EventChanges) => void;
+  onOpenName?: (kind: "person" | "place", name: string) => void;
   onRemoveHighlight: (id: string) => void;
   /** A highlight as a quote with a link back, for the notes. */
   quoteOf: (highlight: Highlight) => { html: string; text: string };
@@ -1777,6 +1860,18 @@ export function Reader(props: ReaderProps) {
                         : undefined
                     }
                     onOpenTopic={props.onOpenTopic}
+                    event={
+                      props.onHighlightEvent && !props.readOnly
+                        ? {
+                            people: props.people ?? [],
+                            places: props.places ?? [],
+                            citation: props.citation?.(h) ?? "",
+                            onSave: (changes) =>
+                              props.onHighlightEvent?.(h.id, changes),
+                          }
+                        : undefined
+                    }
+                    onOpenName={props.onOpenName}
                   />
                 ))}
               </ul>

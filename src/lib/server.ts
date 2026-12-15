@@ -1,7 +1,9 @@
 import type { ItemMover } from "@/components/MoveDialog";
 import { invoke } from "@tauri-apps/api/core";
 import type {
+  LookedUpPlace,
   OpenAccessResponse,
+  PlaceLookupResponse,
   RelatedQuery,
   RelatedResponse,
   SuggestionsRequest,
@@ -15,7 +17,7 @@ import {
 } from "@scholarkit/editor/lib/account";
 import { toBase64 } from "@scholarkit/editor/lib/project-doc";
 import type { MeaningResults, SearchQuery, SearchResults } from "@scholarkit/search";
-import { t } from "@scholarkit/i18n";
+import { currentLanguage, t } from "@scholarkit/i18n";
 import type { OpenAlexKeyStore } from "./store";
 
 export {
@@ -111,6 +113,21 @@ export class BinderServer extends AccountServer {
       if (error instanceof ServerError && error.status === 404) return [];
       throw error;
     }
+  }
+
+  /**
+   * Places of this name and where they are, in the interface's language.
+   * The server asks Wikidata, then the World Historical Gazetteer.
+   */
+  async findPlaces(name: string): Promise<LookedUpPlace[]> {
+    const lang = currentLanguage().slice(0, 2);
+    const answer = await this.call<PlaceLookupResponse>(
+      "GET",
+      `/api/lookup/place?q=${encodeURIComponent(name.trim())}&lang=${
+        ["nl", "de", "fr", "es"].includes(lang) ? lang : "en"
+      }`,
+    );
+    return answer.places;
   }
 
   /**

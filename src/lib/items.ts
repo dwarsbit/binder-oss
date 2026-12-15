@@ -23,7 +23,12 @@ export type View =
   | { kind: "tag"; tag: string }
   | { kind: "topic"; name: string }
   | { kind: "topics" }
-  | { kind: "suggestions" };
+  | { kind: "suggestions" }
+  | { kind: "timeline" }
+  | { kind: "people" }
+  | { kind: "places" }
+  | { kind: "person"; name: string }
+  | { kind: "place"; name: string };
 
 /** The statuses on the reading list, in the order of its board's columns. */
 export const READING: Status[] = ["to-read", "reading", "processed", "set-aside"];
@@ -33,16 +38,19 @@ export const viewKey = (view: View) =>
     ? `tag:${view.tag}`
     : view.kind === "list"
       ? `list:${view.name}`
-      : view.kind === "topic"
-        ? `topic:${view.name}`
+      : view.kind === "topic" || view.kind === "person" || view.kind === "place"
+        ? `${view.kind}:${view.name}`
         : view.kind;
 
 export function viewOfKey(key: string | null): View {
   if (key?.startsWith("tag:")) return { kind: "tag", tag: key.slice(4) };
   if (key?.startsWith("list:")) return { kind: "list", name: key.slice(5) };
   if (key?.startsWith("topic:")) return { kind: "topic", name: key.slice(6) };
+  if (key?.startsWith("person:")) return { kind: "person", name: key.slice(7) };
+  if (key?.startsWith("place:")) return { kind: "place", name: key.slice(6) };
   if (key === "reading" || key === "notes" || key === "topics" || key === "suggestions")
     return { kind: key };
+  if (key === "timeline" || key === "people" || key === "places") return { kind: key };
   return { kind: "inbox" };
 }
 
@@ -57,9 +65,13 @@ export const viewTitle = (view: View) =>
           ? t("Topics")
           : view.kind === "suggestions"
             ? t("Suggestions")
-            : view.kind === "list" || view.kind === "topic"
-              ? view.name
-              : view.tag;
+            : view.kind === "timeline" ||
+                view.kind === "people" ||
+                view.kind === "places"
+              ? t("Timeline")
+              : view.kind === "tag"
+                ? view.tag
+                : view.name;
 
 /** Whether an item shows in a view. A saved list's filters come from `lists`. */
 export function inView(item: Item, view: View, lists: SavedList[] = []): boolean {
@@ -83,6 +95,11 @@ export function inView(item: Item, view: View, lists: SavedList[] = []): boolean
     case "topic":
     case "topics":
     case "suggestions":
+    case "timeline":
+    case "people":
+    case "places":
+    case "person":
+    case "place":
       return false;
   }
 }

@@ -1,4 +1,5 @@
 import {
+  CalendarRange,
   FolderOpen,
   Inbox,
   Layers,
@@ -539,6 +540,18 @@ export function Sidebar(props: SidebarProps) {
             count={props.counts.notes}
             active={active === "notes"}
             onClick={() => props.onView({ kind: "notes" })}
+          />
+          <NavRow
+            icon={<CalendarRange className={ICON} aria-hidden />}
+            label={t("Timeline")}
+            active={
+              active === "timeline" ||
+              active === "people" ||
+              active === "places" ||
+              active.startsWith("person:") ||
+              active.startsWith("place:")
+            }
+            onClick={() => props.onView({ kind: "timeline" })}
           />
           <NavRow
             icon={<Search className={ICON} aria-hidden />}

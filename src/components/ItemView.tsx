@@ -30,6 +30,7 @@ import {
   type Kind,
   type Status,
 } from "@/lib/binder";
+import { dateText, parseDate, readTypedDate } from "@/lib/dates";
 import { READING } from "@/lib/items";
 import { KindIcon } from "./KindIcon";
 import { StatusDot } from "./StatusDot";
@@ -378,6 +379,10 @@ export interface ItemViewProps {
   /** Every topic in the binder, for the item's own. */
   topics: string[];
   onOpenTopic: (topic: string) => void;
+  /** Every person and place in the binder; absent until it has some, and the fields stay hidden. */
+  people?: string[];
+  places?: string[];
+  onOpenName?: (kind: "person" | "place", name: string) => void;
   /** What the assistant wrote about the item, between its details and the notes. */
   assistant?: React.ReactNode;
   backlinks: Backlink[];
@@ -753,6 +758,58 @@ export function ItemView({ focusRef, focusEndRef, titleRef, ...props }: ItemView
                 </dd>
               </>
             )}
+            {(item.people.length > 0 || (!props.readOnly && props.people)) && (
+              <>
+                <dt>{t("People")}</dt>
+                <dd>
+                  <TopicField
+                    kind="person"
+                    chosen={item.people}
+                    topics={props.people ?? []}
+                    onChange={
+                      props.readOnly
+                        ? undefined
+                        : (people) => props.onChange({ people })
+                    }
+                    onOpen={
+                      props.onOpenName && ((name) => props.onOpenName!("person", name))
+                    }
+                  />
+                </dd>
+              </>
+            )}
+            {(item.places.length > 0 || (!props.readOnly && props.places)) && (
+              <>
+                <dt>{t("Places")}</dt>
+                <dd>
+                  <TopicField
+                    kind="place"
+                    chosen={item.places}
+                    topics={props.places ?? []}
+                    onChange={
+                      props.readOnly
+                        ? undefined
+                        : (places) => props.onChange({ places })
+                    }
+                    onOpen={
+                      props.onOpenName && ((name) => props.onOpenName!("place", name))
+                    }
+                  />
+                </dd>
+              </>
+            )}
+            {(item.dated || (!props.readOnly && (props.people || props.places))) && (
+              <>
+                <dt>{t("Dated")}</dt>
+                <dd>
+                  <DatedField
+                    value={item.dated}
+                    readOnly={Boolean(props.readOnly)}
+                    onChange={(dated) => props.onChange({ dated })}
+                  />
+                </dd>
+              </>
+            )}
             {props.readOnly ? (
               item.tags.length > 0 && <Tags tags={item.tags} />
             ) : (
@@ -824,5 +881,52 @@ export function ItemView({ focusRef, focusEndRef, titleRef, ...props }: ItemView
         )
       )}
     </div>
+  );
+}
+
+/** When the item itself was written, such as a letter: typed as the source gives it, kept as EDTF. */
+function DatedField({
+  value,
+  readOnly,
+  onChange,
+}: {
+  value: string;
+  readOnly: boolean;
+  onChange: (dated: string) => void;
+}) {
+  const shown = () => {
+    const date = parseDate(value);
+    return date ? dateText(date) : value;
+  };
+  const [draft, setDraft] = useState(shown);
+  const [seen, setSeen] = useState(value);
+  if (seen !== value) {
+    setSeen(value);
+    setDraft(shown());
+  }
+  if (readOnly) return <span className="tabular-nums">{shown()}</span>;
+  const read = draft.trim() ? readTypedDate(draft) : "";
+  return (
+    <input
+      className={cn(
+        "h-6 min-w-0 flex-1 rounded-[5px] bg-transparent px-1 -mx-1 tabular-nums outline-none hover:bg-muted focus:bg-muted placeholder:text-muted-foreground",
+        read === null && "text-destructive",
+      )}
+      aria-label={t("Dated")}
+      title={t(
+        "When the source itself was written, such as a letter: it puts it on the timeline.",
+      )}
+      placeholder={t("When it was written, if it matters")}
+      value={draft}
+      maxLength={80}
+      onChange={(event) => setDraft(event.target.value)}
+      onBlur={() => {
+        if (read !== null && read !== value) onChange(read);
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") event.currentTarget.blur();
+        if (event.key === "Escape") setDraft(shown());
+      }}
+    />
   );
 }

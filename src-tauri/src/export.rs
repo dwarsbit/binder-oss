@@ -3,8 +3,8 @@ use base64::Engine;
 use tauri_plugin_dialog::DialogExt;
 
 /// The extensions an export may be saved with: references, a topic as Markdown,
-/// and coded interviews as a REFI-QDA project or codebook.
-const EXTENSIONS: [&str; 6] = ["bib", "ris", "json", "md", "qdpx", "qdc"];
+/// coded interviews as a REFI-QDA project or codebook, and the timeline as CSV.
+const EXTENSIONS: [&str; 7] = ["bib", "ris", "json", "md", "qdpx", "qdc", "csv"];
 
 /// Saves exported references, a topic or coded interviews where the reader picks,
 /// in the system's save dialog. The page names the file and gives its text, or

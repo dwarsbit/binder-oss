@@ -16,7 +16,7 @@ import { highlightsPathOf, readHighlights } from "./highlights";
  */
 
 /** The newest version of the format this Binder reads and writes. */
-export const FORMAT = 4;
+export const FORMAT = 5;
 /**
  * The version a binder keeps until it gets its first topic: Binder 0.9
  * and older read it, and can't read the highlights of version 2.
@@ -28,6 +28,8 @@ export const TOPICS_FORMAT = 2;
 export const PICTURE_TEXT_FORMAT = 3;
 /** The version that brought interviews, with their transcripts next to them. */
 export const INTERVIEWS_FORMAT = 4;
+/** The version that brought people, places and dates: the timeline. */
+export const TIMELINE_FORMAT = 5;
 /** The file that makes a folder a binder and holds its research question. */
 export const BINDER_FILE = "binder.md";
 /** The folder new items are written to. */
@@ -114,6 +116,12 @@ export interface Item {
   topics: string[];
   /** The topics its highlights are on, each once; empty for items read alone. */
   highlightTopics: string[];
+  /** The people the item is about as a whole. */
+  people: string[];
+  /** The places the item is about as a whole. */
+  places: string[];
+  /** When the item itself was written or made, as an EDTF date; empty when not given. */
+  dated: string;
   /** The date it was added, `YYYY-MM-DD`. */
   added: string;
   /** Who added it, in a shared binder: their name. Empty otherwise. */
@@ -134,6 +142,7 @@ const KEYS = [
   "status",
   "recorded",
   "speakers",
+  "dated",
   "authors",
   "year",
   "published-in",
@@ -152,13 +161,22 @@ const KEYS = [
   "zotero-version",
   "tags",
   "topics",
+  "people",
+  "places",
   "added",
   "added-by",
   "assistant",
 ] as const;
 type Key = (typeof KEYS)[number];
 
-const LIST_KEYS = new Set<Key>(["authors", "speakers", "tags", "topics"]);
+const LIST_KEYS = new Set<Key>([
+  "authors",
+  "speakers",
+  "tags",
+  "topics",
+  "people",
+  "places",
+]);
 
 const text = (properties: Property[], key: string): string => {
   const found = properties.find((p) => p.kind !== "raw" && p.key === key);
@@ -215,6 +233,9 @@ export function readItem(path: string, source: string): Item {
     tags: list(properties, "tags"),
     topics: list(properties, "topics"),
     highlightTopics: [],
+    people: list(properties, "people"),
+    places: list(properties, "places"),
+    dated: text(properties, "dated"),
     added: text(properties, "added"),
     addedBy: text(properties, "added-by"),
     recorded: text(properties, "recorded"),
@@ -439,8 +460,14 @@ export const isCompanionPath = (path: string) =>
 
 /** Whether a file is a topic: `kind: topic` in its front matter. */
 export function isTopicSource(source: string): boolean {
+  return indexKind(source) === "topic";
+}
+
+/** What a file in the binder's index is: a topic, a person or a place; null for an item. */
+export function indexKind(source: string): "topic" | "person" | "place" | null {
   const properties = parseProperties(readPage(source).properties);
-  return text(properties, "kind").toLowerCase() === "topic";
+  const kind = text(properties, "kind").toLowerCase();
+  return kind === "topic" || kind === "person" || kind === "place" ? kind : null;
 }
 
 /** The topics of a highlights file's highlights, each once. */
@@ -448,12 +475,15 @@ function topicsInHighlights(source: string | undefined): string[] {
   return [...new Set(readHighlights(source).highlights.flatMap((h) => h.topics ?? []))];
 }
 
-/** Every item of a binder: every Markdown file but `binder.md`, topics and the files next to items. */
+/**
+ * Every item of a binder: every Markdown file but `binder.md`, topics, people, places and
+ * the files next to items.
+ */
 export function itemsOf(project: Project): Item[] {
   return Object.entries(project.pages)
     .filter(
       ([path, source]) =>
-        path !== BINDER_FILE && !isCompanionPath(path) && !isTopicSource(source),
+        path !== BINDER_FILE && !isCompanionPath(path) && indexKind(source) === null,
     )
     .map(([path, source]) => {
       const item = readItem(path, source);

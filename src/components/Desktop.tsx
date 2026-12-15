@@ -180,6 +180,7 @@ async function openSession(
     session.appStore = {
       ...store,
       openAccessPdfs: (doi) => server.openAccessPdfs(doi),
+      findPlaces: (name) => server.findPlaces(name),
       searchPapers: (q) => server.searchPapers(q),
       related: (query) => server.related(query),
       suggestions: (request) => server.suggestions(request),

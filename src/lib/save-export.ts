@@ -33,6 +33,12 @@ export const MARKDOWN: TextFileKind = {
   mediaType: "text/markdown;charset=utf-8",
 };
 
+export const CSV: TextFileKind = {
+  label: "CSV",
+  extension: "csv",
+  mediaType: "text/csv;charset=utf-8",
+};
+
 /** Saves text as a file, as `saveExport` does. The desktop app saves only the extensions it knows. */
 export async function saveTextFile(
   name: string,

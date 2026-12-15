@@ -271,6 +271,7 @@ export function serverStore(
       };
     },
     openAccessPdfs: (doi) => server.openAccessPdfs(doi),
+    findPlaces: (name) => server.findPlaces(name),
     searchServer: (query) => server.searchBinder(id, query),
     searchMeaning: (query) => server.searchBinderMeaning(id, query),
     recognizeOnServer: (path, hash) => server.recognize(id, path, hash),

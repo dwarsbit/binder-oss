@@ -48,6 +48,22 @@ import { clampWidth, Sidebar } from "@/components/Sidebar";
 import { FilterBar, ListName } from "@/components/FilterBar";
 import { TopicPage } from "@/components/TopicPage";
 import { TopicsOverview } from "@/components/TopicsOverview";
+import { TimelinePage, type EntryActions } from "@/components/TimelinePage";
+import { EntityPage } from "@/components/EntityPage";
+import type { EventChanges } from "@/components/EventDialog";
+import {
+  entitiesIn,
+  entityContents,
+  entityFiles,
+  entityPathFor,
+  entityWrites,
+  FOLDER,
+  mergedEntityFile,
+  writeEntityFile,
+  type EntityChanges,
+  type EntityKind,
+} from "@/lib/people";
+import { timelineCsv, timelineEntries, type TimelineEntry } from "@/lib/timeline";
 import {
   topicContents,
   topicFiles,
@@ -66,7 +82,7 @@ import {
   writeTopicFile,
   writeTopicOrder,
 } from "@/lib/topics";
-import { MARKDOWN, saveTextFile } from "@/lib/save-export";
+import { CSV, MARKDOWN, saveTextFile } from "@/lib/save-export";
 import {
   freeListName,
   inList,
@@ -116,6 +132,7 @@ import {
   type ZoteroLibrary,
 } from "@scholarkit/editor/references/zotero";
 import {
+  authorsShort,
   BINDER_FILE,
   extensionOf,
   FORMAT,
@@ -136,6 +153,7 @@ import {
   today,
   TOPICS_FORMAT,
   INTERVIEWS_FORMAT,
+  TIMELINE_FORMAT,
   writeBinderAssistant,
   writeBinderFormat,
   writeBinderInfo,
@@ -182,7 +200,9 @@ import {
 import {
   highlightsPathOf,
   newHighlightId,
+  hasPlace,
   placeHref,
+  placeMark,
   placeOfHref,
   readHighlights,
   retargetFileLinks,
@@ -513,6 +533,11 @@ export default function App({
   const [renamingList, setRenamingList] = useState(false);
   /** The topic waiting on a yes before it goes. */
   const [deletingTopic, setDeletingTopic] = useState<string | null>(null);
+  const [deletingEntity, setDeletingEntity] = useState<{
+    kind: EntityKind;
+    name: string;
+  } | null>(null);
+  const entityEditor = useRef<TiptapEditor | null>(null);
   const topicEditor = useRef<TiptapEditor | null>(null);
   /** The source a topic page opens at: a count in the overview. */
   const [topicFocus, setTopicFocus] = useState<string | null>(null);
@@ -650,6 +675,29 @@ export default function App({
     view.kind === "topic"
       ? (topics.find((entry) => entry.name === view.name) ?? null)
       : null;
+  const timelinePeople = useMemo(
+    () => (project ? entitiesIn(project, items, "person") : []),
+    [project, items],
+  );
+  const places = useMemo(
+    () => (project ? entitiesIn(project, items, "place") : []),
+    [project, items],
+  );
+  const peopleNames = useMemo(
+    () => timelinePeople.map((entry) => entry.name),
+    [timelinePeople],
+  );
+  const placeNames = useMemo(() => places.map((entry) => entry.name), [places]);
+  const timeline = useMemo(
+    () => (project ? timelineEntries(project, items) : []),
+    [project, items],
+  );
+  const entity =
+    view.kind === "person"
+      ? (timelinePeople.find((entry) => entry.name === view.name) ?? null)
+      : view.kind === "place"
+        ? (places.find((entry) => entry.name === view.name) ?? null)
+        : null;
   const source = project && selected ? (project.pages[selected] ?? null) : null;
   const item = useMemo(
     () => (selected && source !== null ? readItem(selected, source) : null),
@@ -666,7 +714,12 @@ export default function App({
       setView({ kind: "inbox" });
       saveView("inbox");
     }
-  }, [project, view, list, topic]);
+    // A person or place that is gone makes way for the timeline.
+    if (project && (view.kind === "person" || view.kind === "place") && !entity) {
+      setView({ kind: "timeline" });
+      saveView("timeline");
+    }
+  }, [project, view, list, topic, entity]);
 
   // Links name the open item by its title as it was when it was opened.
   useEffect(() => {
@@ -882,6 +935,12 @@ export default function App({
   /** Changes an item's properties. An item that leaves the open list makes way for the next. */
   const changeItem = (path: string, changes: ItemChanges) => {
     if (Array.isArray(changes.topics) && changes.topics.length) markTopicsFormat();
+    if (
+      (Array.isArray(changes.people) && changes.people.length) ||
+      (Array.isArray(changes.places) && changes.places.length) ||
+      (typeof changes.dated === "string" && changes.dated)
+    )
+      markFormat(TIMELINE_FORMAT);
     const latest = fresh.current;
     const current = latest?.pages[path];
     if (current === undefined) return;
@@ -2175,6 +2234,159 @@ export default function App({
     if (view.kind === "topic" && view.name === name) showView({ kind: "inbox" });
   };
 
+  /** Writes a person's or place's file, with its folder in the binder. */
+  const writeEntity = (kind: EntityKind, name: string, changes: EntityChanges) => {
+    if (!fresh.current) return;
+    markFormat(TIMELINE_FORMAT);
+    const current = fresh.current;
+    const folder = FOLDER[kind];
+    const path =
+      entityFiles(current, kind).find((file) => file.name === name)?.path ??
+      entityPathFor(kind, name);
+    const next = writeEntityFile(kind, current.pages[path], changes);
+    if (current.pages[path] === next) return;
+    commit({
+      ...current,
+      folders: current.folders.includes(folder)
+        ? current.folders
+        : [...current.folders, folder],
+      pages: { ...current.pages, [path]: next },
+    });
+    void persist(store.writePage(path, next));
+  };
+
+  const namesOf = (kind: EntityKind) => (kind === "person" ? peopleNames : placeNames);
+
+  /** Makes a person or place and opens their page; one by that name opens as it is. */
+  const newEntity = (kind: EntityKind, wanted: string) => {
+    const name = topicName(wanted);
+    if (!name) return;
+    const there = namesOf(kind).find(
+      (other) => other.toLowerCase() === name.toLowerCase(),
+    );
+    if (!there) writeEntity(kind, name, {});
+    showView({ kind, name: there ?? name });
+  };
+
+  /**
+   * Gives a person or place another name, or merges them into another
+   * (`merge`): their file, and every item and highlight that names them.
+   */
+  const renameEntity = (
+    kind: EntityKind,
+    from: string,
+    wanted: string,
+    merge = false,
+  ) => {
+    const to = topicName(wanted);
+    if (!to || to === from) return;
+    const taken = namesOf(kind).find(
+      (other) => other !== from && other.toLowerCase() === to.toLowerCase(),
+    );
+    if (taken && !merge)
+      throw new Error(
+        kind === "person"
+          ? t(
+              "Another person has this name. To make them one, use Same as… in the menu.",
+            )
+          : t(
+              "Another place has this name. To make them one, use Same as… in the menu.",
+            ),
+      );
+    const current = fresh.current;
+    if (!current) return;
+    markFormat(TIMELINE_FORMAT);
+    let next = fresh.current ?? current;
+    for (const [path, text] of entityWrites(next, itemsOf(next), kind, from, to)) {
+      next = { ...next, pages: { ...next.pages, [path]: text } };
+      void persist(store.writePage(path, text));
+    }
+    const files = entityFiles(next, kind);
+    const file = files.find((entry) => entry.name === from);
+    if (merge) {
+      const into = files.find((entry) => entry.name === to);
+      const path = into?.path ?? entityPathFor(kind, to);
+      const text = mergedEntityFile(
+        kind,
+        next.pages[path],
+        to,
+        file ? next.pages[file.path] : undefined,
+        from,
+      );
+      next = { ...next, pages: { ...next.pages, [path]: text } };
+      void persist(store.writePage(path, text));
+      if (file) {
+        next = removeFrom(next, file.path);
+        void persist(store.remove(file.path));
+      }
+      commit(next);
+    } else if (file) {
+      const moved = join(parentOf(file.path), `${to}.md`);
+      next = renameIn(next, file.path, moved);
+      void persist(store.rename(file.path, moved));
+      commit(next);
+      relink(next, current.pages, file.path, moved);
+    } else commit(next);
+    setView({ kind, name: to });
+    saveView(viewKey({ kind, name: to }));
+  };
+
+  /** Takes a person or place off every item and highlight; their file goes to the trash. */
+  const deleteEntity = (kind: EntityKind, name: string) => {
+    const current = fresh.current;
+    if (!current) return;
+    let next = current;
+    for (const [path, text] of entityWrites(current, items, kind, name, null)) {
+      next = { ...next, pages: { ...next.pages, [path]: text } };
+      void persist(store.writePage(path, text));
+    }
+    const file = entityFiles(current, kind).find((entry) => entry.name === name);
+    if (file) {
+      next = removeFrom(next, file.path);
+      void persist(store.remove(file.path));
+    }
+    commit(next);
+    showView({ kind: kind === "person" ? "people" : "places" });
+  };
+
+  /** Puts a highlight on the timeline, corrects it there, or takes it off. */
+  const changeEvent = (itemPath: string, id: string, changes: EventChanges) => {
+    if (changes.date || changes.people.length || changes.places.length)
+      markFormat(TIMELINE_FORMAT);
+    if (changes.topics.length) markTopicsFormat();
+    changeHighlights(itemPath, (list) =>
+      list.map((h) => {
+        if (h.id !== id) return h;
+        const {
+          date: _date,
+          event: _event,
+          people: _people,
+          places: _places,
+          topics: _topics,
+          ...rest
+        } = h;
+        void [_date, _event, _people, _places, _topics];
+        return {
+          ...rest,
+          ...(changes.topics.length ? { topics: changes.topics } : {}),
+          ...(changes.people.length ? { people: changes.people } : {}),
+          ...(changes.places.length ? { places: changes.places } : {}),
+          ...(changes.date ? { date: changes.date } : {}),
+          ...(changes.date && changes.event ? { event: changes.event } : {}),
+        };
+      }),
+    );
+  };
+
+  /** Saves the whole timeline as CSV. */
+  const exportTimeline = () => {
+    const current = fresh.current;
+    if (!current) return;
+    saveTextFile(`${current.name} timeline.csv`, CSV, timelineCsv(timeline)).catch(
+      (error: unknown) => setProblem(messageOf(error)),
+    );
+  };
+
   /** Puts a highlight on these topics. */
   const setHighlightTopics = (itemPath: string, id: string, names: string[]) => {
     if (names.length) markTopicsFormat();
@@ -2863,6 +3075,9 @@ export default function App({
         }}
         onTitleDone={() => void syncFileName()}
         onChange={(changes) => changeItem(item.path, changes)}
+        people={peopleNames.length || placeNames.length ? peopleNames : undefined}
+        places={peopleNames.length || placeNames.length ? placeNames : undefined}
+        onOpenName={(kind, name) => showView({ kind, name })}
         onMarkdown={(markdown) => {
           const latestSource = fresh.current?.pages[item.path];
           if (latestSource === undefined) return;
@@ -2993,6 +3208,22 @@ export default function App({
       topics={topicNames}
       onHighlightTopics={(id, names) => setHighlightTopics(readingItem.path, id, names)}
       onOpenTopic={(name) => showView({ kind: "topic", name })}
+      people={peopleNames}
+      places={placeNames}
+      citation={(h) =>
+        [
+          [authorsShort(readingItem.authors) || readingItem.title, readingItem.year]
+            .filter(Boolean)
+            .join(" "),
+          hasPlace(h.page, unitOf(readingItem.file))
+            ? placeMark(unitOf(readingItem.file), h.page)
+            : "",
+        ]
+          .filter(Boolean)
+          .join(", ")
+      }
+      onHighlightEvent={(id, changes) => changeEvent(readingItem.path, id, changes)}
+      onOpenName={(kind, name) => showView({ kind, name })}
       proposed={readingProposed}
       onKeepProposed={(ids) => keepProposed(readingItem, ids)}
       onDismissProposed={(id) => dismissProposed(readingItem, id)}
@@ -3203,6 +3434,102 @@ export default function App({
     />
   );
 
+  const entryActions: EntryActions = {
+    people: peopleNames,
+    places: placeNames,
+    topics: topicNames,
+    readOnly: Boolean(readOnly),
+    onOpen: (entry: TimelineEntry) =>
+      entry.highlight &&
+      entry.item.file &&
+      opensInReader(entry.item.file) &&
+      fileSet.has(entry.item.file)
+        ? readSource(entry.item.path, {
+            page: entry.highlight.page,
+            highlight: entry.highlight.id,
+            find: null,
+            passage: null,
+          })
+        : showItem(entry.item.path),
+    onOpenName: (kind, name) =>
+      showView(kind === "topic" ? { kind: "topic", name } : { kind, name }),
+    onEdit: (entry, changes) =>
+      entry.highlight && changeEvent(entry.item.path, entry.highlight.id, changes),
+  };
+  const timelinePage = (view.kind === "timeline" ||
+    view.kind === "people" ||
+    view.kind === "places") && (
+    <TimelinePage
+      tab={view.kind}
+      onTab={(tab) => showView({ kind: tab })}
+      entries={timeline}
+      people={timelinePeople}
+      places={places}
+      topics={topicNames}
+      actions={entryActions}
+      onNew={readOnly ? () => undefined : newEntity}
+      onExport={exportTimeline}
+      start={menuButton}
+      end={
+        <>
+          {share}
+          {account}
+        </>
+      }
+    />
+  );
+  const entityKind: EntityKind | null =
+    view.kind === "person" || view.kind === "place" ? view.kind : null;
+  const entityFile =
+    entity && entityKind && entity.path && project
+      ? (entityFiles(
+          { ...project, pages: { [entity.path]: project.pages[entity.path] } },
+          entityKind,
+        )[0] ?? null)
+      : null;
+  const entityPage = entity && entityKind && (
+    <EntityPage
+      key={`${entityKind}:${entity.name}`}
+      kind={entityKind}
+      name={entity.name}
+      file={entityFile}
+      entries={timeline.filter((entry) =>
+        (entityKind === "person" ? entry.people : entry.places).includes(entity.name),
+      )}
+      contents={entityContents(project, items, entityKind, entity.name)}
+      actions={entryActions}
+      others={(entityKind === "person" ? peopleNames : placeNames).filter(
+        (name) => name !== entity.name,
+      )}
+      readOnly={Boolean(readOnly)}
+      opened={opened}
+      editorRef={entityEditor}
+      start={menuButton}
+      end={
+        <>
+          {share}
+          {account}
+        </>
+      }
+      onAbout={(about) => writeEntity(entityKind, entity.name, { about })}
+      onAka={(aka) => writeEntity(entityKind, entity.name, { aka })}
+      onLived={(lived) => writeEntity(entityKind, entity.name, { lived })}
+      onLocation={(location, ref) =>
+        writeEntity(entityKind, entity.name, { location, ref })
+      }
+      findPlaces={store.findPlaces}
+      onMarkdown={(markdown) => writeEntity(entityKind, entity.name, { markdown })}
+      onOpenItem={showItem}
+      onOpenTimeline={() => showView({ kind: "timeline" })}
+      onRename={(wanted) => renameEntity(entityKind, entity.name, wanted)}
+      onMerge={(into) => renameEntity(entityKind, entity.name, into, true)}
+      onDelete={() => setDeletingEntity({ kind: entityKind, name: entity.name })}
+      onClickCapture={(event) =>
+        followPlace(event, entity.path ?? entityPathFor(entityKind, entity.name))
+      }
+    />
+  );
+
   const shell = (
     <div
       className={cn(
@@ -3306,151 +3633,156 @@ export default function App({
       <div className="scrim" onClick={() => setNavOpen(false)} />
 
       <main className="relative flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[10px] bg-card shadow-[0_1px_2px_oklch(14.5%_0.008_326/5%),0_0_0_1px_var(--border)]">
-        {reader || topicPage || overview || suggestionsPage || (
-          <>
-            <header
-              className="flex h-11 flex-none items-center gap-2 border-b px-3 text-xs"
-              onPointerDown={dragWindow}
-            >
-              <button
-                type="button"
-                className="menu-button"
-                aria-label={t("Show the sidebar")}
-                onClick={() => setNavOpen(true)}
+        {reader ||
+          topicPage ||
+          overview ||
+          suggestionsPage ||
+          timelinePage ||
+          entityPage || (
+            <>
+              <header
+                className="flex h-11 flex-none items-center gap-2 border-b px-3 text-xs"
+                onPointerDown={dragWindow}
               >
-                <PanelLeft className="size-4" aria-hidden />
-              </button>
-              {list && readOnly ? (
-                <h1 className="truncate text-sm font-semibold">{list.name}</h1>
-              ) : list ? (
-                <ListName
-                  name={list.name}
-                  renaming={renamingList}
-                  onRenaming={setRenamingList}
-                  onRename={(wanted) => renameList(list.name, wanted)}
-                />
-              ) : (
-                <h1 className="truncate text-sm font-semibold">{title}</h1>
-              )}
-              <span className="flex-1 truncate text-muted-foreground tabular-nums">
-                {tn(shown.length, "{count} item", "{count} items")}
-              </span>
-              {view.kind !== "notes" && (
                 <button
                   type="button"
-                  className={HEADER_BUTTON}
-                  onClick={() => setExporting(true)}
+                  className="menu-button"
+                  aria-label={t("Show the sidebar")}
+                  onClick={() => setNavOpen(true)}
                 >
-                  <Upload className="size-3.5" aria-hidden />
-                  {t("Export…")}
+                  <PanelLeft className="size-4" aria-hidden />
                 </button>
-              )}
-              {view.kind === "reading" && (
-                <div
-                  role="group"
-                  aria-label={t("Show as")}
-                  className="inline-flex flex-none gap-0.5 rounded-[7px] bg-muted p-0.5"
-                >
-                  {(
-                    [
-                      { id: "list", label: t("List"), icon: List },
-                      { id: "board", label: t("Board"), icon: LayoutGrid },
-                    ] as const
-                  ).map((entry) => (
-                    <button
-                      key={entry.id}
-                      type="button"
-                      aria-pressed={layout === entry.id}
-                      onClick={() => {
-                        setLayout(entry.id);
-                        saveLayout(entry.id);
-                        if (entry.id === "board") open(null);
-                      }}
-                      className={cn(
-                        "inline-flex h-6 items-center gap-1.5 rounded-[5px] px-2.5 text-xs font-medium",
-                        layout === entry.id
-                          ? "bg-card text-foreground shadow-[0_1px_2px_oklch(0_0_0/8%),0_0_0_1px_var(--border)]"
-                          : "text-muted-foreground hover:text-foreground",
-                      )}
-                    >
-                      <entry.icon className="size-3.5" aria-hidden />
-                      {entry.label}
-                    </button>
-                  ))}
-                </div>
-              )}
-              {share}
-              {askButton}
-              {account}
-            </header>
+                {list && readOnly ? (
+                  <h1 className="truncate text-sm font-semibold">{list.name}</h1>
+                ) : list ? (
+                  <ListName
+                    name={list.name}
+                    renaming={renamingList}
+                    onRenaming={setRenamingList}
+                    onRename={(wanted) => renameList(list.name, wanted)}
+                  />
+                ) : (
+                  <h1 className="truncate text-sm font-semibold">{title}</h1>
+                )}
+                <span className="flex-1 truncate text-muted-foreground tabular-nums">
+                  {tn(shown.length, "{count} item", "{count} items")}
+                </span>
+                {view.kind !== "notes" && (
+                  <button
+                    type="button"
+                    className={HEADER_BUTTON}
+                    onClick={() => setExporting(true)}
+                  >
+                    <Upload className="size-3.5" aria-hidden />
+                    {t("Export…")}
+                  </button>
+                )}
+                {view.kind === "reading" && (
+                  <div
+                    role="group"
+                    aria-label={t("Show as")}
+                    className="inline-flex flex-none gap-0.5 rounded-[7px] bg-muted p-0.5"
+                  >
+                    {(
+                      [
+                        { id: "list", label: t("List"), icon: List },
+                        { id: "board", label: t("Board"), icon: LayoutGrid },
+                      ] as const
+                    ).map((entry) => (
+                      <button
+                        key={entry.id}
+                        type="button"
+                        aria-pressed={layout === entry.id}
+                        onClick={() => {
+                          setLayout(entry.id);
+                          saveLayout(entry.id);
+                          if (entry.id === "board") open(null);
+                        }}
+                        className={cn(
+                          "inline-flex h-6 items-center gap-1.5 rounded-[5px] px-2.5 text-xs font-medium",
+                          layout === entry.id
+                            ? "bg-card text-foreground shadow-[0_1px_2px_oklch(0_0_0/8%),0_0_0_1px_var(--border)]"
+                            : "text-muted-foreground hover:text-foreground",
+                        )}
+                      >
+                        <entry.icon className="size-3.5" aria-hidden />
+                        {entry.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {share}
+                {askButton}
+                {account}
+              </header>
 
-            {list && (
-              // Read-only, a list's filters show what it holds, and don't change.
-              <div className="contents" inert={Boolean(readOnly)}>
-                <FilterBar
-                  key={list.name}
-                  list={list}
-                  tags={tags.map((entry) => entry.tag)}
-                  topics={topicNames}
-                  onChange={(filters) => setFilters(list.name, filters)}
-                  onRename={() => setRenamingList(true)}
-                  onDuplicate={() => duplicateList(list.name)}
-                  onDelete={() => setDeletingList(list.name)}
-                />
-              </div>
-            )}
-
-            {finding && item && (
-              <FindBar
-                text={finding.text}
-                replacing={finding.replace}
-                onClose={() => setFinding(null)}
-              />
-            )}
-
-            {board ? (
-              itemView || (
-                <div className="min-h-0 flex-1 overflow-auto">
-                  {shown.length ? (
-                    <Board
-                      items={shown}
-                      onOpen={open}
-                      onMenu={itemMenu}
-                      onStatus={readOnly ? undefined : setStatus}
-                    />
-                  ) : (
-                    emptyView
-                  )}
-                </div>
-              )
-            ) : shown.length === 0 && !itemView ? (
-              emptyView
-            ) : (
-              <div className={cn("split", item && "has-item")}>
-                <div className="list-pane" aria-label={title}>
-                  <ItemList
-                    items={shown}
-                    selected={selected}
-                    groups={view.kind === "reading"}
-                    showStatus={view.kind !== "inbox" && view.kind !== "reading"}
-                    empty={null}
-                    onOpen={open}
-                    onMenu={itemMenu}
-                    proposals={proposals}
-                    reading={runs.state.running?.path ?? null}
+              {list && (
+                // Read-only, a list's filters show what it holds, and don't change.
+                <div className="contents" inert={Boolean(readOnly)}>
+                  <FilterBar
+                    key={list.name}
+                    list={list}
+                    tags={tags.map((entry) => entry.tag)}
+                    topics={topicNames}
+                    onChange={(filters) => setFilters(list.name, filters)}
+                    onRename={() => setRenamingList(true)}
+                    onDuplicate={() => duplicateList(list.name)}
+                    onDelete={() => setDeletingList(list.name)}
                   />
                 </div>
-                <div className="item-pane">
-                  {itemView || (
-                    <div className="grid flex-1 place-items-center p-6 text-center text-[13px] text-muted-foreground">
-                      {shown.length ? t("Pick an item to see it here.") : ""}
-                    </div>
-                  )}
+              )}
+
+              {finding && item && (
+                <FindBar
+                  text={finding.text}
+                  replacing={finding.replace}
+                  onClose={() => setFinding(null)}
+                />
+              )}
+
+              {board ? (
+                itemView || (
+                  <div className="min-h-0 flex-1 overflow-auto">
+                    {shown.length ? (
+                      <Board
+                        items={shown}
+                        onOpen={open}
+                        onMenu={itemMenu}
+                        onStatus={readOnly ? undefined : setStatus}
+                      />
+                    ) : (
+                      emptyView
+                    )}
+                  </div>
+                )
+              ) : shown.length === 0 && !itemView ? (
+                emptyView
+              ) : (
+                <div className={cn("split", item && "has-item")}>
+                  <div className="list-pane" aria-label={title}>
+                    <ItemList
+                      items={shown}
+                      selected={selected}
+                      groups={view.kind === "reading"}
+                      showStatus={view.kind !== "inbox" && view.kind !== "reading"}
+                      empty={null}
+                      onOpen={open}
+                      onMenu={itemMenu}
+                      proposals={proposals}
+                      reading={runs.state.running?.path ?? null}
+                    />
+                  </div>
+                  <div className="item-pane">
+                    {itemView || (
+                      <div className="grid flex-1 place-items-center p-6 text-center text-[13px] text-muted-foreground">
+                        {shown.length ? t("Pick an item to see it here.") : ""}
+                      </div>
+                    )}
+                  </div>
                 </div>
-              </div>
-            )}
-          </>
-        )}
+              )}
+            </>
+          )}
 
         {readOnly && (
           <div
@@ -3583,6 +3915,32 @@ export default function App({
           onConfirm={() => {
             deleteTopic(deletingTopic);
             setDeletingTopic(null);
+          }}
+        />
+      )}
+      {deletingEntity !== null && (
+        <ConfirmDialog
+          title={
+            deletingEntity.kind === "person"
+              ? t("Delete the person “{name}”?", { name: deletingEntity.name })
+              : t("Delete the place “{name}”?", { name: deletingEntity.name })
+          }
+          body={
+            store.place === "disk"
+              ? t(
+                  "It goes from every highlight, source and note that names it; they stay in your binder, and so do their dates. Your notes on it are moved to the trash on your computer.",
+                )
+              : t(
+                  "It goes from every highlight, source and note that names it; they stay in your binder, and so do their dates. Your notes on it are deleted. You can't undo this.",
+                )
+          }
+          confirmLabel={
+            deletingEntity.kind === "person" ? t("Delete person") : t("Delete place")
+          }
+          onCancel={() => setDeletingEntity(null)}
+          onConfirm={() => {
+            deleteEntity(deletingEntity.kind, deletingEntity.name);
+            setDeletingEntity(null);
           }}
         />
       )}

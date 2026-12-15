@@ -7,6 +7,7 @@ import type { AssetRef, PageChange } from "@scholarkit/editor/lib/project-doc";
 import type { SendTurn } from "@scholarkit/assistant";
 import type { Usage } from "@scholarkit/editor/lib/account";
 import type {
+  LookedUpPlace,
   RelatedQuery,
   RelatedResponse,
   SuggestionsRequest,
@@ -76,6 +77,12 @@ export interface BinderStore {
    * Only with a Scholarkit account.
    */
   openAccessPdfs?(doi: string): Promise<string[]>;
+  /**
+   * Places of this name and where they are, for the map, as the Scholarkit
+   * server finds them at Wikidata or the World Historical Gazetteer. Only
+   * with a Scholarkit account.
+   */
+  findPlaces?(name: string): Promise<LookedUpPlace[]>;
   /**
    * Papers by their title or authors, as the Scholarkit server finds them
    * at OpenAlex. Only with a Scholarkit account.

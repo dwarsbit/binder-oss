@@ -10,7 +10,8 @@ import { formatTime, isTranscriptPath, parseTime } from "./transcript";
  * `<item>.highlights.md`. `docs/format.md` describes the file.
  */
 
-export type Category = "claim" | "definition" | "method" | "finding" | "quote";
+export type Category =
+  "claim" | "definition" | "method" | "finding" | "quote" | "event";
 
 export const CATEGORIES: Array<{ id: Category; label: string }> = [
   { id: "claim", label: msg("Claim") },
@@ -18,6 +19,7 @@ export const CATEGORIES: Array<{ id: Category; label: string }> = [
   { id: "method", label: msg("Method") },
   { id: "finding", label: msg("Finding") },
   { id: "quote", label: msg("Quote") },
+  { id: "event", label: msg("Event") },
 ];
 
 /** The category's name in the file: English, whatever the interface language. */
@@ -39,6 +41,14 @@ export interface Highlight {
   text: string;
   /** The topics it is on, by name; absent or empty when none. */
   topics?: string[];
+  /** The people it names, by name; absent or empty when none. */
+  people?: string[];
+  /** The places it names, by name; absent or empty when none. */
+  places?: string[];
+  /** When what it tells happened, as an EDTF date (`1574-10-03`); absent when undated. */
+  date?: string;
+  /** What happened, in a few words: the event's title on the timeline. */
+  event?: string;
 }
 
 /** The highlights file next to an item, and whether a path is one. */
@@ -50,11 +60,31 @@ export const itemPathOfHighlights = (path: string) =>
   path.replace(/\.highlights\.md$/i, ".md");
 
 const LINE =
-  /^[-*] \*\*([A-Za-z]+)\*\*(?: · (?:(?:p|ch)\. (\d+)|t\. (\d{1,2}:\d{2}(?::\d{2})?)))? · “(.*)”(?: · ((?:\[\[[^\]]+\]\][ \t]*)+))? \^([A-Za-z0-9]+)\s*$/;
+  /^[-*] \*\*([A-Za-z]+)\*\*(?: · (?:(?:p|ch)\. (\d+)|t\. (\d{1,2}:\d{2}(?::\d{2})?)))?(?: · ((?:-?\d{4}|\.\.)[\dX?~%./-]*))?(?: · ([^“·\s][^“·]*?))? · “(.*)”(?: · ((?:\[\[[^\]]+\]\][ \t]*)+))? \^([A-Za-z0-9]+)\s*$/;
 
-/** The topics at the end of a highlight's line: `[[Recall]] [[Reading on screen]]`. */
-const topicsOfLinks = (links: string | undefined) =>
-  links ? [...links.matchAll(/\[\[([^\]]+)\]\]/g)].map((link) => link[1].trim()) : [];
+/** The folders of people and places, as links name them: `[[people/Louis de Boisot]]`. */
+export const PEOPLE = "people";
+export const PLACES = "places";
+
+/**
+ * The topics, people and places at the end of a highlight's line:
+ * `[[Recall]] [[people/Louis de Boisot]] [[places/Leiden]]`.
+ */
+function namesOfLinks(links: string | undefined) {
+  const names = {
+    topics: [] as string[],
+    people: [] as string[],
+    places: [] as string[],
+  };
+  if (!links) return names;
+  for (const link of links.matchAll(/\[\[([^\]]+)\]\]/g)) {
+    const name = link[1].trim();
+    const folder = /^(people|places)\/(.+)$/.exec(name);
+    if (!folder) names.topics.push(name);
+    else names[folder[1] as "people" | "places"].push(folder[2].trim());
+  }
+  return names;
+}
 
 /** How a source counts its places: pages in a PDF, chapters in an EPUB, time in a transcript. */
 export type Unit = "page" | "chapter" | "time";
@@ -93,13 +123,17 @@ export function readHighlightLines(markdown: string): {
     const found = LINE.exec(line);
     const category = found?.[1].toLowerCase() as Category | undefined;
     if (found && category && CATEGORIES.some((entry) => entry.id === category)) {
-      const topics = topicsOfLinks(found[5]);
+      const { topics, people, places } = namesOfLinks(found[7]);
       highlights.push({
-        id: found[6],
+        id: found[8],
         category,
         page: found[2] ? Number(found[2]) : found[3] ? parseTime(found[3]) : null,
-        text: found[4],
+        text: found[6],
         ...(topics.length ? { topics } : {}),
+        ...(people.length ? { people } : {}),
+        ...(places.length ? { places } : {}),
+        ...(found[4] ? { date: found[4] } : {}),
+        ...(found[5] ? { event: found[5].trim() } : {}),
       });
     } else if (line.trim()) {
       other.push(line);
@@ -112,11 +146,22 @@ export function readHighlightLines(markdown: string): {
 export const hasPlace = (n: number | null | undefined, unit: Unit): n is number =>
   typeof n === "number" && (unit === "time" ? n >= 0 : n > 0);
 
+/** An event's title as a line can hold it: one line, without `·` or `“`. */
+export const eventTitle = (text: string) => oneLine(text.replace(/[·“”]/g, " "));
+
 /** A highlight as a line of its file. */
-export const highlightLine = (h: Highlight, unit: Unit = "page") =>
-  `- **${fileLabel(h.category)}**${hasPlace(h.page, unit) ? ` · ${placeMark(unit, h.page)}` : ""} · “${oneLine(h.text)}”${
-    h.topics?.length ? ` · ${h.topics.map((topic) => `[[${topic}]]`).join(" ")}` : ""
-  } ^${h.id}`;
+export function highlightLine(h: Highlight, unit: Unit = "page"): string {
+  const links = [
+    ...(h.topics ?? []),
+    ...(h.people ?? []).map((name) => `${PEOPLE}/${name}`),
+    ...(h.places ?? []).map((name) => `${PLACES}/${name}`),
+  ].map((name) => `[[${name}]]`);
+  const date = h.date?.trim();
+  const event = date && h.event ? eventTitle(h.event) : "";
+  return `- **${fileLabel(h.category)}**${hasPlace(h.page, unit) ? ` · ${placeMark(unit, h.page)}` : ""}${
+    date ? ` · ${date}` : ""
+  }${event ? ` · ${event}` : ""} · “${oneLine(h.text)}”${links.length ? ` · ${links.join(" ")}` : ""} ^${h.id}`;
+}
 
 /** The highlights file for an item, keeping the lines Binder doesn't read. */
 export function writeHighlights(

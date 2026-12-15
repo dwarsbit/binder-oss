@@ -1,9 +1,57 @@
-import { Check, Layers, Plus, Search, X } from "lucide-react";
+import { Check, Layers, MapPin, Plus, Search, User, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@scholarkit/editor/lib/cn";
 import { topicName } from "@/lib/topics";
-import { t } from "@scholarkit/i18n";
+import { msg, t } from "@scholarkit/i18n";
+
+/** What a picker puts something on: topics, or the people or places it names. */
+export type PickKind = "topic" | "person" | "place";
+
+const ICONS = { topic: Layers, person: User, place: MapPin };
+
+/** The words of each kind of picker and chip. */
+const WORDS = {
+  topic: {
+    box: msg("Topics"),
+    find: msg("Find or add a topic"),
+    inBinder: msg("Topics in this binder"),
+    add: msg("Add the topic “{name}”"),
+    typeNew: msg("Type a new name to add a topic"),
+    typeFirst: msg("Type a name to add your first topic"),
+    open: msg("Open the topic"),
+    remove: msg("Take off the topic {name}"),
+    removeShort: msg("Take off topic"),
+    button: msg("Topic"),
+    buttonLong: msg("Add a topic"),
+  },
+  person: {
+    box: msg("People"),
+    find: msg("Find or add a person"),
+    inBinder: msg("People in this binder"),
+    add: msg("Add the person “{name}”"),
+    typeNew: msg("Type a new name to add a person"),
+    typeFirst: msg("Type a name to add the first person"),
+    open: msg("Open the person's page"),
+    remove: msg("Take off {name}"),
+    removeShort: msg("Take off"),
+    button: msg("Person"),
+    buttonLong: msg("Add a person"),
+  },
+  place: {
+    box: msg("Places"),
+    find: msg("Find or add a place"),
+    inBinder: msg("Places in this binder"),
+    add: msg("Add the place “{name}”"),
+    typeNew: msg("Type a new name to add a place"),
+    typeFirst: msg("Type a name to add the first place"),
+    open: msg("Open the place's page"),
+    remove: msg("Take off {name}"),
+    removeShort: msg("Take off"),
+    button: msg("Place"),
+    buttonLong: msg("Add a place"),
+  },
+};
 
 /**
  * The box that puts something on topics: find a topic and tick it, or
@@ -16,7 +64,9 @@ export function TopicPicker({
   chosen,
   onChange,
   onClose,
+  kind = "topic",
 }: {
+  kind?: PickKind;
   /** The button that opened it. */
   anchor: HTMLElement;
   /** Every topic in the binder, in its order. */
@@ -65,6 +115,7 @@ export function TopicPicker({
     return () => window.removeEventListener("pointerdown", outside, true);
   }, [anchor, onClose]);
 
+  const Icon = ICONS[kind];
   const wanted = topicName(find);
   const lower = find.trim().toLocaleLowerCase();
   const shown = topics.filter((topic) => topic.toLocaleLowerCase().includes(lower));
@@ -88,7 +139,7 @@ export function TopicPicker({
     <div
       ref={box}
       role="dialog"
-      aria-label={t("Topics")}
+      aria-label={t(WORDS[kind].box)}
       className="popover fixed z-50 w-64 p-1 text-[13px] font-normal"
       style={place ?? { visibility: "hidden" }}
       onKeyDown={(event) => {
@@ -105,8 +156,8 @@ export function TopicPicker({
           ref={input}
           autoFocus
           value={find}
-          aria-label={t("Find or add a topic")}
-          placeholder={t("Find or add a topic")}
+          aria-label={t(WORDS[kind].find)}
+          placeholder={t(WORDS[kind].find)}
           maxLength={80}
           onChange={(event) => setFind(event.target.value)}
           onKeyDown={(event) => {
@@ -121,7 +172,7 @@ export function TopicPicker({
       </label>
       {shown.length > 0 && (
         <div className="px-2 pt-1 pb-0.5 text-2xs text-muted-foreground">
-          {t("Topics in this binder")}
+          {t(WORDS[kind].inBinder)}
         </div>
       )}
       <div className="max-h-56 overflow-y-auto">
@@ -139,10 +190,7 @@ export function TopicPicker({
               <span className="grid size-3.5 flex-none place-items-center">
                 {on && <Check className="size-3.5 text-tint-foreground" aria-hidden />}
               </span>
-              <Layers
-                className="size-3.5 flex-none text-muted-foreground"
-                aria-hidden
-              />
+              <Icon className="size-3.5 flex-none text-muted-foreground" aria-hidden />
               <span className="min-w-0 flex-1 truncate">{topic}</span>
             </button>
           );
@@ -156,15 +204,13 @@ export function TopicPicker({
         >
           <Plus className="size-3.5 flex-none text-muted-foreground" aria-hidden />
           <span className="min-w-0 flex-1 truncate">
-            {t("Add the topic “{name}”", { name: wanted })}
+            {t(WORDS[kind].add, { name: wanted })}
           </span>
         </button>
       ) : (
         !find && (
           <div className="mt-1 border-t px-2 pt-1.5 pb-1 text-2xs text-muted-foreground">
-            {topics.length
-              ? t("Type a new name to add a topic")
-              : t("Type a name to add your first topic")}
+            {topics.length ? t(WORDS[kind].typeNew) : t(WORDS[kind].typeFirst)}
           </div>
         )
       )}
@@ -179,32 +225,40 @@ export function TopicChip({
   small = false,
   onOpen,
   onRemove,
+  kind = "topic",
 }: {
   name: string;
+  kind?: PickKind;
   small?: boolean;
   /** Opens the topic's page. */
   onOpen?: () => void;
   onRemove?: () => void;
 }) {
+  const Icon = ICONS[kind];
   return (
     <span
-      className={cn("topic-chip", small && "topic-chip-small", onRemove && "pr-0.5")}
+      className={cn(
+        "topic-chip",
+        kind !== "topic" && "name-chip",
+        small && "topic-chip-small",
+        onRemove && "pr-0.5",
+      )}
     >
       <button
         type="button"
         className="inline-flex min-w-0 items-center gap-1"
-        title={onOpen ? t("Open the topic") : undefined}
+        title={onOpen ? t(WORDS[kind].open) : undefined}
         disabled={!onOpen}
         onClick={onOpen}
       >
-        <Layers className={small ? "size-2.5" : "size-3"} aria-hidden />
+        <Icon className={small ? "size-2.5" : "size-3"} aria-hidden />
         <span className="truncate">{name}</span>
       </button>
       {onRemove && (
         <button
           type="button"
-          aria-label={t("Take off the topic {name}", { name })}
-          title={t("Take off topic")}
+          aria-label={t(WORDS[kind].remove, { name })}
+          title={t(WORDS[kind].removeShort)}
           onClick={onRemove}
           className="grid size-4 place-items-center rounded-full hover:bg-tint/15"
         >
@@ -223,7 +277,9 @@ export function TopicField({
   onChange,
   onOpen,
   className,
+  kind = "topic",
 }: {
+  kind?: PickKind;
   chosen: string[];
   topics: string[];
   small?: boolean;
@@ -239,6 +295,7 @@ export function TopicField({
       {chosen.map((name) => (
         <TopicChip
           key={name}
+          kind={kind}
           name={name}
           small={small}
           onOpen={onOpen ? () => onOpen(name) : undefined}
@@ -259,11 +316,12 @@ export function TopicField({
           )}
         >
           <Plus className={small ? "size-2.5" : "size-3"} aria-hidden />
-          {chosen.length || small ? t("Topic") : t("Add a topic")}
+          {chosen.length || small ? t(WORDS[kind].button) : t(WORDS[kind].buttonLong)}
         </button>
       )}
       {anchor && onChange && (
         <TopicPicker
+          kind={kind}
           anchor={anchor}
           topics={topics}
           chosen={chosen}

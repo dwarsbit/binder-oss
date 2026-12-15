@@ -5,13 +5,15 @@ them. Binder reads and writes it, and any other tool can too: an item is
 a Markdown file with its properties in the front matter, as Cursive and
 Obsidian read them. This page says what Binder writes and what it reads.
 
-This is version 4 of the format. Version 1 has been used since Binder
+This is version 5 of the format. Version 1 has been used since Binder
 0.1; version 2 adds [topics](#topics), from Binder 0.10; version 3 adds
 [the text of a picture](#text-recognized-in-a-picture), from Binder
 0.15; version 4 adds [interviews](#an-interview) and
-[topic groups](#topics), from Binder 0.18. Binder writes a newer version
-only once a binder has what needs it: its first topic, its first
-picture's text, or its first interview or topic group. Until then a binder
+[topic groups](#topics), from Binder 0.18; version 5 adds
+[people, places and dates](#people-places-and-dates), from Binder 0.22.
+Binder writes a newer version only once a binder has what needs it: its
+first topic, its first picture's text, its first interview or topic
+group, or its first person, place or date. Until then a binder
 stays at the version it has, and older Binders keep opening it. Nothing
 in a binder changes when it moves to a newer version. The format may
 still change before Binder 1.0. When it does, Binder brings an older
@@ -36,9 +38,13 @@ Thesis/
     ├── Interview with P03.md
     ├── Interview with P03.transcript.md
     └── Does an e-reader count as a screen.md
-└── topics/
-    ├── Recall.md
-    └── Reading on screen.md
+├── topics/
+│   ├── Recall.md
+│   └── Reading on screen.md
+├── people/
+│   └── William of Orange.md
+└── places/
+    └── Leiden.md
 ```
 
 - The folder's name is the binder's name.
@@ -49,6 +55,8 @@ Thesis/
   any, in a file of their own.
 - `topics/` holds a file for each topic, with your notes on it: see
   [Topics](#topics).
+- `people/` and `places/` hold a file for each person and place, with
+  your notes on them: see [People, places and dates](#people-places-and-dates).
 - Binder reads every Markdown file in the folder and the folders in it,
   so an item can live in any folder. It writes new items to `items/`.
 - A folder whose name starts with a dot, such as `.git`, is left alone.
@@ -200,6 +208,9 @@ it doesn't know, such as your own properties, are kept as written.
 | `zotero-version` | The version of the Zotero item when Binder last read it, so Binder can tell when it changed.                                                                                                                                                                          |
 | `tags`           | Tags, as a list.                                                                                                                                                                                                                                                      |
 | `topics`         | The topics the whole item is on, by name, as a list: see [Topics](#topics). From version 2.                                                                                                                                                                           |
+| `people`         | The people the whole item is about, by name, as a list: see [People, places and dates](#people-places-and-dates). From version 5.                                                                                                                                     |
+| `places`         | The places the whole item is about, by name, as a list. From version 5.                                                                                                                                                                                               |
+| `dated`          | When the item itself was written or made, such as a letter or a decree, as a [date](#dates). It puts the item on the timeline. From version 5.                                                                                                                        |
 | `added`          | The date the item was added, as `YYYY-MM-DD`.                                                                                                                                                                                                                         |
 | `added-by`       | Who added the item, by their name, in a binder shared with others. Binder writes it from 0.9 on, and shows it to the others. An AI app that adds an item through Scholarkit writes its own name, such as `Claude`, and the browser extension writes `Binder Clipper`. |
 | `assistant`      | `false` keeps the assistant away from this item: it doesn't read it or write about it.                                                                                                                                                                                |
@@ -453,6 +464,7 @@ highlights-of: Screen or paper.md
 - **Claim** · p. 4 · “Students who read on paper remembered more of the argument.” ^k3x9q2
 - **Method** · p. 2 · “We asked 1,204 first-year students at three universities.” ^b71zdm
 - **Quote** · “Reading is slower on screen, but not by much.” · [[Reading on screen]] ^q0w8ea
+- **Event** · p. 168 · 1574-10-03 · Relief of Leiden · “Boisot’s ships reached the starving town on 3 October.” · [[Sieges]] [[people/Louis de Boisot]] [[places/Leiden]] ^v2c7rn
 ```
 
 | Property        | Value                                           |
@@ -462,15 +474,23 @@ highlights-of: Screen or paper.md
 Each highlight is one line of a list, in the order they were made:
 
 - its category in bold: **Claim**, **Definition**, **Method**,
-  **Finding** or **Quote**, in English whatever the interface language;
+  **Finding**, **Quote** or **Event** (from version 5), in English
+  whatever the interface language;
 - `p. N`, the page in a PDF, counted from 1 as the file counts them,
   `ch. N`, the chapter in an e-book, or `t. mm:ss`, the time of the
   turn in an interview's transcript (from version 4); a web page has
   none of them;
+- the [date](#dates) of what the passage tells, if it has one, which
+  puts it on the timeline. From version 5;
+- what happened, in a few words, after its date, if it has one:
+  `Relief of Leiden`, on one line and without `·`, `“` or `”`. The timeline
+  shows it as the event's title. From version 5;
 - the highlighted text between “ and ”, on one line;
 - the topics the highlight is on, if any, each as a link to its topic's
   file between `[[` and `]]`, after a `·`, as Obsidian reads them. From
-  version 2;
+  version 2. The people and places it names follow, as links to their
+  files with the folder before the name: `[[people/Louis de Boisot]]`,
+  `[[places/Leiden]]`. From version 5;
 - `^` and its id: letters and digits, unique in the file.
 
 Binder finds a highlight again by its text, on its page. When the text is
@@ -667,6 +687,92 @@ a coded selection of the text. Your notes on a topic become a memo on
 its code; a note or thought that quotes a passage, a memo on it. **Codebook
 only** writes the codes and their groups alone (`.qdc`).
 
+## People, places and dates
+
+The people and places of a research question, such as **William of
+Orange** or **Leiden**, and the dates of what happened to them, make
+the binder's timeline. They are part of version 5 of the format.
+
+A person is a Markdown file in `people/`, and a place a Markdown file in
+`places/`, each named after them:
+
+```markdown
+---
+kind: person
+about: Prince of Orange, stadholder of Holland and Zeeland.
+also-known-as: [Orange, the Prince, Willem van Oranje]
+lived: 1533-04-24/1584-07-10
+---
+
+My notes on him, in blocks, as in an item.
+```
+
+| Property        | Value                                                                                                              |
+| --------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `kind`          | `person` or `place`. A file with it is a person or a place, not an item.                                           |
+| `about`         | One line on who or what they are. It can be left out.                                                              |
+| `also-known-as` | Other names the sources use for them, as a list. It can be left out.                                               |
+| `lived`         | When a person lived, as a [date](#dates) from birth to death: `1533/1584`, `../1576` when only the death is known. |
+| `location`      | Where a place is, for the map: latitude and longitude in degrees, `52.16011, 4.49701`. It can be left out.         |
+| `wikidata`      | The Wikidata item a place was found as, `Q43631`. It can be left out.                                              |
+| `whg`           | The World Historical Gazetteer place it was found as instead, by its ID. It can be left out.                       |
+
+The body is your notes. Lines of the front matter Binder doesn't know
+are kept as written.
+
+A place's `location` puts it on the map in **Places**. Binder finds it
+by the place's name through the Scholarkit server, which asks Wikidata,
+and the World Historical Gazetteer when Wikidata doesn't know where it
+is; or you type it. The map is drawn from Natural Earth's land, lakes
+and rivers, which ship with Binder.
+
+```markdown
+---
+kind: place
+about: City in Holland, besieged 1573–1574.
+location: 52.16011, 4.49701
+wikidata: Q43631
+---
+```
+
+What names a person or a place:
+
+- an item, a note or a thought, in its `people` or `places` property:
+  `places: [Leiden, Delft]`;
+- a highlight, at the end of its line, after its topics:
+  `· [[people/Louis de Boisot]] [[places/Leiden]]`.
+
+Their names follow the rules of topic names. A person or place named
+without a file of its own is one too: Binder writes its file when you
+first write notes on it. When one gets another name, its file and every
+mention of it get the new name; when two are the same, merging them
+keeps the first, with the other's names under `also-known-as`. When one
+is deleted, it goes from every item and highlight, and its file moves to
+the trash.
+
+### Dates
+
+A date is written in the [Extended Date/Time Format](https://www.loc.gov/standards/datetime/)
+(EDTF), as far as a source tells it:
+
+| Written           | Means                               |
+| ----------------- | ----------------------------------- |
+| `1574-10-03`      | 3 October 1574                      |
+| `1566-08`         | August 1566                         |
+| `1572`            | 1572                                |
+| `1566-23`         | autumn 1566 (21 spring … 24 winter) |
+| `1566~`           | about 1566                          |
+| `1573?`           | 1573, uncertain                     |
+| `1572-12/1573-07` | from December 1572 to July 1573     |
+| `-0399`           | 399 BC (year 0 is 1 BC)             |
+
+The timeline puts a date at its start, in the calendar the source
+writes it in: Binder doesn't convert between calendars.
+
+**Export…**, **Timeline** writes the dated highlights and items as a
+CSV file: date, start, end, what happened, the passage, its source and
+page, the people, places and topics.
+
 ## What Binder can rebuild
 
 `.binder/` holds what Binder works out from the files in the binder, so
@@ -703,8 +809,8 @@ folder too, not in the binder.
 An item can move to another binder in the account: **Move to another
 binder** takes it there with the files that go with it (its original
 file, highlights, what the assistant wrote, an interview's transcript
-and recording) and the files of the topics it is on that the other
-binder lacks. A name the other binder has already gets a number, as a
+and recording) and the files of the topics, people and places it is
+on that the other binder lacks. A name the other binder has already gets a number, as a
 new item's does.
 
 A binder in the account can be shared: its owner invites people to edit

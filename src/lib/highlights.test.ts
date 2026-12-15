@@ -196,3 +196,43 @@ describe("highlights in an interview's transcript", () => {
     expect(placeOfHref("items", "Interview%20with%20P03.md")).toBeNull();
   });
 });
+
+describe("dated highlights", () => {
+  it("keeps the date, the event, people and places on the line", () => {
+    const line =
+      "- **Event** · p. 168 · 1574-10-03 · Relief of Leiden · “Boisot’s ships reached the starving town on 3 October.” · [[Sieges]] [[people/Louis de Boisot]] [[places/Leiden]] ^v2c7rn";
+    const source = `---\nhighlights-of: Towns in revolt.md\n---\n\n${line}\n`;
+    const [h] = readHighlights(source).highlights;
+    expect(h).toEqual({
+      id: "v2c7rn",
+      category: "event",
+      page: 168,
+      text: "Boisot’s ships reached the starving town on 3 October.",
+      topics: ["Sieges"],
+      people: ["Louis de Boisot"],
+      places: ["Leiden"],
+      date: "1574-10-03",
+      event: "Relief of Leiden",
+    });
+    expect(writeHighlights("items/Towns in revolt.md", [h])).toContain(line);
+  });
+
+  it("reads a date without an event, and on a web page", () => {
+    const { highlights } = readHighlights(
+      "- **Quote** · 1566-08~ · “within a fortnight” ^a1\n- **Claim** · ..1576 · “x” ^a2\n",
+    );
+    expect(highlights[0]).toMatchObject({ page: null, date: "1566-08~" });
+    expect(highlights[0].event).toBeUndefined();
+    expect(highlights[1]).toMatchObject({ date: "..1576" });
+  });
+
+  it("writes no event without a date, and keeps · and “ out of it", () => {
+    const base = { id: "a1", category: "event" as const, page: 3, text: "t" };
+    expect(writeHighlights("a.md", [{ ...base, event: "Siege" }])).toContain(
+      "- **Event** · p. 3 · “t” ^a1",
+    );
+    expect(
+      writeHighlights("a.md", [{ ...base, date: "1573", event: "A · “B”" }]),
+    ).toContain("- **Event** · p. 3 · 1573 · A B · “t” ^a1");
+  });
+});

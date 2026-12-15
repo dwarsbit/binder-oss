@@ -2397,6 +2397,32 @@ export type OpenAccessQuery = z.infer<typeof openAccessQuery>;
 export const openAccessResponse = z.object({ pdfs: z.array(z.string()) });
 export type OpenAccessResponse = z.infer<typeof openAccessResponse>;
 
+/** Places by name, for Binder's map: GET /api/lookup/place?q=…&lang=…. */
+export const PLACE_LANGUAGES = ["en", "nl", "de", "fr", "es"] as const;
+export type PlaceLanguage = (typeof PLACE_LANGUAGES)[number];
+export const placeLookupQuery = z.object({
+  q: z.string().trim().min(2).max(120),
+  lang: z.enum(PLACE_LANGUAGES).default("en"),
+});
+export type PlaceLookupQuery = z.infer<typeof placeLookupQuery>;
+
+/** A place found: a Wikidata item (`Q…`) or a World Historical Gazetteer place (`whg:…`). */
+export const lookedUpPlace = z.object({
+  id: z.string(),
+  source: z.enum(["wikidata", "whg"]),
+  name: z.string(),
+  description: z.string(),
+  /** Null when the source knows no location for it. */
+  lat: z.number().nullable(),
+  lon: z.number().nullable(),
+  url: z.string(),
+});
+export type LookedUpPlace = z.infer<typeof lookedUpPlace>;
+
+/** Up to six places, those with a location first. */
+export const placeLookupResponse = z.object({ places: z.array(lookedUpPlace) });
+export type PlaceLookupResponse = z.infer<typeof placeLookupResponse>;
+
 // ---------- The Binder Clipper ----------
 
 /**
