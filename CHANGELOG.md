@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.21.0 (unreleased)
+## 0.21.0 (2026-12-15)
 
 - **Binder Clipper**: the browser extension saves straight to your binder through your account, so Binder no longer needs a tab open to receive what it saves. The Clipper now has versions of its own, in [its changelog](clipper/CHANGELOG.md).
 - **Opening in the browser**: a page that opens while we publish a new version reloads once to get it. If it still can't start, for example when you're offline, it says so and offers **Try again** instead of staying blank.
