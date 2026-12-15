@@ -1010,6 +1010,8 @@ export const siteInfo = z.object({
   map: z.boolean().optional(),
   /** When the pages were last published. */
   publishedAt: z.iso.datetime(),
+  /** Where the owner's sites page shows the site. A server from before sites pages leaves it out. */
+  placement: z.enum(["pin", "list", "off"]).optional(),
 });
 export type SiteInfo = z.infer<typeof siteInfo>;
 
@@ -1032,6 +1034,8 @@ export const siteResponse = z.object({
    * server from before plan themes leaves it out: every theme.
    */
   themes: z.array(siteTheme).optional(),
+  /** How many of the owner's other sites are pinned on their sites page, of MAX_PINNED_SITES. */
+  pinned: z.number().int().nonnegative().optional(),
 });
 export type SiteResponse = z.infer<typeof siteResponse>;
 
@@ -1048,8 +1052,213 @@ export const publishSiteRequest = z.object({
   slug: siteSlug.optional(),
   theme: siteTheme.optional(),
   map: z.boolean().optional(),
+  /**
+   * Where the owner's sites page shows the site: pinned as a card, in the list, or not at all.
+   * Without it the site keeps its place, or is listed the first time. 409 "pins_full" past
+   * MAX_PINNED_SITES.
+   */
+  placement: z.enum(["pin", "list", "off"]).optional(),
 });
 export type PublishSiteRequest = z.infer<typeof publishSiteRequest>;
+
+// The owner's sites page, <SITES_URL>/@<username>: a profile above the sites, with the pinned
+// ones first as cards. Every plan has it. The account page's Sites page section edits it.
+
+/** The most sites pinned on a sites page. */
+export const MAX_PINNED_SITES = 4;
+export const MAX_PROFILE_LINKS = 6;
+
+/** The kinds of profile links, each with its own icon. */
+export const PROFILE_LINK_KINDS = [
+  "orcid",
+  "website",
+  "scholar",
+  "bluesky",
+  "mastodon",
+  "github",
+  "linkedin",
+] as const;
+export const profileLinkKind = z.enum(PROFILE_LINK_KINDS);
+export type ProfileLinkKind = z.infer<typeof profileLinkKind>;
+
+/** A link on the sites page: an ORCID iD, or a web address for the other kinds. */
+export const profileLink = z
+  .object({
+    kind: profileLinkKind,
+    value: z.string().trim().min(1).max(300),
+  })
+  .refine(
+    (link) =>
+      link.kind === "orcid"
+        ? /^\d{4}-\d{4}-\d{4}-\d{3}[\dX]$/.test(link.value)
+        : /^https:\/\/[^\s/]+\.[^\s]+$/.test(link.value),
+    {
+      error:
+        "Use an ORCID iD like 0000-0002-1825-0097, or a web address that starts with https://",
+    },
+  );
+export type ProfileLink = z.infer<typeof profileLink>;
+
+export const sitesProfile = z.object({
+  /** One line under the name. */
+  headline: z.string().trim().max(120).optional(),
+  /** A few lines of Markdown: bold, italics and links. */
+  about: z.string().trim().max(400).optional(),
+  links: z.array(profileLink).max(MAX_PROFILE_LINKS).optional(),
+});
+export type SitesProfile = z.infer<typeof sitesProfile>;
+
+/** A site as the Sites page section lists it. */
+export const sitesPageSite = z.object({
+  projectId: z.string(),
+  slug: z.string(),
+  title: z.string(),
+  url: z.url(),
+  pages: z.number().int().nonnegative(),
+  publishedAt: z.iso.datetime(),
+  placement: z.enum(["pin", "list", "off"]),
+});
+export type SitesPageSite = z.infer<typeof sitesPageSite>;
+
+/**
+ * GET /api/account/sites-page: the profile and the account's published sites, pinned ones first
+ * in their order, then the others newest first. null `pageUrl`: no username yet, so no page.
+ */
+export const sitesPageResponse = z.object({
+  profile: sitesProfile,
+  sites: z.array(sitesPageSite),
+  pageUrl: z.url().nullable(),
+});
+export type SitesPageResponse = z.infer<typeof sitesPageResponse>;
+
+/**
+ * PUT /api/account/sites-page: the profile, and each site's place, pinned ones in their order.
+ * Sites left out keep theirs. 400 past MAX_PINNED_SITES pins.
+ */
+export const sitesPageRequest = z.object({
+  profile: sitesProfile.optional(),
+  sites: z
+    .array(
+      z.object({ projectId: z.string(), placement: z.enum(["pin", "list", "off"]) }),
+    )
+    .max(500)
+    .optional(),
+});
+export type SitesPageRequest = z.infer<typeof sitesPageRequest>;
+
+// A site's own look: its name, logo, icons, header links, footer line, accent color and
+// typefaces. The owner sets them in Cursive's Customize site panel; they are kept per project
+// (so before the first publish too) and go into the pages when the site is published. Plus
+// gives the name, logo, icons, share image, header links and footer line; Pro adds the accent
+// color, the typefaces and leaving out "Published with Cursive". Free sites keep the
+// default look. Everything here is checked data: no CSS or HTML of the owner's own.
+
+/** The typefaces a site can take for its headings and its text. */
+export const SITE_FONTS = [
+  "source-serif-4",
+  "literata",
+  "newsreader",
+  "inter",
+  "ibm-plex-sans",
+  "atkinson-hyperlegible",
+  "dm-sans",
+] as const;
+export const siteFont = z.enum(SITE_FONTS);
+export type SiteFont = z.infer<typeof siteFont>;
+
+/** A color as #rrggbb. */
+export const hexColor = z
+  .string()
+  .regex(/^#[0-9a-fA-F]{6}$/, "Use a color like #1f6b52");
+
+/**
+ * A file of the project the look uses, uploaded first with PUT /api/projects/:id/assets/:hash;
+ * `name` is the name its address ends with.
+ */
+export const siteStyleFile = z.object({
+  hash: z.string().regex(/^[0-9a-f]{64}$/),
+  name: z
+    .string()
+    .min(1)
+    .max(120)
+    .regex(/^[^/\\\s]+$/, "A file name without slashes or spaces"),
+});
+export type SiteStyleFile = z.infer<typeof siteStyleFile>;
+
+/** A link in the site's header: a page of the site, by its file in the project, or a web address. */
+export const siteHeaderLink = z
+  .object({
+    label: z.string().trim().min(1).max(40),
+    page: z.string().min(1).max(600).optional(),
+    url: z
+      .url({
+        protocol: /^https$/,
+        error: "Use a web address that starts with https://",
+      })
+      .max(500)
+      .optional(),
+  })
+  .refine((link) => (link.page === undefined) !== (link.url === undefined), {
+    error: "A link goes to a page or to a web address",
+  });
+export type SiteHeaderLink = z.infer<typeof siteHeaderLink>;
+
+export const MAX_SITE_HEADER_LINKS = 6;
+export const MAX_SITE_FOOTER = 200;
+
+export const siteStyle = z.object({
+  /** The site's name in its header, tab and share card; empty: the project's name. */
+  name: z.string().trim().max(80).optional(),
+  /** Square or wide; shown left of the name. */
+  logo: siteStyleFile.nullable().optional(),
+  /** The browser tab and home screen icon: a square PNG (180 px) the app makes from the logo. */
+  icon: siteStyleFile.nullable().optional(),
+  /** The picture a shared link shows: 1200 × 630 PNG, made by the app or the owner's own. */
+  shareImage: siteStyleFile.nullable().optional(),
+  links: z.array(siteHeaderLink).max(MAX_SITE_HEADER_LINKS).optional(),
+  /** The page list on the left; on phones it stays in the menu. Default true. */
+  pageList: z.boolean().optional(),
+  /** One line of Markdown: bold, italics and links. */
+  footer: z.string().trim().max(MAX_SITE_FOOTER).optional(),
+  /** Pro: one color; the site works out its shades for light and dark. */
+  accent: hexColor.nullable().optional(),
+  headingFont: siteFont.nullable().optional(),
+  textFont: siteFont.nullable().optional(),
+  /** Pro: leave out "Published with Cursive". Report this page always stays. */
+  whiteLabel: z.boolean().optional(),
+});
+export type SiteStyle = z.infer<typeof siteStyle>;
+
+/**
+ * What the owner's plan lets a site use: `brand` (Plus and Pro) the name, logo, icons, share
+ * image, header links and footer line; `look` (Pro) the accent color, typefaces and white label.
+ */
+export const siteStyleAllowed = z.object({ brand: z.boolean(), look: z.boolean() });
+export type SiteStyleAllowed = z.infer<typeof siteStyleAllowed>;
+
+/** GET and PUT /api/projects/:id/site/style (any role reads, the owner writes; body: SiteStyle). */
+export const siteStyleResponse = z.object({
+  style: siteStyle,
+  allowed: siteStyleAllowed,
+  /** The pages the site would have, for header links: the project file and its title. */
+  pages: z.array(z.object({ path: z.string(), title: z.string() })).optional(),
+});
+export type SiteStyleResponse = z.infer<typeof siteStyleResponse>;
+
+/**
+ * POST /api/projects/:id/site/preview (owner): the home page as the site would show it with
+ * this look, as one HTML document with its styles, typefaces and pictures inside, no scripts,
+ * for a sandboxed frame. Options the plan doesn't give are left out, as publishing would.
+ */
+export const sitePreviewRequest = z.object({
+  style: siteStyle,
+  theme: siteTheme.optional(),
+  /** Show the light or dark look, as a reader's switch would; without it, the system's. */
+  scheme: z.enum(["light", "dark"]).optional(),
+});
+export type SitePreviewRequest = z.infer<typeof sitePreviewRequest>;
+export const sitePreviewResponse = z.object({ html: z.string() });
+export type SitePreviewResponse = z.infer<typeof sitePreviewResponse>;
 
 // Learners: readers of a published tutorial (a site with quizzes or assignments). They start
 // anonymous, with their progress in the browser. Signing in with a Scholarkit account keeps the
