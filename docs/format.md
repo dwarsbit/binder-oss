@@ -10,7 +10,7 @@ This is version 5 of the format. Version 1 has been used since Binder
 [the text of a picture](#text-recognized-in-a-picture), from Binder
 0.15; version 4 adds [interviews](#an-interview) and
 [topic groups](#topics), from Binder 0.18; version 5 adds
-[people, places and dates](#people-places-and-dates), from Binder 0.22.
+[people, places and dates](#people-places-and-dates), from Binder 0.23.
 Binder writes a newer version only once a binder has what needs it: its
 first topic, its first picture's text, its first interview or topic
 group, or its first person, place or date. Until then a binder
