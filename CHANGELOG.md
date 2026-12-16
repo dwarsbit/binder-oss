@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.23.0 (unreleased)
+## 0.23.0 (2026-12-16)
 
 - **Account menu**: shows this month's cloud compile on Free and this week's on Plus, with the date it starts again. What's unlimited on your plan, such as cloud compile on Pro and review links on Plus and Pro, has no row.
 - **Timeline**: give a highlight a date, as your source writes it (1566, c. 1566, spring 1566, 10 Aug 1566, 1572–1573), and what happened, and it goes on the binder's timeline with the passage it rests on. Filter it by person, place, topic or source, jump to a year from the bar of years, and export it as CSV. A source with a date of its own, such as a letter, goes on it too.
