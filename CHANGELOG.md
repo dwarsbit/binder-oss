@@ -2,6 +2,7 @@
 
 ## 0.23.0 (unreleased)
 
+- **Account menu**: shows this month's cloud compile on Free and this week's on Plus, with the date it starts again. What's unlimited on your plan, such as cloud compile on Pro and review links on Plus and Pro, has no row.
 - **Timeline**: give a highlight a date, as your source writes it (1566, c. 1566, spring 1566, 10 Aug 1566, 1572–1573), and what happened, and it goes on the binder's timeline with the passage it rests on. Filter it by person, place, topic or source, jump to a year from the bar of years, and export it as CSV. A source with a date of its own, such as a letter, goes on it too.
 - **People and places**: name the people and places a highlight or a source is about. Each has a page, with who or what they are, their other names, when a person lived, your notes, their events on the timeline and the sources that name them. **Same as…** merges two into one. Binders with people, places or dates use version 5 of the binder format.
 - **Map**: see the binder's places on a map under **Timeline** › **Places**, each sized by its events, and filter it by person or topic. Find where a place is by its name (we look it up at Wikidata, and at the World Historical Gazetteer for places that are gone), or type its latitude and longitude. The map ships with Binder, so showing it asks no one.

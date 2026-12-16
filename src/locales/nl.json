@@ -1796,11 +1796,14 @@
   "Load new version": "Nieuwe versie laden",
   "{app} couldn’t open": "{app} kon niet openen",
   "Some of its files didn’t load. Check your internet connection and try again.": "Een deel van de bestanden is niet geladen. Controleer je internetverbinding en probeer het opnieuw.",
+  "Cloud compile this month": "Cloudcompilatie deze maand",
+  "Cloud compile this week": "Cloudcompilatie deze week",
+  "Cloud compile today": "Cloudcompilatie vandaag",
+  "Starts again on {date}": "Begint weer op {date}",
+  "More from midnight UTC": "Meer vanaf middernacht UTC",
   "Storage": "Opslag",
   "{used} of {limit}": "{used} van {limit}",
-  "Cloud compile today": "Cloudcompilatie vandaag",
   "{percent}% used": "{percent}% gebruikt",
-  "More from midnight UTC": "Meer vanaf middernacht UTC",
   "AI this month": "AI deze maand",
   "{left} of {count} credits left": {
     "one": "{left} van {count} credit over",
@@ -1811,7 +1814,6 @@
   "{count} left": "{count} over",
   "Assistant this month": "Assistent deze maand",
   "More from the first of the month": "Meer vanaf de eerste van de maand",
-  "Unlimited review links": "Onbeperkt reviewlinks",
   "{active} of {count} active review links": {
     "one": "{active} van {count} actieve reviewlink",
     "other": "{active} van {count} actieve reviewlinks"

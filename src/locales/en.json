@@ -1796,11 +1796,14 @@
   "Load new version": "Load new version",
   "{app} couldn’t open": "{app} couldn’t open",
   "Some of its files didn’t load. Check your internet connection and try again.": "Some of its files didn’t load. Check your internet connection and try again.",
+  "Cloud compile this month": "Cloud compile this month",
+  "Cloud compile this week": "Cloud compile this week",
+  "Cloud compile today": "Cloud compile today",
+  "Starts again on {date}": "Starts again on {date}",
+  "More from midnight UTC": "More from midnight UTC",
   "Storage": "Storage",
   "{used} of {limit}": "{used} of {limit}",
-  "Cloud compile today": "Cloud compile today",
   "{percent}% used": "{percent}% used",
-  "More from midnight UTC": "More from midnight UTC",
   "AI this month": "AI this month",
   "{left} of {count} credits left": {
     "one": "{left} of {count} credit left",
@@ -1811,7 +1814,6 @@
   "{count} left": "{count} left",
   "Assistant this month": "Assistant this month",
   "More from the first of the month": "More from the first of the month",
-  "Unlimited review links": "Unlimited review links",
   "{active} of {count} active review links": {
     "one": "{active} of {count} active review link",
     "other": "{active} of {count} active review links"

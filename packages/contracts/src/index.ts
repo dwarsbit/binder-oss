@@ -672,9 +672,14 @@ export const aiCredits = z.object({
 });
 export type AiCredits = z.infer<typeof aiCredits>;
 
+/** What a plan's cloud compile is counted over: a UTC month, a week from Monday (UTC) or a UTC day. */
+export const compilePeriod = z.enum(["month", "week", "day"]);
+export type CompilePeriod = z.infer<typeof compilePeriod>;
+
 /**
  * GET /api/usage (browser session or desktop token): the plan and what the user has used of it.
- * Compile time is counted per UTC day: the time each compile held a compile slot, failed ones too.
+ * Compile time is the time each compile held a compile slot, failed ones too, counted per period:
+ * a month on Free, a week on Plus, a day on Pro.
  */
 export const usageResponse = z.object({
   plan,
@@ -683,10 +688,17 @@ export const usageResponse = z.object({
     limitBytes: z.number().int().positive(),
   }),
   compile: z.object({
-    /** Share of today's compile time used, rounded to the nearest whole percent, at most 100. */
+    /** Share of the period's compile time used, rounded to the nearest whole percent, at most 100. */
     usedPercent: z.number().int().min(0).max(100),
-    /** Start of the next UTC day. */
+    /** Start of the next period. */
     resetsAt: z.iso.datetime(),
+    /** Left out by servers from before periods, which count per UTC day. */
+    period: compilePeriod.optional(),
+    /**
+     * Sold as unlimited (Pro): the apps show no meter, as the share is of a fair-use limit that is
+     * never shown. Left out by servers from before.
+     */
+    unlimited: z.boolean().optional(),
   }),
   reviewLinks: z.object({
     /** Unexpired review links across the user's projects. */
@@ -716,8 +728,8 @@ export type UsageResponse = z.infer<typeof usageResponse>;
 
 /**
  * GET /api/plans (public): what the website says about the plans. Compile time is given only as
- * how many times Free's daily amount each plan gets, rounded to the nearest whole number, so the
- * minutes stay on the server.
+ * how many times Free's amount each plan gets per average month, rounded down (whole numbers to
+ * 10, then multiples of 5), so the minutes stay on the server.
  */
 export const plansResponse = z.object({
   compileMultiple: z.object({
@@ -730,6 +742,15 @@ export const plansResponse = z.object({
    * before the assistant.
    */
   assistantMultiple: z.object({ pro: z.number().int().positive() }).optional(),
+  /** What each plan's cloud compile is counted over. Left out by servers from before periods. */
+  compilePeriod: z
+    .object({ free: compilePeriod, plus: compilePeriod, pro: compilePeriod })
+    .optional(),
+  /**
+   * The plans whose cloud compile is sold as unlimited, under a fair-use rule (Pro); their
+   * compileMultiple is not for showing. Left out by servers from before.
+   */
+  compileUnlimited: z.array(plan).optional(),
   /** The longest one compile runs, in seconds, by plan. Left out by servers from before it. */
   compileLimitSeconds: z
     .object({
@@ -2069,8 +2090,12 @@ export const adminUserResponse = z.object({
       limitBytes: z.number().int().positive(),
     }),
     compile: z.object({
-      /** The plan's daily allowance; admins see the minutes. */
+      /** The plan's allowance per period; admins see the minutes. On Pro, the fair-use limit. */
       limitSeconds: z.number().int().positive(),
+      /** What limitSeconds counts over. Left out by older servers, which count per day. */
+      period: compilePeriod.optional(),
+      /** Used in the current period. Left out by older servers. */
+      usedSeconds: z.number().int().nonnegative().optional(),
       /** The last 30 UTC days, oldest first, days without compiles included. */
       days: z.array(
         z.object({
