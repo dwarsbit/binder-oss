@@ -1082,6 +1082,111 @@ export const publishSiteRequest = z.object({
 });
 export type PublishSiteRequest = z.infer<typeof publishSiteRequest>;
 
+// Own domains: a published site, or the owner's sites page, at an address of the owner's own, as
+// notes.example.org instead of scholark.it/@<username>/<slug>/. Pro only. The owner proves the
+// domain is theirs with a TXT record and points it at us with a CNAME; we check both, then serve
+// the site there with a certificate of its own. A sites page domain also serves every site of the
+// owner without a domain of its own, at <domain>/<slug>/.
+
+/**
+ * A domain as the owner types it, made plain: lowercase, without "https://", a path, a port or
+ * the closing dot, and an international name in its ASCII form (xn--). "" when nothing usable is
+ * left. The schema below says whether the result is a domain we take.
+ */
+export function plainDomain(input: string): string {
+  let value = input.trim().toLowerCase();
+  if (!value) return "";
+  if (!/^[a-z][a-z0-9+.-]*:\/\//.test(value)) value = `http://${value}`;
+  try {
+    return new URL(value).hostname.replace(/\.$/, "");
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * A domain for a site: two labels or more of letters, digits and hyphens (no hyphen at either
+ * end), at most 253 characters, ending in a name of letters. Not an IP address.
+ */
+export const siteDomainName = z
+  .string()
+  .max(253, "This domain is too long")
+  .regex(
+    /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]{1,59})$/,
+    "Enter a domain, as notes.example.org",
+  );
+
+/** Where a domain is: waiting for its records, served, broken (the records went), or parked after a downgrade. */
+export const SITE_DOMAIN_STATUSES = ["pending", "live", "broken", "parked"] as const;
+export const siteDomainStatus = z.enum(SITE_DOMAIN_STATUSES);
+export type SiteDomainStatus = z.infer<typeof siteDomainStatus>;
+
+/** A DNS record the owner adds at their domain's provider, and whether our last check found it. */
+export const domainRecord = z.object({
+  type: z.enum(["TXT", "CNAME"]),
+  /** The full name, as "_scholarkit.notes.example.org". */
+  name: z.string(),
+  value: z.string(),
+  found: z.boolean(),
+});
+export type DomainRecord = z.infer<typeof domainRecord>;
+
+export const domainInfo = z.object({
+  domain: siteDomainName,
+  /** https://<domain>/ */
+  url: z.url(),
+  status: siteDomainStatus,
+  /** The TXT record that proves the domain is the owner's, then the CNAME that points it at us. */
+  records: z.array(domainRecord),
+  /**
+   * Where the CNAME points now when it points elsewhere, so the owner can see what to change;
+   * null when it points at us or nothing was found.
+   */
+  pointsTo: z.string().nullable(),
+  /** The old scholark.it address sends readers to the domain (301); false keeps both working. */
+  redirect: z.boolean(),
+  /** Whether the domain has its certificate yet; a live domain without one still waits a few minutes. */
+  secure: z.boolean(),
+  checkedAt: z.iso.datetime().nullable(),
+  /** When we check again by ourselves; null when we don't. */
+  nextCheckAt: z.iso.datetime().nullable(),
+  liveAt: z.iso.datetime().nullable(),
+  /** A broken or parked domain is disconnected then, unless it is fixed (or the plan upgraded) first. */
+  removeAt: z.iso.datetime().nullable(),
+});
+export type DomainInfo = z.infer<typeof domainInfo>;
+
+/**
+ * GET /api/projects/:id/site/domain (owner) and GET /api/account/domain: the site's or the
+ * sites page's domain, or null. limit is how many domains the owner's plan has, sites and sites
+ * page together (0 below Pro); used how many they have. available is false when this server
+ * serves no own domains.
+ */
+export const domainResponse = z.object({
+  domain: domainInfo.nullable(),
+  limit: z.number().int().nonnegative(),
+  used: z.number().int().nonnegative(),
+  available: z.boolean(),
+});
+export type DomainResponse = z.infer<typeof domainResponse>;
+
+/**
+ * PUT /api/projects/:id/site/domain (owner, published site) and PUT /api/account/domain: connect a
+ * domain, or put another one in place of the one there. Answers with the DomainResponse; the
+ * domain starts pending. 403 "domains_unavailable" below Pro or past the limit; 409
+ * "domain_taken" when another site or account has it (the TXT record wins: an owner whose record
+ * is there and the holder's isn't takes it over); 400 "invalid_domain" for one of our own hosts.
+ */
+export const setDomainRequest = z.object({
+  domain: z.string().transform(plainDomain).pipe(siteDomainName),
+  redirect: z.boolean().optional(),
+});
+export type SetDomainRequest = z.input<typeof setDomainRequest>;
+
+/** PATCH /api/projects/:id/site/domain and PATCH /api/account/domain: change how the old address behaves. */
+export const updateDomainRequest = z.object({ redirect: z.boolean() });
+export type UpdateDomainRequest = z.infer<typeof updateDomainRequest>;
+
 // The owner's sites page, <SITES_URL>/@<username>: a profile above the sites, with the pinned
 // ones first as cards. Every plan has it. The account page's Sites page section edits it.
 
