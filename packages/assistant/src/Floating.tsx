@@ -48,30 +48,32 @@ export function AskBar(props: AskBarProps) {
   return (
     <div className="assistant-bar" data-working={props.working || undefined}>
       <AssistantMark />
-      {props.chips?.map((chip) => (
-        <ContextChip
-          key={chip.id}
-          chip={chip}
-          onRemove={
-            props.onRemoveChip ? () => props.onRemoveChip?.(chip.id) : undefined
-          }
+      <div className="assistant-bar-input">
+        {props.chips?.map((chip) => (
+          <ContextChip
+            key={chip.id}
+            chip={chip}
+            onRemove={
+              props.onRemoveChip ? () => props.onRemoveChip?.(chip.id) : undefined
+            }
+          />
+        ))}
+        <textarea
+          ref={input}
+          rows={1}
+          value={props.value}
+          placeholder={props.placeholder}
+          aria-label={t("Ask the assistant")}
+          disabled={props.disabled}
+          onChange={(e) => props.onChange(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              if (canSend && !props.working) props.onSend();
+            }
+          }}
         />
-      ))}
-      <textarea
-        ref={input}
-        rows={1}
-        value={props.value}
-        placeholder={props.placeholder}
-        aria-label={t("Ask the assistant")}
-        disabled={props.disabled}
-        onChange={(e) => props.onChange(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-            e.preventDefault();
-            if (canSend && !props.working) props.onSend();
-          }
-        }}
-      />
+      </div>
       {props.model &&
         (props.onPickModel ? (
           <button type="button" className="assistant-model" onClick={props.onPickModel}>

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.23.1 (unreleased)
+
+- **Assistant**: a long name in the ask bar, such as a book's title, is cut short, so there's always room to type your question.
+- **Argument maps**: in a narrow place, such as the notes next to a source, the map's name and **Show full size** share the top row and the views sit under them.
+
 ## 0.23.0 (2026-12-16)
 
 - **Account menu**: shows this month's cloud compile on Free and this week's on Plus, with the date it starts again. What's unlimited on your plan, such as cloud compile on Pro and review links on Plus and Pro, has no row.

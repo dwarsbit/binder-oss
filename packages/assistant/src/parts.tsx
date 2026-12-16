@@ -43,7 +43,9 @@ export function ContextChip({ chip, onRemove }: { chip: Chip; onRemove?: () => v
   return (
     <span className="assistant-chip" data-tone={chip.tone}>
       {chip.icon && <Icon name={chip.icon} size={13} />}
-      <span className="assistant-chip-label">{chip.label}</span>
+      <span className="assistant-chip-label" title={chip.label}>
+        {chip.label}
+      </span>
       {onRemove && (
         <button
           type="button"

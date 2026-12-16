@@ -941,9 +941,24 @@ button.assistant-model:hover {
   padding: 8px 8px 8px 10px;
   border-radius: 18px;
 }
-.assistant-bar textarea {
+/* What goes with the question shares the line with the input; a long name is cut
+   short, and when they don't fit beside the input they take a line of their own. */
+.assistant-bar-input {
+  display: flex;
   flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
   min-width: 0;
+}
+.assistant-bar-input > .assistant-chip {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: min(200px, 100%);
+}
+.assistant-bar textarea {
+  flex: 1 1 140px;
+  min-width: min(140px, 100%);
   padding: 2px 2px;
   border: 0;
   background: none;
@@ -957,7 +972,10 @@ button.assistant-model:hover {
   outline: none;
 }
 .assistant-bar textarea::placeholder {
+  overflow: hidden;
   color: var(--muted-foreground);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .assistant-bar:focus-within {
   box-shadow:
