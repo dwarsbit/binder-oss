@@ -644,8 +644,8 @@ export function Sidebar(props: SidebarProps) {
           <HelpButton
             start="https://scholarkit.app/docs/binder/getting-started/"
             guide={{
-              label: t("Binder on scholarkit.app"),
-              url: "https://scholarkit.app/binder",
+              label: t("Binder documentation"),
+              url: "https://scholarkit.app/docs/binder/",
             }}
             shortcuts={[
               ["Mod+N", t("Add to binder")],

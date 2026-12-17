@@ -17,7 +17,7 @@
 
 <p align="center">
   <a href="CHANGELOG.md">Changelog</a> ·
-  <a href="docs/guide.md">Guide</a> ·
+  <a href="https://scholarkit.app/docs/binder/">Docs</a> ·
   <a href="https://github.com/dwarsbit/binder-oss/releases">Releases</a> ·
   <a href="https://github.com/dwarsbit/polemic-oss">Polemic</a> ·
   <a href="https://github.com/dwarsbit/cursive-oss">Cursive</a>

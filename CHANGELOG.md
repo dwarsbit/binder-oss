@@ -2,6 +2,7 @@
 
 ## 0.23.1 (unreleased)
 
+- **Help**: **Binder documentation** in the help menu opens our new docs, with guides for literature reviews, close reading, Zotero and interviews, a reference for every feature and a FAQ.
 - **Assistant**: a long name in the ask bar, such as a book's title, is cut short, so there's always room to type your question.
 - **Argument maps**: in a narrow place, such as the notes next to a source, the map's name and **Show full size** share the top row and the views sit under them.
 
