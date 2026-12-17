@@ -151,6 +151,89 @@ pub async fn zotero_cloud_fetch(
     Ok(CloudAnswer { status, body })
 }
 
+/// The most a file from Zotero may hold.
+const FILE_LIMIT: u64 = 256 * 1024 * 1024;
+
+/// Whether a library path is one the local API has: `users/0` or `groups/123`.
+fn local_library_ok(library: &str) -> bool {
+    library == "users/0"
+        || library
+            .strip_prefix("groups/")
+            .is_some_and(|id| !id.is_empty() && id.chars().all(|c| c.is_ascii_digit()))
+}
+
+/// Whether a string is a Zotero item key: letters and digits only.
+fn key_ok(key: &str) -> bool {
+    !key.is_empty() && key.len() <= 16 && key.chars().all(|c| c.is_ascii_alphanumeric())
+}
+
+/// The file on this computer that Zotero gives for an attachment, from the
+/// `file://` address its local API answers with.
+fn local_file_path(answer: &str) -> Result<std::path::PathBuf, String> {
+    let url = url::Url::parse(answer.trim()).map_err(|_| NO_FILE.to_string())?;
+    if url.scheme() != "file" {
+        return Err(NO_FILE.into());
+    }
+    url.to_file_path().map_err(|_| NO_FILE.to_string())
+}
+
+const NO_FILE: &str = "Zotero has no file for this item on this computer.";
+
+/// The bytes of an attachment of the Zotero app's library. Zotero says where
+/// the file is: the webview names only the attachment, never a path.
+#[tauri::command]
+pub fn zotero_local_file(library: String, key: String) -> Result<tauri::ipc::Response, String> {
+    if !local_library_ok(&library) || !key_ok(&key) {
+        return Err("invalid Zotero request".into());
+    }
+    let answer = local_get(&format!("{library}/items/{key}/file/view/url"), "")?;
+    let path = local_file_path(&answer)?;
+    let meta = std::fs::metadata(&path).map_err(|_| NO_FILE.to_string())?;
+    if !meta.is_file() || meta.len() > FILE_LIMIT {
+        return Err(NO_FILE.into());
+    }
+    let bytes = std::fs::read(&path).map_err(|_| NO_FILE.to_string())?;
+    Ok(tauri::ipc::Response::new(bytes))
+}
+
+/// The bytes of a file in Zotero's storage, asked with a source's kept key:
+/// `path` is an attachment's `…/items/<key>/file` on api.zotero.org.
+#[tauri::command]
+pub async fn zotero_cloud_file(id: String, path: String) -> Result<tauri::ipc::Response, String> {
+    if !path.ends_with("/file") {
+        return Err("invalid Zotero request".into());
+    }
+    let url = cloud_url(&path, "")?;
+    let key = match key_entry(&id)?.get_password() {
+        Ok(key) => key,
+        Err(keyring::Error::NoEntry) => String::new(),
+        Err(e) => return Err(e.to_string()),
+    };
+    let no_answer = || "zotero.org didn't answer. Check your connection.".to_string();
+    let response = reqwest::Client::new()
+        .get(url)
+        .header("Zotero-API-Key", key)
+        .header("Zotero-API-Version", "3")
+        .timeout(Duration::from_secs(60))
+        .send()
+        .await
+        .map_err(|_| no_answer())?;
+    if !response.status().is_success() {
+        return Err(format!("Zotero answered {}.", response.status().as_u16()));
+    }
+    if response
+        .content_length()
+        .is_some_and(|length| length > FILE_LIMIT)
+    {
+        return Err("This file is too large to read.".into());
+    }
+    let bytes = response.bytes().await.map_err(|_| no_answer())?;
+    if bytes.len() as u64 > FILE_LIMIT {
+        return Err("This file is too large to read.".into());
+    }
+    Ok(tauri::ipc::Response::new(bytes.to_vec()))
+}
+
 #[tauri::command]
 pub fn zotero_key_set(id: String, key: String) -> Result<(), String> {
     key_entry(&id)?
@@ -327,6 +410,28 @@ mod tests {
             assert_eq!(read(&bib).unwrap_err(), NOT_PICKED);
         }
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn files_only_of_zotero_libraries_and_items() {
+        assert!(local_library_ok("users/0"));
+        assert!(local_library_ok("groups/123"));
+        for library in ["users/1", "groups/", "groups/1a", "groups/1/../x", ""] {
+            assert!(!local_library_ok(library), "{library}");
+        }
+        assert!(key_ok("ABCD1234"));
+        assert!(!key_ok("AB/CD") && !key_ok("") && !key_ok("A B"));
+    }
+
+    #[test]
+    fn reads_the_file_zotero_names() {
+        #[cfg(unix)]
+        assert_eq!(
+            local_file_path("file:///home/a/Zotero/storage/ABC/x%20y.pdf\n").unwrap(),
+            std::path::PathBuf::from("/home/a/Zotero/storage/ABC/x y.pdf")
+        );
+        assert!(local_file_path("https://example.org/x.pdf").is_err());
+        assert!(local_file_path("not a url").is_err());
     }
 
     #[test]

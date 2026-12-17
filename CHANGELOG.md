@@ -2,6 +2,9 @@
 
 ## 0.23.1 (unreleased)
 
+- **Items**: give an item without a file one with **Add a file…** in its details, or by dropping the file on them. An item with a file can **Replace…** or **Remove** it: the old file goes to the trash on your computer, or out of a binder in your account, and your highlights stay, each looked up again in the new file. A highlight Binder can't find there says **Not found in this file**.
+- **Adding files**: when a PDF you add has the DOI of an item without a file, Binder asks whether it's that item's file or a new item.
+- **Zotero**: works you add from Zotero bring their PDFs along, with **Bring their PDFs from Zotero**. Works you added earlier get **Get the PDF from Zotero**. From zotero.org, Binder gets the files in Zotero's storage; from the Zotero app on your computer, any file, in the desktop app.
 - **Help**: **Binder documentation** in the help menu opens our new docs, with guides for literature reviews, close reading, Zotero and interviews, a reference for every feature and a FAQ.
 - **Assistant**: a long name in the ask bar, such as a book's title, is cut short, so there's always room to type your question.
 - **Argument maps**: in a narrow place, such as the notes next to a source, the map's name and **Show full size** share the top row and the views sit under them.

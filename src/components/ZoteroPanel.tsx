@@ -19,6 +19,7 @@ import {
   type ZoteroLibrary,
 } from "@scholarkit/editor/references/zotero";
 import { t, tn } from "@scholarkit/i18n";
+import { loadZoteroFiles, saveZoteroFiles } from "@/lib/prefs";
 
 /** A collection with how deep it sits, for a list that reads as a tree. */
 interface Shelf extends ZoteroCollection {
@@ -64,8 +65,12 @@ export function ZoteroPanel({
 }: {
   /** Whether a Zotero item is in the binder already, by library and key. */
   inBinder: (library: string, key: string) => boolean;
-  /** Adds works; gives how many were added. */
-  onAdd: (library: ZoteroLibrary, items: ZoteroItem[]) => Promise<number>;
+  /** Adds works, with their files when asked; gives how many were added, and how many of those came without a file. */
+  onAdd: (
+    library: ZoteroLibrary,
+    items: ZoteroItem[],
+    options: { files: boolean },
+  ) => Promise<{ added: number; withoutFile: number }>;
   onSettings: () => void;
   onClose: () => void;
 }) {
@@ -79,6 +84,7 @@ export function ZoteroPanel({
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [added, setAdded] = useState<string | null>(null);
+  const [withFiles, setWithFiles] = useState(loadZoteroFiles);
   const library = libraries?.[libraryAt] ?? null;
 
   useEffect(() => {
@@ -137,16 +143,32 @@ export function ZoteroPanel({
     if (!library || busy) return;
     setBusy(true);
     setProblem(null);
+    if (withFiles) setAdded(t("Adding the works and their PDFs…"));
     try {
-      const count = await onAdd(library, items);
+      const { added: count, withoutFile } = await onAdd(library, items, {
+        files: withFiles,
+      });
       setAdded(
         count === 0
           ? t("Nothing was added: these works are in the binder already.")
-          : tn(
-              count,
-              "Added {count} work to the inbox.",
-              "Added {count} works to the inbox.",
-            ),
+          : [
+              tn(
+                count,
+                "Added {count} work to the inbox.",
+                "Added {count} works to the inbox.",
+              ),
+              withoutFile === 0
+                ? ""
+                : count === 1
+                  ? t("Zotero had no PDF for it.")
+                  : tn(
+                      withoutFile,
+                      "{count} came without a PDF: Zotero had none for it.",
+                      "{count} came without a PDF: Zotero had none for them.",
+                    ),
+            ]
+              .filter(Boolean)
+              .join(" "),
       );
     } catch (error) {
       setProblem(messageOf(error));
@@ -302,7 +324,19 @@ export function ZoteroPanel({
         >
           {problem ?? added ?? ""}
         </p>
-        <div className="mt-2 flex justify-end gap-2">
+        <div className="mt-2 flex items-center justify-end gap-2">
+          <label className="mr-auto flex items-center gap-2 text-[13px]">
+            <input
+              type="checkbox"
+              className="size-3.5 accent-[var(--tint)]"
+              checked={withFiles}
+              onChange={(event) => {
+                setWithFiles(event.target.checked);
+                saveZoteroFiles(event.target.checked);
+              }}
+            />
+            {t("Bring their PDFs from Zotero")}
+          </label>
           <button type="button" className={BUTTON} onClick={onClose}>
             {t("Done")}
           </button>

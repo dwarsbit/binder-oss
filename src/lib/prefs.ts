@@ -72,3 +72,8 @@ export const saveSearchByMeaning = (on: boolean) =>
 export const loadTextLanguages = () => recall("binder.text-languages");
 export const saveTextLanguages = (languages: string) =>
   remember("binder.text-languages", languages);
+
+/** Whether works added from Zotero bring their PDFs along. On at first. */
+export const loadZoteroFiles = () => recall("binder.zotero-files") !== "off";
+export const saveZoteroFiles = (on: boolean) =>
+  remember("binder.zotero-files", on ? "on" : "off");

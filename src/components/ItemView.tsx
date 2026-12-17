@@ -7,9 +7,11 @@ import {
   ExternalLink,
   FileDown,
   FolderInput,
+  Library,
   Headphones,
   Network,
   Trash2,
+  Upload,
   X,
 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -355,6 +357,18 @@ export interface ItemViewProps {
   findingPdf?: boolean;
   /** Whether a free PDF was looked for and none was found. */
   noFreePdf?: boolean;
+  /**
+   * Picks a file on this computer to be the item's own: added, or in place
+   * of the one it has. Absent where the item takes no file of its own.
+   */
+  onChooseFile?: () => void;
+  /** Makes a file dropped on the item's details its own. Absent with `onChooseFile`. */
+  onDropFile?: (file: File) => void;
+  /** Gets the file of an item added from Zotero, from Zotero; absent for other items. */
+  onFileFromZotero?: () => void;
+  gettingFile?: boolean;
+  /** Takes the item's file away; absent where it has none or can't change. */
+  onRemoveFile?: () => void;
   onDelete: () => void;
   /** Moves the item to another binder of the account; absent where the binder isn't in it. */
   onMove?: () => void;
@@ -392,6 +406,75 @@ export interface ItemViewProps {
 }
 
 /** An item: its details over the notes on it, in blocks. */
+/**
+ * The item's title and details, where a file dropped becomes the item's
+ * own; the notes below keep their own drop, which puts a file in a note.
+ */
+function FileDrop({
+  title,
+  hasFile,
+  onDrop,
+  children,
+}: {
+  title: string;
+  hasFile: boolean;
+  /** Absent where the item takes no file: the details are only shown. */
+  onDrop?: (file: File) => void;
+  children: React.ReactNode;
+}) {
+  const [over, setOver] = useState(false);
+  const depth = useRef(0);
+  const hasFiles = (event: React.DragEvent) =>
+    event.dataTransfer.types.includes("Files");
+  if (!onDrop) return <>{children}</>;
+  return (
+    <div
+      className="item-head"
+      // The window's cover, for a new item, stays away while a file is over the details.
+      onDragEnter={(event) => {
+        if (!hasFiles(event)) return;
+        event.stopPropagation();
+        depth.current += 1;
+        setOver(true);
+      }}
+      onDragLeave={(event) => {
+        if (!hasFiles(event)) return;
+        event.stopPropagation();
+        depth.current = Math.max(0, depth.current - 1);
+        if (depth.current === 0) setOver(false);
+      }}
+      onDragOver={(event) => {
+        if (!hasFiles(event)) return;
+        // Not the window's drop, which adds a new item.
+        event.preventDefault();
+        event.stopPropagation();
+        event.dataTransfer.dropEffect = "copy";
+      }}
+      onDrop={(event) => {
+        depth.current = 0;
+        setOver(false);
+        const file = event.dataTransfer.files[0];
+        if (!file) return;
+        event.preventDefault();
+        event.stopPropagation();
+        onDrop(file);
+      }}
+    >
+      {children}
+      {over && (
+        <div className="item-drop-cover" aria-hidden>
+          <span>
+            {hasFile
+              ? t("Drop to replace the item's file")
+              : t("Drop to make this the item's file")}
+          </span>
+          <span className="item-drop-title">{title}</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function ItemView({ focusRef, focusEndRef, titleRef, ...props }: ItemViewProps) {
   const { item } = props;
   const scroller = useRef<HTMLDivElement>(null);
@@ -533,310 +616,364 @@ export function ItemView({ focusRef, focusEndRef, titleRef, ...props }: ItemView
 
       <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto" id="page-scroll">
         <article className="page" key={props.opened}>
-          <TitleField
-            value={props.title}
-            readOnly={props.readOnly}
-            fieldRef={titleRef}
-            onChange={props.onTitle}
-            onDone={props.onTitleDone}
-            onEnter={() => focusRef.current?.()}
-          />
-          <dl className="item-props">
-            <dt>{t("Kind")}</dt>
-            <dd>
-              <Select
-                className="prop-input w-auto"
-                aria-label={t("Kind")}
-                disabled={props.readOnly}
-                value={item.kind}
-                options={KINDS.map((kind) => ({
-                  value: kind.id,
-                  label: kind.label,
-                  icon: <KindIcon kind={kind.id} />,
-                }))}
-                onChange={(kind) => {
-                  // A note has no status; a source taken for a note keeps none either.
-                  const status = isOwnWriting(kind)
-                    ? kind === "thought"
-                      ? item.status
-                      : null
-                    : (item.status ?? "inbox");
-                  props.onChange({ kind, status });
-                }}
-              />
-            </dd>
-            {item.kind !== "note" && (
-              <>
-                <dt>{t("Status")}</dt>
-                <dd className="flex-nowrap">
-                  <Select
-                    className="prop-input w-auto"
-                    aria-label={t("Status")}
-                    disabled={props.readOnly}
-                    value={item.status ?? ""}
-                    options={[
-                      ...(item.kind === "thought"
-                        ? [{ value: "", label: t("In notes"), icon: <StatusDot /> }]
-                        : []),
-                      ...STATUSES.map((status) => ({
-                        value: status.id as string,
-                        label: status.label,
-                        icon: <StatusDot status={status.id} />,
-                      })),
-                    ]}
-                    onChange={(status) => props.onChange({ status: status || null })}
-                  />
-                </dd>
-              </>
-            )}
-            {shown.map((field) => (
-              <TextField
-                key={field}
-                label={LABELS[field]}
-                value={
-                  field === "authors"
-                    ? item.authors.join("; ")
-                    : field === "speakers"
-                      ? item.speakers.join(", ")
-                      : item[field]
-                }
-                placeholder={PLACEHOLDERS[field]}
-                readOnly={props.readOnly}
-                onCommit={(value) =>
-                  props.onChange({
-                    [KEY_OF[field]]:
-                      field === "authors" || field === "speakers"
-                        ? value
-                            .split(field === "authors" ? ";" : ",")
-                            .map((name) => name.trim())
-                            .filter(Boolean)
-                        : value,
-                  })
-                }
-                action={
-                  linkOf(field) ? (
-                    <button
-                      type="button"
-                      className={LINK_BUTTON}
-                      onClick={() => props.onOpenLink(linkOf(field))}
-                    >
-                      <ExternalLink className="size-3" aria-hidden />
-                      {t("Open")}
-                    </button>
-                  ) : undefined
-                }
-              />
-            ))}
-            {folded.length > 0 && (
-              <>
-                <dt />
-                <dd>
-                  <button
-                    type="button"
-                    className={cn(LINK_BUTTON, "-ml-1.5 text-muted-foreground")}
-                    onClick={() => setAllDetails(true)}
-                  >
-                    <ChevronDown className="size-3" aria-hidden />
-                    {tn(folded.length, "{count} more detail", "{count} more details")}
-                  </button>
-                </dd>
-              </>
-            )}
-            {!item.file && (props.onFindPdf || props.onKeep) && (
-              <>
-                <dt>{t("File")}</dt>
-                <dd>
-                  {props.onFindPdf &&
-                    (props.noFreePdf && !props.findingPdf ? (
-                      <span className="text-muted-foreground">
-                        {t("No free PDF is known for this DOI.")}
-                      </span>
-                    ) : (
+          <FileDrop
+            title={props.title}
+            hasFile={Boolean(item.file)}
+            onDrop={props.onDropFile}
+          >
+            <TitleField
+              value={props.title}
+              readOnly={props.readOnly}
+              fieldRef={titleRef}
+              onChange={props.onTitle}
+              onDone={props.onTitleDone}
+              onEnter={() => focusRef.current?.()}
+            />
+            <dl className="item-props">
+              <dt>{t("Kind")}</dt>
+              <dd>
+                <Select
+                  className="prop-input w-auto"
+                  aria-label={t("Kind")}
+                  disabled={props.readOnly}
+                  value={item.kind}
+                  options={KINDS.map((kind) => ({
+                    value: kind.id,
+                    label: kind.label,
+                    icon: <KindIcon kind={kind.id} />,
+                  }))}
+                  onChange={(kind) => {
+                    // A note has no status; a source taken for a note keeps none either.
+                    const status = isOwnWriting(kind)
+                      ? kind === "thought"
+                        ? item.status
+                        : null
+                      : (item.status ?? "inbox");
+                    props.onChange({ kind, status });
+                  }}
+                />
+              </dd>
+              {item.kind !== "note" && (
+                <>
+                  <dt>{t("Status")}</dt>
+                  <dd className="flex-nowrap">
+                    <Select
+                      className="prop-input w-auto"
+                      aria-label={t("Status")}
+                      disabled={props.readOnly}
+                      value={item.status ?? ""}
+                      options={[
+                        ...(item.kind === "thought"
+                          ? [{ value: "", label: t("In notes"), icon: <StatusDot /> }]
+                          : []),
+                        ...STATUSES.map((status) => ({
+                          value: status.id as string,
+                          label: status.label,
+                          icon: <StatusDot status={status.id} />,
+                        })),
+                      ]}
+                      onChange={(status) => props.onChange({ status: status || null })}
+                    />
+                  </dd>
+                </>
+              )}
+              {shown.map((field) => (
+                <TextField
+                  key={field}
+                  label={LABELS[field]}
+                  value={
+                    field === "authors"
+                      ? item.authors.join("; ")
+                      : field === "speakers"
+                        ? item.speakers.join(", ")
+                        : item[field]
+                  }
+                  placeholder={PLACEHOLDERS[field]}
+                  readOnly={props.readOnly}
+                  onCommit={(value) =>
+                    props.onChange({
+                      [KEY_OF[field]]:
+                        field === "authors" || field === "speakers"
+                          ? value
+                              .split(field === "authors" ? ";" : ",")
+                              .map((name) => name.trim())
+                              .filter(Boolean)
+                          : value,
+                    })
+                  }
+                  action={
+                    linkOf(field) ? (
                       <button
                         type="button"
                         className={LINK_BUTTON}
-                        disabled={props.findingPdf}
-                        onClick={props.onFindPdf}
+                        onClick={() => props.onOpenLink(linkOf(field))}
                       >
-                        <FileDown className="size-3" aria-hidden />
-                        {props.findingPdf
-                          ? t("Looking for a free PDF…")
-                          : t("Find a free PDF")}
+                        <ExternalLink className="size-3" aria-hidden />
+                        {t("Open")}
                       </button>
-                    ))}
-                  {props.onKeep && (
+                    ) : undefined
+                  }
+                />
+              ))}
+              {folded.length > 0 && (
+                <>
+                  <dt />
+                  <dd>
                     <button
                       type="button"
-                      className={LINK_BUTTON}
-                      disabled={props.keeping}
-                      onClick={props.onKeep}
+                      className={cn(LINK_BUTTON, "-ml-1.5 text-muted-foreground")}
+                      onClick={() => setAllDetails(true)}
                     >
-                      <Globe className="size-3" aria-hidden />
-                      {props.keeping ? t("Keeping the page…") : t("Keep the page text")}
+                      <ChevronDown className="size-3" aria-hidden />
+                      {tn(folded.length, "{count} more detail", "{count} more details")}
                     </button>
-                  )}
-                </dd>
-              </>
-            )}
-            {item.file && (
-              <>
-                <dt>{item.kind === "interview" ? t("Transcript") : t("File")}</dt>
-                <dd>
-                  <span className="min-w-0 truncate" title={item.file}>
-                    {baseName(item.file)}
-                  </span>
-                  {item.kind === "interview" ? (
-                    <>
-                      {props.onRead && (
+                  </dd>
+                </>
+              )}
+              {!item.file &&
+                (props.onChooseFile || props.onFindPdf || props.onKeep) && (
+                  <>
+                    <dt>{t("File")}</dt>
+                    <dd>
+                      {props.onChooseFile && (
                         <button
                           type="button"
                           className={LINK_BUTTON}
-                          onClick={props.onRead}
+                          onClick={props.onChooseFile}
                         >
-                          <BookOpen className="size-3" aria-hidden />
-                          {t("Read")}
+                          <Upload className="size-3" aria-hidden />
+                          {t("Add a file…")}
                         </button>
                       )}
-                      {props.onEditInRapport && (
+                      {props.onFileFromZotero && (
                         <button
                           type="button"
                           className={LINK_BUTTON}
-                          onClick={props.onEditInRapport}
+                          disabled={props.gettingFile}
+                          onClick={props.onFileFromZotero}
+                        >
+                          <Library className="size-3" aria-hidden />
+                          {props.gettingFile
+                            ? t("Getting the PDF from Zotero…")
+                            : t("Get the PDF from Zotero")}
+                        </button>
+                      )}
+                      {props.onFindPdf &&
+                        (props.noFreePdf && !props.findingPdf ? (
+                          <span className="text-muted-foreground">
+                            {t("No free PDF is known for this DOI.")}
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            className={LINK_BUTTON}
+                            disabled={props.findingPdf}
+                            onClick={props.onFindPdf}
+                          >
+                            <FileDown className="size-3" aria-hidden />
+                            {props.findingPdf
+                              ? t("Looking for a free PDF…")
+                              : t("Find a free PDF")}
+                          </button>
+                        ))}
+                      {props.onKeep && (
+                        <button
+                          type="button"
+                          className={LINK_BUTTON}
+                          disabled={props.keeping}
+                          onClick={props.onKeep}
+                        >
+                          <Globe className="size-3" aria-hidden />
+                          {props.keeping
+                            ? t("Keeping the page…")
+                            : t("Keep the page text")}
+                        </button>
+                      )}
+                    </dd>
+                  </>
+                )}
+              {item.file && (
+                <>
+                  <dt>{item.kind === "interview" ? t("Transcript") : t("File")}</dt>
+                  <dd>
+                    <span className="min-w-0 truncate" title={item.file}>
+                      {baseName(item.file)}
+                    </span>
+                    {item.kind === "interview" ? (
+                      <>
+                        {props.onRead && (
+                          <button
+                            type="button"
+                            className={LINK_BUTTON}
+                            onClick={props.onRead}
+                          >
+                            <BookOpen className="size-3" aria-hidden />
+                            {t("Read")}
+                          </button>
+                        )}
+                        {props.onEditInRapport && (
+                          <button
+                            type="button"
+                            className={LINK_BUTTON}
+                            onClick={props.onEditInRapport}
+                          >
+                            <ExternalLink className="size-3" aria-hidden />
+                            {t("Edit in Rapport")}
+                          </button>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          className={LINK_BUTTON}
+                          onClick={() => item.file && props.onOpenFile(item.file)}
                         >
                           <ExternalLink className="size-3" aria-hidden />
-                          {t("Edit in Rapport")}
+                          {t("Open")}
                         </button>
-                      )}
-                    </>
-                  ) : (
-                    <button
-                      type="button"
-                      className={LINK_BUTTON}
-                      onClick={() => item.file && props.onOpenFile(item.file)}
-                    >
-                      <ExternalLink className="size-3" aria-hidden />
-                      {t("Open")}
-                    </button>
-                  )}
-                </dd>
-              </>
-            )}
-            {item.recording && (
-              <>
-                <dt>{t("Recording")}</dt>
-                <dd>
-                  <span className="min-w-0 truncate" title={item.recording}>
-                    {baseName(item.recording)}
-                  </span>
-                  {props.onListen && (
-                    <button
-                      type="button"
-                      className={LINK_BUTTON}
-                      onClick={props.onListen}
-                    >
-                      <Headphones className="size-3" aria-hidden />
-                      {t("Listen")}
-                    </button>
-                  )}
-                </dd>
-              </>
-            )}
-            {(!props.readOnly || item.topics.length > 0) && (
-              <>
-                <dt>{t("Topics")}</dt>
-                <dd>
-                  <TopicField
-                    chosen={item.topics}
-                    topics={props.topics}
-                    onChange={
-                      props.readOnly
-                        ? undefined
-                        : (topics) => props.onChange({ topics })
-                    }
-                    onOpen={props.onOpenTopic}
-                  />
-                </dd>
-              </>
-            )}
-            {(item.people.length > 0 || (!props.readOnly && props.people)) && (
-              <>
-                <dt>{t("People")}</dt>
-                <dd>
-                  <TopicField
-                    kind="person"
-                    chosen={item.people}
-                    topics={props.people ?? []}
-                    onChange={
-                      props.readOnly
-                        ? undefined
-                        : (people) => props.onChange({ people })
-                    }
-                    onOpen={
-                      props.onOpenName && ((name) => props.onOpenName!("person", name))
-                    }
-                  />
-                </dd>
-              </>
-            )}
-            {(item.places.length > 0 || (!props.readOnly && props.places)) && (
-              <>
-                <dt>{t("Places")}</dt>
-                <dd>
-                  <TopicField
-                    kind="place"
-                    chosen={item.places}
-                    topics={props.places ?? []}
-                    onChange={
-                      props.readOnly
-                        ? undefined
-                        : (places) => props.onChange({ places })
-                    }
-                    onOpen={
-                      props.onOpenName && ((name) => props.onOpenName!("place", name))
-                    }
-                  />
-                </dd>
-              </>
-            )}
-            {(item.dated || (!props.readOnly && (props.people || props.places))) && (
-              <>
-                <dt>{t("Dated")}</dt>
-                <dd>
-                  <DatedField
-                    value={item.dated}
-                    readOnly={Boolean(props.readOnly)}
-                    onChange={(dated) => props.onChange({ dated })}
-                  />
-                </dd>
-              </>
-            )}
-            {props.readOnly ? (
-              item.tags.length > 0 && <Tags tags={item.tags} />
-            ) : (
-              <Tags
-                tags={item.tags}
-                path={item.path}
-                onChange={(tags) => props.onChange({ tags })}
-              />
-            )}
-            {item.added && (
-              <>
-                <dt>{t("Added")}</dt>
-                <dd className="text-muted-foreground tabular-nums">{item.added}</dd>
-              </>
-            )}
-            {props.addedBy && (
-              <>
-                <dt>{t("Added by")}</dt>
-                <dd className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
-                  {props.addedByPerson && (
-                    <Face person={props.addedByPerson} size={18} />
-                  )}
-                  <span className="truncate">{props.addedBy}</span>
-                </dd>
-              </>
-            )}
-          </dl>
+                        {props.onChooseFile && (
+                          <button
+                            type="button"
+                            className={LINK_BUTTON}
+                            onClick={props.onChooseFile}
+                          >
+                            <Upload className="size-3" aria-hidden />
+                            {t("Replace…")}
+                          </button>
+                        )}
+                        {props.onRemoveFile && (
+                          <button
+                            type="button"
+                            className={cn(LINK_BUTTON, "text-muted-foreground")}
+                            onClick={props.onRemoveFile}
+                          >
+                            {t("Remove")}
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </dd>
+                </>
+              )}
+              {item.recording && (
+                <>
+                  <dt>{t("Recording")}</dt>
+                  <dd>
+                    <span className="min-w-0 truncate" title={item.recording}>
+                      {baseName(item.recording)}
+                    </span>
+                    {props.onListen && (
+                      <button
+                        type="button"
+                        className={LINK_BUTTON}
+                        onClick={props.onListen}
+                      >
+                        <Headphones className="size-3" aria-hidden />
+                        {t("Listen")}
+                      </button>
+                    )}
+                  </dd>
+                </>
+              )}
+              {(!props.readOnly || item.topics.length > 0) && (
+                <>
+                  <dt>{t("Topics")}</dt>
+                  <dd>
+                    <TopicField
+                      chosen={item.topics}
+                      topics={props.topics}
+                      onChange={
+                        props.readOnly
+                          ? undefined
+                          : (topics) => props.onChange({ topics })
+                      }
+                      onOpen={props.onOpenTopic}
+                    />
+                  </dd>
+                </>
+              )}
+              {(item.people.length > 0 || (!props.readOnly && props.people)) && (
+                <>
+                  <dt>{t("People")}</dt>
+                  <dd>
+                    <TopicField
+                      kind="person"
+                      chosen={item.people}
+                      topics={props.people ?? []}
+                      onChange={
+                        props.readOnly
+                          ? undefined
+                          : (people) => props.onChange({ people })
+                      }
+                      onOpen={
+                        props.onOpenName &&
+                        ((name) => props.onOpenName!("person", name))
+                      }
+                    />
+                  </dd>
+                </>
+              )}
+              {(item.places.length > 0 || (!props.readOnly && props.places)) && (
+                <>
+                  <dt>{t("Places")}</dt>
+                  <dd>
+                    <TopicField
+                      kind="place"
+                      chosen={item.places}
+                      topics={props.places ?? []}
+                      onChange={
+                        props.readOnly
+                          ? undefined
+                          : (places) => props.onChange({ places })
+                      }
+                      onOpen={
+                        props.onOpenName && ((name) => props.onOpenName!("place", name))
+                      }
+                    />
+                  </dd>
+                </>
+              )}
+              {(item.dated || (!props.readOnly && (props.people || props.places))) && (
+                <>
+                  <dt>{t("Dated")}</dt>
+                  <dd>
+                    <DatedField
+                      value={item.dated}
+                      readOnly={Boolean(props.readOnly)}
+                      onChange={(dated) => props.onChange({ dated })}
+                    />
+                  </dd>
+                </>
+              )}
+              {props.readOnly ? (
+                item.tags.length > 0 && <Tags tags={item.tags} />
+              ) : (
+                <Tags
+                  tags={item.tags}
+                  path={item.path}
+                  onChange={(tags) => props.onChange({ tags })}
+                />
+              )}
+              {item.added && (
+                <>
+                  <dt>{t("Added")}</dt>
+                  <dd className="text-muted-foreground tabular-nums">{item.added}</dd>
+                </>
+              )}
+              {props.addedBy && (
+                <>
+                  <dt>{t("Added by")}</dt>
+                  <dd className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
+                    {props.addedByPerson && (
+                      <Face person={props.addedByPerson} size={18} />
+                    )}
+                    <span className="truncate">{props.addedBy}</span>
+                  </dd>
+                </>
+              )}
+            </dl>
+          </FileDrop>
           {props.assistant}
           <Editor
             markdown={item.markdown}

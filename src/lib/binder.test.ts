@@ -3,6 +3,8 @@ import {
   authorsShort,
   fileNameFor,
   freeItemPath,
+  ownFilePath,
+  takesFile,
   itemByline,
   itemsOf,
   kindOfFile,
@@ -225,6 +227,26 @@ describe("names", () => {
     expect(freeItemPath(project, "Notes", "", "items", "items/Notes.md").path).toBe(
       "items/Notes.md",
     );
+  });
+
+  it("names an item's own file after the item, unless another file has that name", () => {
+    const project = {
+      name: "Thesis",
+      folders: ["items"],
+      pages: { "items/Paper.md": "", "items/Book.md": "" },
+      files: ["items/Book.epub", "items/Paper.pdf"],
+    };
+    expect(ownFilePath(project, "items/Book.md", ".PDF")).toBe("items/Book.pdf");
+    expect(ownFilePath(project, "items/Book.md", ".epub")).toBeNull();
+    expect(ownFilePath(project, "items/Book.md", ".epub", "items/Book.epub")).toBe(
+      "items/Book.epub",
+    );
+    expect(
+      ownFilePath(project, "items/Paper.md", ".pdf", "items/Other.pdf"),
+    ).toBeNull();
+    expect(takesFile("article")).toBe(true);
+    expect(takesFile("note")).toBe(false);
+    expect(takesFile("interview")).toBe(false);
   });
 
   it("takes a file's kind and title from its name", () => {

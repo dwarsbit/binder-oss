@@ -35,6 +35,7 @@ import {
   categoryLabel,
   oneLine,
   hasPlace,
+  missingHighlights,
   placeMark,
   unitOf,
   type Category,
@@ -60,7 +61,15 @@ import {
 } from "@/lib/ocr";
 import { openPdf, pageText, type PdfDocument } from "@/lib/pdf";
 import { loadTextLanguages, saveTextLanguages } from "@/lib/prefs";
-import { htmlPages, isEpub, isPaged, isPdf, matchesIn } from "@/lib/text";
+import {
+  htmlPages,
+  isEpub,
+  isPaged,
+  isPdf,
+  isReadable,
+  matchesIn,
+  textOfBytes,
+} from "@/lib/text";
 import { keptArticle } from "@/lib/webpage";
 import { formatTime, isTranscriptPath, readTranscript } from "@/lib/transcript";
 import { TopicChip, TopicField, TopicPicker } from "./TopicPicker";
@@ -1140,10 +1149,14 @@ function ProposedCard({
   );
 }
 
+/** No highlight missing: one set for every render. */
+const NONE_MISSING: ReadonlySet<string> = new Set();
+
 /** One highlight in the side panel: drag it into the notes, or add it there. */
 function HighlightCard({
   highlight,
   unit,
+  missing = false,
   onOpen,
   onCategory,
   onRemove,
@@ -1166,6 +1179,8 @@ function HighlightCard({
   onOpenName?: (kind: "person" | "place", name: string) => void;
   highlight: Highlight;
   unit: Unit;
+  /** Whether the file hasn't got the highlight's text where it says. */
+  missing?: boolean;
   onOpen: () => void;
   onCategory: (category: Category) => void;
   onRemove: () => void;
@@ -1261,6 +1276,11 @@ function HighlightCard({
       <button type="button" className="highlight-text" onClick={onOpen}>
         {highlight.text}
       </button>
+      {missing && (
+        <p className="pt-0.5 pl-4 text-2xs text-muted-foreground">
+          {t("Not found in this file")}
+        </p>
+      )}
       <TopicField
         small
         className="pt-1 pl-4"
@@ -1454,6 +1474,33 @@ export function Reader(props: ReaderProps) {
     };
   }, [file, readBytes]);
   const data = bytes?.file === file ? bytes.data : undefined;
+
+  // The highlights the file doesn't have where they say, as after the file was replaced.
+  const marksKey = highlights
+    .map((h) => `${h.id}:${h.page ?? ""}:${h.text}`)
+    .join("\n");
+  const checks =
+    Boolean(data) && !transcript && isReadable(file) && highlights.length > 0;
+  const [checked, setChecked] = useState<{ key: string; missing: Set<string> } | null>(
+    null,
+  );
+  const checkKey = `${file}\n${marksKey}`;
+  const missing = checks && checked?.key === checkKey ? checked.missing : NONE_MISSING;
+  useEffect(() => {
+    if (!checks || !data) return;
+    let cancelled = false;
+    textOfBytes(file, data).then(
+      (pages) =>
+        !cancelled &&
+        setChecked({ key: checkKey, missing: missingHighlights(highlights, pages) }),
+      () => {},
+    );
+    return () => {
+      cancelled = true;
+    };
+    // The highlights by what they say and where (the key), not by the array.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [checks, data, checkKey]);
 
   // The text of every page, for finding: read once, when first asked for.
   useEffect(() => {
@@ -1847,6 +1894,7 @@ export function Reader(props: ReaderProps) {
                     key={h.id}
                     highlight={h}
                     unit={unit}
+                    missing={missing.has(h.id)}
                     onOpen={() => go({ page: h.page, highlight: h.id, find: false })}
                     onCategory={(category) => props.onChangeHighlight(h.id, category)}
                     onRemove={() => props.onRemoveHighlight(h.id)}

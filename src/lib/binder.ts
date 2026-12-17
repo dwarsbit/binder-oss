@@ -558,6 +558,26 @@ export function freeItemPath(
   }
 }
 
+/** Whether an item of this kind can be given a file of its own: not a note, a thought or an interview. */
+export const takesFile = (kind: Kind) =>
+  kind !== "note" && kind !== "thought" && kind !== "interview";
+
+/**
+ * Where an item's own file goes: next to it, named after it, with the
+ * file's extension. Null when another file has that name already;
+ * `replacing` is the file it takes the place of, which may have it.
+ */
+export function ownFilePath(
+  project: Project,
+  itemPath: string,
+  extension: string,
+  replacing?: string | null,
+): string | null {
+  const file = itemPath.replace(/\.md$/i, extension.toLowerCase());
+  if (replacing && replacing.toLowerCase() === file.toLowerCase()) return file;
+  return taken(project, file) ? null : file;
+}
+
 /** Kinds a file is taken for, by its extension. */
 export function kindOfFile(name: string): Kind {
   const extension = extensionOf(name);

@@ -297,3 +297,75 @@ export function retargetFileLinks(
   }
   return writes;
 }
+
+/**
+ * Text as highlights are looked for in a file's text: lower case, the
+ * same quotes and dashes, without spaces, line breaks or soft hyphens.
+ * A highlight is in a page when its key is in the page's key.
+ */
+export function matchKey(text: string): string {
+  return text
+    .normalize("NFC")
+    .toLowerCase()
+    .replace(/[“”„]/g, '"')
+    .replace(/[‘’‚]/g, "'")
+    .replace(/[‐‑‒–—]/g, "-")
+    .replace(/[\s\u00ad]+/g, "");
+}
+
+/**
+ * The highlights that aren't in a file's text, by id: each is looked for
+ * on its page (or chapter), or anywhere in a file without pages. `pages`
+ * holds the text of each page, from page 1. A page without text, as in a
+ * scan Binder hasn't read, has none missing.
+ */
+export function missingHighlights(
+  highlights: Highlight[],
+  pages: string[],
+): Set<string> {
+  const keys = pages.map(matchKey);
+  const whole = keys.join("");
+  const missing = new Set<string>();
+  for (const h of highlights) {
+    const needle = matchKey(h.text);
+    if (!needle) continue;
+    const page =
+      typeof h.page === "number" && h.page > 0 ? keys[h.page - 1] : undefined;
+    const text = page ?? whole;
+    // A page without text, such as a scan, can't tell.
+    if (text && !text.includes(needle)) missing.add(h.id);
+  }
+  return missing;
+}
+
+/**
+ * The highlights placed again in a new file, as when a file is replaced:
+ * a highlight not on its page moves to the first page that has its
+ * text, and one the file doesn't have at all stays as it was. Gives the
+ * highlights, whether any moved, and the ids of the ones not found.
+ */
+export function placeHighlights(
+  highlights: Highlight[],
+  pages: string[],
+): { highlights: Highlight[]; moved: boolean; missing: string[] } {
+  const keys = pages.map(matchKey);
+  const paged = pages.length > 1;
+  const missing: string[] = [];
+  let moved = false;
+  const placed = highlights.map((h) => {
+    const needle = matchKey(h.text);
+    if (!needle) return h;
+    const own = typeof h.page === "number" && h.page > 0 ? keys[h.page - 1] : undefined;
+    if (own?.includes(needle)) return h;
+    const at = keys.findIndex((key) => key.includes(needle));
+    if (at < 0) {
+      missing.push(h.id);
+      return h;
+    }
+    const page = paged || typeof h.page === "number" ? at + 1 : h.page;
+    if (page === h.page) return h;
+    moved = true;
+    return { ...h, page };
+  });
+  return { highlights: placed, moved, missing };
+}

@@ -54,6 +54,11 @@ export function htmlPages(source: string): string[] {
 export async function readText(store: BinderStore, path: string): Promise<string[]> {
   const bytes = await store.readBytes(path);
   if (!bytes) return [];
+  return textOfBytes(path, bytes);
+}
+
+/** The text of a file's bytes, by page, as its name says to read them. */
+export async function textOfBytes(path: string, bytes: ArrayBuffer): Promise<string[]> {
   if (isPdf(path)) return pdfPages(bytes);
   if (isEpub(path)) return chapterTexts(openEpub(bytes));
   return htmlPages(new TextDecoder().decode(bytes));

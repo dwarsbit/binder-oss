@@ -678,6 +678,36 @@ textarea.page-title {
   background: var(--sidebar);
   font-size: 12px;
 }
+/* A file dropped on an item's title and details becomes its own. */
+.item-head {
+  position: relative;
+}
+.item-drop-cover {
+  position: absolute;
+  inset: -12px -16px 8px;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: 2px dashed var(--tint);
+  border-radius: 12px;
+  background: oklch(from var(--card) l c h / 96%);
+  color: var(--tint-foreground);
+  font-size: 14px;
+  font-weight: 500;
+  pointer-events: none;
+}
+.item-drop-title {
+  max-width: 80%;
+  overflow: hidden;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .drop-cover {
   position: fixed;
   inset: 8px;

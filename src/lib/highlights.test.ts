@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  matchKey,
+  missingHighlights,
+  placeHighlights,
   highlightsPathOf,
   isHighlightsPath,
   newHighlightId,
@@ -234,5 +237,66 @@ describe("dated highlights", () => {
     expect(
       writeHighlights("a.md", [{ ...base, date: "1573", event: "A · “B”" }]),
     ).toContain("- **Event** · p. 3 · 1573 · A B · “t” ^a1");
+  });
+});
+
+describe("highlights in a new file", () => {
+  const mark = (id: string, page: number | null, text: string) => ({
+    id,
+    category: "quote" as const,
+    page,
+    text,
+  });
+
+  it("compares text without spaces, line breaks, soft hyphens or curly quotes", () => {
+    expect(matchKey("Students who “read”\non pa\u00adper")).toBe(
+      matchKey('students who "read" on paper'),
+    );
+  });
+
+  it("moves a highlight to the page that has its text, and keeps the ones it can't find", () => {
+    const pages = [
+      "Title page",
+      "We asked 1,204 first-year\nstudents.",
+      "Reading on paper.",
+    ];
+    const result = placeHighlights(
+      [
+        mark("a", 2, "We asked 1,204 first-year students."),
+        mark("b", 1, "Reading on paper."),
+        mark("c", 4, "A sentence the new file hasn't got."),
+      ],
+      pages,
+    );
+    expect(result.highlights.map((h) => h.page)).toEqual([2, 3, 4]);
+    expect(result.moved).toBe(true);
+    expect(result.missing).toEqual(["c"]);
+  });
+
+  it("leaves highlights where they are when the file has them there", () => {
+    const highlights = [mark("a", 1, "Reading on paper.")];
+    expect(placeHighlights(highlights, ["Reading on paper."])).toEqual({
+      highlights,
+      moved: false,
+      missing: [],
+    });
+  });
+
+  it("looks for a web page's highlights in all of its text", () => {
+    const result = placeHighlights(
+      [mark("w", null, "where students read")],
+      ["A survey of where students read."],
+    );
+    expect(result.highlights[0].page).toBeNull();
+    expect(result.missing).toEqual([]);
+  });
+
+  it("names the highlights a file doesn't have on their page", () => {
+    const missing = missingHighlights(
+      [mark("a", 1, "Reading on paper."), mark("b", 2, "Reading on paper.")],
+      ["Reading on paper.", "Something else."],
+    );
+    expect([...missing]).toEqual(["b"]);
+    expect(missingHighlights([mark("a", 1, "Reading on paper.")], [""]).size).toBe(0);
   });
 });

@@ -497,6 +497,12 @@ Binder finds a highlight again by its text, on its page. When the text is
 on the page more than once, the first one is highlighted. A line Binder
 can't read is kept as written.
 
+An item can get its file later, or another one in place of the one it
+has. Its highlights stay: Binder looks for each one in the new file and,
+when it finds the text on another page, writes that page. A highlight
+whose text isn't in the new file keeps its line as it was. When the item's
+file is removed, the highlights file stays, for when a file comes back.
+
 The highlights file is not an item: Binder doesn't show it in a list. It
 moves and goes away with its item.
 

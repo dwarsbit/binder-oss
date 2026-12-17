@@ -127,10 +127,13 @@ import {
 import { firstPdf } from "@/lib/free-pdf";
 import { theme } from "@/lib/theme";
 import {
+  librariesOf,
+  zoteroItemFile,
   zoteroReference,
   type ZoteroItem,
   type ZoteroLibrary,
 } from "@scholarkit/editor/references/zotero";
+import { activeSources } from "@scholarkit/editor/references/sources";
 import {
   authorsShort,
   BINDER_FILE,
@@ -138,6 +141,8 @@ import {
   FORMAT,
   freeItemPath,
   isCompanionPath,
+  ownFilePath,
+  takesFile,
   ITEMS,
   itemsOf,
   kindOfFile,
@@ -181,6 +186,8 @@ import {
   viewTitle,
   type View,
 } from "@/lib/items";
+import { sameDoi } from "@/lib/doi";
+import { pdfDois } from "@/lib/pdf";
 import {
   loadLayout,
   loadRecognizeInBackground,
@@ -201,6 +208,7 @@ import {
   highlightsPathOf,
   newHighlightId,
   hasPlace,
+  placeHighlights,
   placeHref,
   placeMark,
   placeOfHref,
@@ -242,6 +250,7 @@ import {
   isPdf,
   isReadable,
   readText,
+  textOfBytes,
   updateIndex,
   type TextIndex,
 } from "@/lib/text";
@@ -368,6 +377,56 @@ function deleteQuestion(item: Item, place: BinderStore["place"]): string {
         "The item, its notes and its file are removed from this binder. You can't undo this.",
       )
     : t("The item and its notes are removed from this binder. You can't undo this.");
+}
+
+/** What replacing or removing an item's file does, said before it happens. */
+function fileChangeQuestion(
+  item: Item,
+  replace: boolean,
+  place: BinderStore["place"],
+  highlights: number,
+): string {
+  const gone =
+    place === "disk"
+      ? t("The old file is moved to the trash on your computer.")
+      : t("The old file is removed from this binder.");
+  const kept =
+    highlights === 0
+      ? ""
+      : replace
+        ? tn(
+            highlights,
+            "Your highlight stays: Binder looks for it in the new file, and marks it when it can't find it.",
+            "Your {count} highlights stay: Binder looks for each one in the new file, and marks the ones it can't find.",
+          )
+        : tn(
+            highlights,
+            "Your highlight stays, and comes back when you add the file again.",
+            "Your {count} highlights stay, and come back when you add the file again.",
+          );
+  if (replace) return [gone, kept].filter(Boolean).join(" ");
+  const going =
+    place === "disk"
+      ? t("“{file}” is moved to the trash on your computer.", {
+          file: baseName(item.file ?? ""),
+        })
+      : t("“{file}” is removed from this binder.", { file: baseName(item.file ?? "") });
+  return [going, kept].filter(Boolean).join(" ");
+}
+
+/** Which item a dropped PDF has the DOI of, said before it goes there. */
+function sameWorkQuestion(file: File, item: Item): string {
+  const byline = [authorsShort(item.authors), item.year].filter(Boolean).join(", ");
+  return byline
+    ? t("“{file}” has the DOI of “{title}” ({byline}), which has no file yet.", {
+        file: file.name,
+        title: item.title,
+        byline,
+      })
+    : t("“{file}” has the DOI of “{title}”, which has no file yet.", {
+        file: file.name,
+        title: item.title,
+      });
 }
 
 /** Whether the window is wide enough to show a list and an item side by side. */
@@ -501,6 +560,17 @@ export default function App({
     null,
   );
   const [deleting, setDeleting] = useState<Item | null>(null);
+  // An item's file about to be replaced (with the file picked) or removed, asked first.
+  const [fileChange, setFileChange] = useState<
+    { item: Item; replaceWith: File } | { item: Item; replaceWith: null } | null
+  >(null);
+  // A dropped PDF with the DOI of an item that has no file: attach it there, or add it as a new item?
+  const [sameWorkFile, setSameWorkFile] = useState<{ file: File; item: Item } | null>(
+    null,
+  );
+  // The item whose file is coming from Zotero.
+  const [gettingFile, setGettingFile] = useState<string | null>(null);
+  const sameWorkAnswer = useRef<((attach: boolean) => void) | null>(null);
   /** The item being moved to another binder, and the binder when it was picked already. */
   const [moving, setMoving] = useState<{ item: Item; chosen?: MoveTarget } | null>(
     null,
@@ -1052,6 +1122,18 @@ export default function App({
         },
       });
     }
+    if (edit && takesFile(item.kind)) {
+      entries.push("separator", {
+        label: item.file ? t("Replace file…") : t("Add a file…"),
+        onSelect: () => void chooseFile(item),
+      });
+      if (item.file) {
+        entries.push({
+          label: t("Remove file…"),
+          onSelect: () => setFileChange({ item, replaceWith: null }),
+        });
+      }
+    }
     if (isExportable(item)) {
       entries.push("separator", {
         label: t("Copy citation"),
@@ -1141,11 +1223,55 @@ export default function App({
     }
   };
 
-  /** Adds files as items in the inbox, each next to its own item. */
+  /** The item without a file that has a DOI this PDF gives for itself, if any. */
+  const itemForPdf = async (file: File): Promise<Item | undefined> => {
+    if (!isPdf(file.name) || !fresh.current) return undefined;
+    let dois: string[];
+    try {
+      dois = await pdfDois(await file.arrayBuffer());
+    } catch {
+      return undefined;
+    }
+    const waiting = itemsOf(fresh.current).filter(
+      (entry) => !entry.file && entry.doi && takesFile(entry.kind),
+    );
+    for (const doi of dois) {
+      const found = waiting.find((entry) =>
+        sameDoi(entry.doi.replace(/^https?:\/\/(dx\.)?doi\.org\//i, ""), doi),
+      );
+      if (found) return found;
+    }
+    return undefined;
+  };
+
+  /** Asks whether a PDF goes to the item with its DOI, or in as a new item. */
+  const askSameWork = (file: File, item: Item) =>
+    new Promise<boolean>((resolve) => {
+      sameWorkAnswer.current = resolve;
+      setSameWorkFile({ file, item });
+    });
+
+  const answerSameWork = (attach: boolean) => {
+    setSameWorkFile(null);
+    sameWorkAnswer.current?.(attach);
+    sameWorkAnswer.current = null;
+  };
+
+  /**
+   * Adds files as items in the inbox, each next to its own item. A PDF
+   * with the DOI of an item that has no file can go to that item instead.
+   */
   const addFileItems = async (files: File[]) => {
     let first: string | null = null;
+    let attached: string | null = null;
     for (const file of files) {
       try {
+        const match = await itemForPdf(file);
+        if (match && (await askSameWork(file, match))) {
+          await setOwnFile(match.path, file);
+          attached ??= match.path;
+          continue;
+        }
         const path = await addItem(
           {
             title: titleOfFile(file.name) || t("Untitled"),
@@ -1164,6 +1290,8 @@ export default function App({
       if (view.kind !== "inbox") showView({ kind: "inbox" });
       setSelected(first);
       setOpened((n) => n + 1);
+    } else if (attached) {
+      showItem(attached);
     }
   };
 
@@ -1341,6 +1469,142 @@ export default function App({
     setFilesVersion((n) => n + 1);
     changeItem(path, { file: baseName(file) });
     newSources.current.add(path);
+  };
+
+  /** The item's own file: the one next to it and named after it, that goes when it goes. */
+  const ownFileOf = (entry: Item, current: Project) =>
+    entry.file &&
+    parentOf(entry.file) === parentOf(entry.path) &&
+    stemOf(entry.file) === stemOf(entry.path) &&
+    (current.files ?? []).includes(entry.file)
+      ? entry.file
+      : null;
+
+  /** Takes a file and the text Binder read from it out of the binder. */
+  const dropFile = (
+    next: Project,
+    file: string,
+    options: { removed?: boolean } = {},
+  ): Project => {
+    next = removeFrom(next, file);
+    if (!options.removed) void persist(store.remove(file));
+    const extract = extractPathOf(file);
+    if (extract in next.pages) {
+      next = removeFrom(next, extract);
+      void persist(store.remove(extract));
+    }
+    readTexts.current.delete(file);
+    return next;
+  };
+
+  /**
+   * Makes a file the item's own: copied next to it and named after it,
+   * in place of the file it had, which goes to the trash. Its highlights
+   * stay, each moved to the page of the new file that has its text.
+   */
+  const setOwnFile = async (path: string, file: File) => {
+    const current = fresh.current;
+    const source = current?.pages[path];
+    if (!current || source === undefined) return;
+    const entry = readItem(path, source);
+    if (!takesFile(entry.kind)) return;
+    const old = ownFileOf(entry, current);
+    const extension = extensionOf(file.name);
+    const target = ownFilePath(current, path, extension, old);
+    if (!target) {
+      setProblem(
+        t("Another file is named “{name}” already.", {
+          name: baseName(path.replace(/\.md$/i, extension)),
+        }),
+      );
+      return;
+    }
+    try {
+      // The old file goes first: the new one may take its name.
+      if (old) await store.remove(old);
+      await store.writeFile(target, file);
+      let next = fresh.current ?? current;
+      if (old) next = dropFile(next, old, { removed: true });
+      readTexts.current.delete(target);
+      commit({
+        ...next,
+        files: [...(next.files ?? []).filter((f) => f !== target), target].sort(),
+      });
+      setFilesVersion((n) => n + 1);
+      changeItem(path, { file: baseName(target) });
+      if (isReadable(target)) newSources.current.add(path);
+      // Links to places in the old file go to the new one.
+      const before = entry.file;
+      if (before && before !== target && fresh.current) {
+        const writes = retargetFileLinks(fresh.current.pages, before, target);
+        for (const [page, text] of writes) writeSource(page, text);
+      }
+      // The highlights are looked for in the new file.
+      const marksPath = highlightsPathOf(path);
+      const marks = readHighlights(fresh.current?.pages[marksPath]).highlights;
+      if (marks.length && isReadable(target)) {
+        const placed = placeHighlights(
+          marks,
+          await textOfBytes(target, await file.arrayBuffer()),
+        );
+        if (placed.moved) {
+          writeSource(
+            marksPath,
+            writeHighlights(
+              path,
+              placed.highlights,
+              fresh.current?.pages[marksPath],
+              unitOf(target),
+            ),
+          );
+        }
+      }
+      setProblem(null);
+    } catch (error) {
+      setProblem(t("The file wasn't added. {error}", { error: messageOf(error) }));
+    }
+  };
+
+  /** Takes an item's file away: it goes to the trash, the highlights stay. */
+  const removeOwnFile = (path: string) => {
+    const current = fresh.current;
+    const source = current?.pages[path];
+    if (!current || source === undefined) return;
+    const entry = readItem(path, source);
+    if (!entry.file) return;
+    const old = ownFileOf(entry, current);
+    if (old) commit(dropFile(current, old));
+    if (reading?.path === path) setReading(null);
+    setFilesVersion((n) => n + 1);
+    changeItem(path, { file: null });
+  };
+
+  /** How many highlights an item has. */
+  const highlightCount = (path: string) =>
+    readHighlights(fresh.current?.pages[highlightsPathOf(path)]).highlights.length;
+
+  /** Asks for a file on this computer, as the system or the browser picks one. */
+  const pickFile = () =>
+    new Promise<File | null>((resolve) => {
+      const input = document.createElement("input");
+      input.type = "file";
+      input.addEventListener("change", () => resolve(input.files?.[0] ?? null), {
+        once: true,
+      });
+      input.addEventListener("cancel", () => resolve(null), { once: true });
+      input.click();
+    });
+
+  /** Adds a file to an item without one, or asks before replacing the one it has. */
+  const giveFile = (entry: Item, file: File) => {
+    if (entry.file) setFileChange({ item: entry, replaceWith: file });
+    else void setOwnFile(entry.path, file);
+  };
+
+  /** Picks a file for an item: added at once, or asked first when it replaces one. */
+  const chooseFile = async (entry: Item) => {
+    const file = await pickFile();
+    if (file) giveFile(entry, file);
   };
 
   /**
@@ -1955,20 +2219,62 @@ export default function App({
   const addFromZotero = async (
     library: ZoteroLibrary,
     works: ZoteroItem[],
-  ): Promise<number> => {
-    let count = 0;
+    options: { files: boolean },
+  ): Promise<{ added: number; withoutFile: number }> => {
+    let added = 0;
+    let withoutFile = 0;
     for (const work of works) {
       if (inBinder(library.id, work.key)) continue;
       const ref = zoteroReference(work, library.id, []);
-      await addItem({
-        ...itemOfReference(ref),
-        zotero: zoteroLink(library.id, work.key),
-        zoteroVersion: work.version,
-      });
-      count += 1;
+      const file = options.files
+        ? await zoteroItemFile(library, work.key).catch(() => null)
+        : null;
+      await addItem(
+        {
+          ...itemOfReference(ref),
+          zotero: zoteroLink(library.id, work.key),
+          zoteroVersion: work.version,
+        },
+        file ? { data: new Blob([file.bytes]), extension: extensionOf(file.name) } : {},
+      );
+      added += 1;
+      if (options.files && !file) withoutFile += 1;
     }
-    if (count && view.kind !== "inbox") showView({ kind: "inbox" });
-    return count;
+    if (added && view.kind !== "inbox") showView({ kind: "inbox" });
+    return { added, withoutFile };
+  };
+
+  /**
+   * Gets the file of an item added from Zotero earlier: from the
+   * library it came from, in each Zotero source that is on.
+   */
+  const fileFromZotero = async (entry: Item) => {
+    if (!entry.zotero || entry.file) return;
+    const key = zoteroKeyOf(entry.zotero);
+    if (!key) return;
+    const group = /\/groups\/(\d+)\//.exec(entry.zotero)?.[1];
+    setGettingFile(entry.path);
+    try {
+      const libraries = (await activeSources())
+        .flatMap(librariesOf)
+        .filter((library) =>
+          group ? library.id === `groups/${group}` : !library.group,
+        );
+      for (const library of libraries) {
+        const file = await zoteroItemFile(library, key).catch(() => null);
+        if (file) {
+          await setOwnFile(entry.path, new File([file.bytes], file.name));
+          return;
+        }
+      }
+      setProblem(
+        t("Zotero has no PDF for this work. Add it in Zotero, or add a file here."),
+      );
+    } catch (error) {
+      setProblem(messageOf(error));
+    } finally {
+      setGettingFile(null);
+    }
   };
 
   const zoteroKeys = useMemo(() => {
@@ -3116,6 +3422,23 @@ export default function App({
         }
         findingPdf={findingPdf.has(item.path)}
         noFreePdf={Boolean(itemDoi && noFreePdf.has(itemDoi.toLowerCase()))}
+        onChooseFile={
+          !readOnly && takesFile(item.kind) ? () => void chooseFile(item) : undefined
+        }
+        onDropFile={
+          !readOnly && takesFile(item.kind) ? (file) => giveFile(item, file) : undefined
+        }
+        onFileFromZotero={
+          !readOnly && takesFile(item.kind) && item.zotero && !item.file
+            ? () => void fileFromZotero(item)
+            : undefined
+        }
+        gettingFile={gettingFile === item.path}
+        onRemoveFile={
+          !readOnly && takesFile(item.kind) && item.file
+            ? () => setFileChange({ item, replaceWith: null })
+            : undefined
+        }
         onDelete={() => setDeleting(item)}
         onMove={mover && !readOnly ? () => setMoving({ item }) : undefined}
         moveBar={
@@ -3884,6 +4207,43 @@ export default function App({
           allItems={items}
           coded={{ project, topics, pagesOf: textPagesOf }}
           onClose={() => setExporting(false)}
+        />
+      )}
+      {fileChange && (
+        <ConfirmDialog
+          tone={fileChange.replaceWith ? "go" : "danger"}
+          title={
+            fileChange.replaceWith
+              ? t("Replace the file with “{name}”?", {
+                  name: fileChange.replaceWith.name,
+                })
+              : t("Remove the file of “{title}”?", { title: fileChange.item.title })
+          }
+          body={fileChangeQuestion(
+            fileChange.item,
+            Boolean(fileChange.replaceWith),
+            store.place,
+            highlightCount(fileChange.item.path),
+          )}
+          confirmLabel={fileChange.replaceWith ? t("Replace") : t("Remove file")}
+          onCancel={() => setFileChange(null)}
+          onConfirm={() => {
+            const { item: entry, replaceWith } = fileChange;
+            setFileChange(null);
+            if (replaceWith) void setOwnFile(entry.path, replaceWith);
+            else removeOwnFile(entry.path);
+          }}
+        />
+      )}
+      {sameWorkFile && (
+        <ConfirmDialog
+          tone="go"
+          title={t("This PDF is a work in your binder")}
+          body={sameWorkQuestion(sameWorkFile.file, sameWorkFile.item)}
+          confirmLabel={t("Attach to that item")}
+          cancelLabel={t("Add as a new item")}
+          onCancel={() => answerSameWork(false)}
+          onConfirm={() => answerSameWork(true)}
         />
       )}
       {deletingList !== null && (

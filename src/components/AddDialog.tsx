@@ -149,7 +149,11 @@ export function AddDialog({
   /** Adds a paper a search found. Rejects with why not. */
   onAddPaper: (paper: FoundPaper) => Promise<void>;
   zoteroInBinder: (library: string, key: string) => boolean;
-  onAddFromZotero: (library: ZoteroLibrary, items: ZoteroItem[]) => Promise<number>;
+  onAddFromZotero: (
+    library: ZoteroLibrary,
+    items: ZoteroItem[],
+    options: { files: boolean },
+  ) => Promise<{ added: number; withoutFile: number }>;
   /** Adds an interview from its transcript. Rejects with why not. */
   onAddInterview: (interview: NewInterview) => Promise<void>;
   /** Opens the settings on a section: Paper search or Sources. */

@@ -68,6 +68,8 @@ pub fn run() {
             zotero::zotero_local_fetch,
             zotero::zotero_key_kept,
             zotero::zotero_cloud_fetch,
+            zotero::zotero_local_file,
+            zotero::zotero_cloud_file,
             zotero::zotero_key_set,
             zotero::zotero_key_delete,
             zotero::bibtex_pick,
