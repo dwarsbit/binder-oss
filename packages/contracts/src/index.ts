@@ -305,6 +305,7 @@ export const supportSource = z.enum([
   "cursive",
   "binder",
   "waypoint",
+  "rapport",
   "account",
   "website",
 ]);
