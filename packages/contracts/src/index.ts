@@ -604,6 +604,78 @@ export const subscriptionStatus = z.enum([
 ]);
 export type SubscriptionStatus = z.infer<typeof subscriptionStatus>;
 
+/** Who bills a plan or sold credits: Stripe (web and desktop), or Apple or Google (a phone app). */
+export const billingSource = z.enum(["stripe", "apple", "google"]);
+export type BillingSource = z.infer<typeof billingSource>;
+
+/** The apps that sell plans and credits in their phone versions. Polemic has no phone app. */
+export const storeApp = z.enum(["binder", "cursive", "waypoint", "rapport", "primer"]);
+export type StoreApp = z.infer<typeof storeApp>;
+
+export const storePlatform = z.enum(["ios", "android"]);
+export type StorePlatform = z.infer<typeof storePlatform>;
+
+/** What a store product sells: a plan for a period, or AI credits. */
+export type StoreProduct =
+  | { kind: "plan"; plan: "plus" | "pro"; student: boolean; interval: BillingInterval }
+  /** AI credits, in packs of 1, 5 or 10: the stores sell one product at a time. */
+  | { kind: "credit"; credits: number };
+
+/** The phone apps' credit packs, by the end of the product id. */
+const STORE_CREDITS = { ai_credit: 1, ai_credits_5: 5, ai_credits_10: 10 } as const;
+
+const STORE_PLANS = {
+  plus: { plan: "plus", student: false },
+  plus_student: { plan: "plus", student: true },
+  pro: { plan: "pro", student: false },
+} as const;
+const STORE_PERIODS = { monthly: "month", yearly: "year" } as const;
+
+/**
+ * What a store product id sells, read from its end; null for an id we never sell. Plans end in the
+ * plan and period (`plus.monthly`, `plus_student.yearly`, `pro.monthly`), credits in `ai_credit`, `ai_credits_5` or `ai_credits_10`.
+ * Apple's ids start with the app's bundle id, since they must be unique across the developer
+ * account (`com.dwarsbit.waypoint.plus.monthly`); Google's are the subscription id and base plan
+ * id joined by a dot (`plus.monthly`), or `ai_credit`.
+ */
+export function storeProductOf(id: string): StoreProduct | null {
+  const parts = id.split(".");
+  const last = parts.at(-1) ?? "";
+  if (Object.hasOwn(STORE_CREDITS, last))
+    return {
+      kind: "credit",
+      credits: STORE_CREDITS[last as keyof typeof STORE_CREDITS],
+    };
+  const tier = parts.at(-2) ?? "";
+  const period = parts.at(-1) ?? "";
+  if (!(tier in STORE_PLANS) || !(period in STORE_PERIODS)) return null;
+  return {
+    kind: "plan",
+    ...STORE_PLANS[tier as keyof typeof STORE_PLANS],
+    interval: STORE_PERIODS[period as keyof typeof STORE_PERIODS],
+  };
+}
+
+/** A phone app's store product ids, as storeProductOf reads them. */
+export function storeProductIds(platform: StorePlatform, bundleId: string) {
+  const id = (tier: keyof typeof STORE_PLANS, period: keyof typeof STORE_PERIODS) =>
+    platform === "ios" ? `${bundleId}.${tier}.${period}` : `${tier}.${period}`;
+  const credit = (pack: keyof typeof STORE_CREDITS) =>
+    platform === "ios" ? `${bundleId}.${pack}` : pack;
+  return {
+    plusMonthly: id("plus", "monthly"),
+    plusYearly: id("plus", "yearly"),
+    plusStudentMonthly: id("plus_student", "monthly"),
+    plusStudentYearly: id("plus_student", "yearly"),
+    proMonthly: id("pro", "monthly"),
+    proYearly: id("pro", "yearly"),
+    credit: credit("ai_credit"),
+    credits5: credit("ai_credits_5"),
+    credits10: credit("ai_credits_10"),
+  };
+}
+export type StoreProductIds = ReturnType<typeof storeProductIds>;
+
 /** GET /api/billing (browser session or desktop token). */
 export const billingResponse = z.object({
   /** False when this server runs without billing: every account has Pro (self-hosted, development). */
@@ -634,10 +706,78 @@ export const billingResponse = z.object({
       renewsAt: z.iso.datetime().nullable(),
       endsAt: z.iso.datetime().nullable(),
       trialEndsAt: z.iso.datetime().nullable(),
+      /** Who bills it; a plan changes only there. Stripe on servers from before this field. */
+      source: billingSource.default("stripe"),
+      /** For Apple and Google: the phone app it was bought in. */
+      app: storeApp.nullable().default(null),
     })
     .nullable(),
 });
 export type BillingResponse = z.infer<typeof billingResponse>;
+
+/**
+ * GET /api/billing/store?app=&platform= (phone app token): what the plan and credits sheets may
+ * offer. 404 billing_disabled when the server sells nothing in apps.
+ */
+export const storeOfferResponse = z.object({
+  plan,
+  /** Who bills the current plan; null on Free or with only a plan grant. */
+  source: billingSource.nullable(),
+  /** The phone app a store plan was bought in. */
+  app: storeApp.nullable(),
+  /**
+   * Plans may be bought in this app: on Free, or to move between Plus and Pro when this app's
+   * store already bills the plan (the store keeps one subscription per app).
+   */
+  canBuyPlan: z.boolean(),
+  /** Credits may be bought: Plus and Pro, whoever bills the plan. */
+  canBuyCredits: z.boolean(),
+  /** The account passes the university email check, so Plus's student price shows. */
+  student: z.boolean(),
+  /** Apple's appAccountToken and Google's obfuscatedAccountId for every purchase. */
+  accountToken: z.uuid(),
+  products: z.object({
+    plusMonthly: z.string(),
+    plusYearly: z.string(),
+    plusStudentMonthly: z.string(),
+    plusStudentYearly: z.string(),
+    proMonthly: z.string(),
+    proYearly: z.string(),
+    /** Credit packs: 1, 5 and 10 credits. */
+    credit: z.string(),
+    credits5: z.string(),
+    credits10: z.string(),
+  }),
+});
+export type StoreOfferResponse = z.infer<typeof storeOfferResponse>;
+
+/** POST /api/billing/apple/transaction (phone app token): a purchase StoreKit just finished. */
+export const appleTransactionRequest = z.object({
+  app: storeApp,
+  /** The transaction's id; the server reads the transaction itself from Apple. */
+  transactionId: z.string().regex(/^\d{1,32}$/),
+});
+export type AppleTransactionRequest = z.infer<typeof appleTransactionRequest>;
+
+/** POST /api/billing/google/purchase (phone app token): a purchase Play Billing just finished. */
+export const googlePurchaseRequest = z.object({
+  app: storeApp,
+  productId: z.string().min(1).max(200),
+  purchaseToken: z.string().min(1).max(4096),
+});
+export type GooglePurchaseRequest = z.infer<typeof googlePurchaseRequest>;
+
+/**
+ * Both purchase routes answer what the purchase did. 409 other_account when the purchase belongs
+ * to another Scholarkit account (bought while signed in there).
+ */
+export const storePurchaseResponse = z.object({
+  kind: z.enum(["plan", "credit"]),
+  plan,
+  /** Credits the purchase added; 0 for a plan, or for credits already added before. */
+  credits: z.number().int().nonnegative(),
+});
+export type StorePurchaseResponse = z.infer<typeof storePurchaseResponse>;
 
 /** POST /api/billing/checkout (browser session): body. */
 export const checkoutRequest = z
@@ -689,7 +829,7 @@ export const aiCredits = z.object({
   monthLeft: z.number().nonnegative(),
   /** Bought credits left, used after the month's. */
   extra: z.number().nonnegative(),
-  /** When the first of the bought credits left ends; null without any. */
+  /** Bought credits don't expire, so always null; kept for apps from before that. */
   extraEndsAt: z.iso.datetime().nullable(),
 });
 export type AiCredits = z.infer<typeof aiCredits>;
@@ -2207,8 +2347,12 @@ export const adminUserResponse = z.object({
       createdAt: z.iso.datetime(),
       /** The subscription that decides the plan. */
       deciding: z.boolean(),
-      /** The customer in the Stripe dashboard. */
-      stripeUrl: z.url(),
+      /** Who bills it: Stripe, or a phone app through Apple or Google. */
+      source: billingSource.default("stripe"),
+      /** The phone app that sold a store subscription. */
+      app: storeApp.nullable().default(null),
+      /** The customer in the Stripe dashboard; null for a store subscription. */
+      stripeUrl: z.url().nullable(),
     }),
   ),
   usage: z.object({
