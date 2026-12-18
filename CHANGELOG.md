@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.23.2 (unreleased)
+## 0.23.2 (2026-12-18)
 
 - **Topics, people and places**: type part of a name and press Enter to pick the first match, instead of adding a new one. The arrow keys move through the list and **Add …**.
 - **Interviews**: two speakers you gave the same name in Rapport show once under **Speakers**.
