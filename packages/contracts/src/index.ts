@@ -555,8 +555,29 @@ export const adminNewsResponse = z.object({
         .nullable(),
     })
     .nullable(),
+  /** The monthly emails, newest first. */
+  editions: z.array(
+    z.object({
+      /** The month it covers, YYYY-MM. */
+      id: z.string(),
+      subject: z.string(),
+      /** When it usually goes out, as an ISO time. */
+      sendAt: z.string(),
+      /** draft: not handed to Brevo; scheduled: Brevo sends it at scheduledAt; sent: that time passed. */
+      status: z.enum(["draft", "scheduled", "sent"]),
+      scheduledAt: z.string().nullable(),
+      /** The admin who scheduled it. */
+      scheduledBy: z.string().nullable(),
+    }),
+  ),
 });
 export type AdminNewsResponse = z.infer<typeof adminNewsResponse>;
+
+/** POST /api/admin/news/editions/:id/schedule: when Brevo sends it; left out, the edition's own time. */
+export const adminNewsScheduleRequest = z.object({
+  at: z.iso.datetime({ offset: true }).optional(),
+});
+export type AdminNewsScheduleRequest = z.infer<typeof adminNewsScheduleRequest>;
 
 /**
  * The ?ref= of a link to Scholarkit, kept on the account it signs up: "review" (a Polemic review
@@ -2306,6 +2327,10 @@ export const adminActionName = z.enum([
   "take_down",
   "lift_take_down",
   "dismiss_reports",
+  /** The monthly release news: a test to the admin, handed to Brevo, taken back. */
+  "test_release_news",
+  "schedule_release_news",
+  "unschedule_release_news",
 ]);
 export type AdminActionName = z.infer<typeof adminActionName>;
 
