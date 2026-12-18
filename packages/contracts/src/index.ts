@@ -2688,6 +2688,27 @@ export const adminBackupsResponse = z.object({
 });
 export type AdminBackupsResponse = z.infer<typeof adminBackupsResponse>;
 
+/**
+ * Admin → Email (GET /api/admin/mail): how account emails go out. `viaBrevo` is the switch for a
+ * Scaleway TEM incident; `slowAt` the last time an urgent email went through Brevo by itself.
+ */
+export const adminMailResponse = z.object({
+  transport: z.enum(["console", "smtp", "scaleway"]),
+  /** MAIL_BACKUP=brevo: Brevo is set up as the backup sender. */
+  backup: z.boolean(),
+  delaySeconds: z.number().int().positive(),
+  viaBrevo: z.boolean(),
+  switchedAt: z.string().nullable(),
+  switchedBy: z.string().nullable(),
+  slowAt: z.string().nullable(),
+  slowReason: z.string().nullable(),
+});
+export type AdminMailResponse = z.infer<typeof adminMailResponse>;
+
+/** PUT /api/admin/mail: turns the switch on or off. */
+export const adminMailRequest = z.object({ viaBrevo: z.boolean() });
+export type AdminMailRequest = z.infer<typeof adminMailRequest>;
+
 export * from "./paths.js";
 
 // ---------- Lookups ----------
