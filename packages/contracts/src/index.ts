@@ -3545,11 +3545,18 @@ export const memoryClearResponse = z.object({ cleared: z.number().int().min(0) }
 export type MemoryClearResponse = z.infer<typeof memoryClearResponse>;
 
 // AI apps connected over MCP (apps/api/src/oauth.ts and mcp.ts): a user lets their own AI app,
-// such as Claude or ChatGPT, read and add to their binders. The app signs in with OAuth 2.1
+// such as Claude or ChatGPT, read and add to their binders and Cursive projects, and read their
+// study plans. The app signs in with OAuth 2.1
 // (authorization code with PKCE) and calls the MCP server at /mcp with its token.
 
-/** What an AI app may do: read binders, and add to them when the user allows it. */
-export const aiAppScope = z.enum(["binders:read", "binders:write"]);
+/** What an AI app may do: read binders and Cursive projects, and add to them when the user allows it; read study plans. */
+export const aiAppScope = z.enum([
+  "binders:read",
+  "binders:write",
+  "cursive:read",
+  "cursive:write",
+  "waypoint:read",
+]);
 export type AiAppScope = z.infer<typeof aiAppScope>;
 
 /**
@@ -3579,6 +3586,31 @@ export const aiAppBinder = z.object({
 });
 export type AiAppBinder = z.infer<typeof aiAppBinder>;
 
+/** What an AI app may do in an app that has projects: add to them, and in which ones. */
+export const aiAppProjectsAccess = z.object({
+  write: z.boolean(),
+  /** Every one the user can open, also new ones; otherwise only `ids`. */
+  all: z.boolean(),
+  ids: z.array(z.string().max(100)).max(500),
+});
+export type AiAppProjectsAccess = z.infer<typeof aiAppProjectsAccess>;
+
+/** What the user lets an AI app do, per app: null (or false) where it may not use the app. */
+export const aiAppAccess = z.object({
+  binder: aiAppProjectsAccess.nullable(),
+  cursive: aiAppProjectsAccess.nullable(),
+  waypoint: z.boolean(),
+});
+export type AiAppAccess = z.infer<typeof aiAppAccess>;
+
+/** What an AI app asked for, per app: null (or false) where it didn't ask for the app. */
+export const aiAppAsks = z.object({
+  binder: z.object({ write: z.boolean() }).nullable(),
+  cursive: z.object({ write: z.boolean() }).nullable(),
+  waypoint: z.boolean(),
+});
+export type AiAppAsks = z.infer<typeof aiAppAsks>;
+
 /** POST /api/oauth/authorize/check: what the consent page shows for a request. */
 export const oauthConsentInfo = z.object({
   client: z.object({
@@ -3600,6 +3632,12 @@ export const oauthConsentInfo = z.object({
       binderIds: z.array(z.string()),
     })
     .nullable(),
+  /** What the app asks for in each app. */
+  asks: aiAppAsks,
+  /** The Cursive projects the user can open, to pick which ones the AI app sees. */
+  cursiveProjects: z.array(aiAppBinder),
+  /** What the user allowed this app before, per app. */
+  currentAccess: aiAppAccess.nullable(),
 });
 export type OauthConsentInfo = z.infer<typeof oauthConsentInfo>;
 
@@ -3610,6 +3648,8 @@ export const oauthConsentRequest = z.object({
   write: z.boolean().default(false),
   allBinders: z.boolean().default(true),
   binderIds: z.array(z.string().max(100)).max(500).default([]),
+  /** The answer per app; when given, write, allBinders and binderIds are left aside. */
+  access: aiAppAccess.optional(),
 });
 export type OauthConsentRequest = z.input<typeof oauthConsentRequest>;
 
@@ -3630,6 +3670,10 @@ export const aiAppInfo = z.object({
   binderIds: z.array(z.string()),
   /** The app asked to add to binders, so the user may let it. */
   askedWrite: z.boolean(),
+  /** What it may do now, per app. */
+  access: aiAppAccess,
+  /** What it asked for, per app: what Edit access may allow. */
+  asks: aiAppAsks,
   /** Requests it made this UTC month. */
   callsThisMonth: z.number().int().nonnegative(),
   createdAt: z.iso.datetime(),
@@ -3646,6 +3690,8 @@ export const aiAppsResponse = z.object({
   planAllows: z.boolean(),
   /** The binders the user can open, to choose from in Edit access. */
   binders: z.array(aiAppBinder),
+  /** The Cursive projects the user can open, to choose from in Edit access. */
+  cursiveProjects: z.array(aiAppBinder),
   /** Requests today from all the account's AI apps, and how many the plan allows a UTC day. */
   today: z.object({
     calls: z.number().int().nonnegative(),
@@ -3656,9 +3702,11 @@ export type AiAppsResponse = z.infer<typeof aiAppsResponse>;
 
 /** PATCH /api/ai-apps/:id: what a connected AI app may do from now on. */
 export const aiAppAccessRequest = z.object({
-  write: z.boolean(),
-  allBinders: z.boolean(),
+  write: z.boolean().default(false),
+  allBinders: z.boolean().default(true),
   binderIds: z.array(z.string().max(100)).max(500).default([]),
+  /** The access per app; when given, write, allBinders and binderIds are left aside. */
+  access: aiAppAccess.optional(),
 });
 export type AiAppAccessRequest = z.input<typeof aiAppAccessRequest>;
 
