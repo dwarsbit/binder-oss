@@ -239,7 +239,8 @@ export function readItem(path: string, source: string): Item {
     added: text(properties, "added"),
     addedBy: text(properties, "added-by"),
     recorded: text(properties, "recorded"),
-    speakers: list(properties, "speakers"),
+    // Two speakers merged in Rapport by giving them one name, before it listed names once.
+    speakers: [...new Set(list(properties, "speakers"))],
     markdown: page.markdown,
     assistant: !keepsOut(text(properties, "assistant")),
   };

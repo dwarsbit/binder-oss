@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.23.2 (unreleased)
+
+- **Topics, people and places**: type part of a name and press Enter to pick the first match, instead of adding a new one. The arrow keys move through the list and **Add …**.
+- **Interviews**: two speakers you gave the same name in Rapport show once under **Speakers**.
+
 ## 0.23.1 (2026-12-18)
 
 - **Items**: give an item without a file one with **Add a file…** in its details, or by dropping the file on them. An item with a file can **Replace…** or **Remove** it: the old file goes to the trash on your computer, or out of a binder in your account, and your highlights stay, each looked up again in the new file. A highlight Binder can't find there says **Not found in this file**.

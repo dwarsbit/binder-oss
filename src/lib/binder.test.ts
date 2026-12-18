@@ -338,6 +338,16 @@ describe("interviews", () => {
     });
   });
 
+  it("lists a speaker named twice once", () => {
+    const merged = setProperties(source, {
+      speakers: ["Noor", "Resident", "Resident"],
+    });
+    expect(readItem("items/Interview with P03.md", merged).speakers).toEqual([
+      "Noor",
+      "Resident",
+    ]);
+  });
+
   it("reads the recording next to it, and writes it after the transcript", () => {
     const kept = setProperties(source, { recording: "Interview with P03.m4a" });
     expect(kept).toContain(

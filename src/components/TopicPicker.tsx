@@ -1,5 +1,5 @@
 import { Check, Layers, MapPin, Plus, Search, User, X } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@scholarkit/editor/lib/cn";
 import { topicName } from "@/lib/topics";
@@ -53,10 +53,16 @@ const WORDS = {
   },
 };
 
+/** Keeps the row the arrow keys moved to in sight. */
+const scrollIntoView = (row: HTMLElement | null) =>
+  row?.scrollIntoView?.({ block: "nearest" });
+
 /**
  * The box that puts something on topics: find a topic and tick it, or
- * type a new name. It opens under the button that opened it, over
- * whatever scrolls, and closes on Escape and on a click elsewhere.
+ * type a new name. Typing highlights the first match; the arrow keys move
+ * through the matches and "Add …", and Enter takes the highlighted row.
+ * It opens under the button that opened it, over whatever scrolls, and
+ * closes on Escape and on a click elsewhere.
  */
 export function TopicPicker({
   anchor,
@@ -78,7 +84,16 @@ export function TopicPicker({
 }) {
   const box = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  const listId = useId();
   const [find, setFind] = useState("");
+  // Typing highlights the best row (the topic of that name, else the first match), so Enter
+  // takes a match rather than adding a new name. With nothing typed, no row is highlighted
+  // until an arrow key is pressed.
+  const [active, setActive] = useState<number | "best" | null>(null);
+  const type = (text: string) => {
+    setFind(text);
+    setActive(text.trim() ? "best" : null);
+  };
   const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
   // The box is hidden until it is placed, and a hidden field can't take the focus.
   const placed = place !== null;
@@ -132,7 +147,23 @@ export function TopicPicker({
     if (exact) {
       if (!chosen.includes(exact)) onChange([...chosen, exact]);
     } else if (wanted) onChange([...chosen, wanted]);
-    setFind("");
+    type("");
+  };
+  // The rows the arrow keys move through: the matches, then "Add …" when the name is new.
+  const adds = Boolean(wanted && !exact);
+  const rows = shown.length + (adds ? 1 : 0);
+  const highlighted =
+    active === null || rows === 0
+      ? -1
+      : active === "best"
+        ? Math.max(exact ? shown.indexOf(exact) : 0, 0)
+        : Math.min(active, rows - 1);
+  const take = (row: number) => {
+    if (row < shown.length) {
+      const topic = shown[row]!;
+      if (!chosen.includes(topic)) onChange([...chosen, topic]);
+      type("");
+    } else add();
   };
 
   return createPortal(
@@ -159,11 +190,23 @@ export function TopicPicker({
           aria-label={t(WORDS[kind].find)}
           placeholder={t(WORDS[kind].find)}
           maxLength={80}
-          onChange={(event) => setFind(event.target.value)}
+          onChange={(event) => type(event.target.value)}
+          aria-activedescendant={
+            highlighted >= 0 ? `${listId}-${highlighted}` : undefined
+          }
           onKeyDown={(event) => {
-            if (event.key === "Enter") {
+            if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+              if (rows === 0) return;
               event.preventDefault();
-              if (find.trim()) add();
+              setActive(
+                event.key === "ArrowDown"
+                  ? (highlighted + 1) % rows
+                  : (Math.max(highlighted, 0) - 1 + rows) % rows,
+              );
+            } else if (event.key === "Enter") {
+              event.preventDefault();
+              if (highlighted >= 0) take(highlighted);
+              else if (find.trim()) add();
               else onClose();
             }
           }}
@@ -176,16 +219,21 @@ export function TopicPicker({
         </div>
       )}
       <div className="max-h-56 overflow-y-auto">
-        {shown.map((topic) => {
+        {shown.map((topic, row) => {
           const on = chosen.includes(topic);
           return (
             <button
               key={topic}
+              id={`${listId}-${row}`}
+              ref={row === highlighted ? scrollIntoView : undefined}
               type="button"
               role="menuitemcheckbox"
               aria-checked={on}
               onClick={() => toggle(topic)}
-              className="flex h-7 w-full items-center gap-2 rounded-md px-2 text-left hover:bg-accent"
+              className={cn(
+                "flex h-7 w-full items-center gap-2 rounded-md px-2 text-left hover:bg-accent",
+                row === highlighted && "bg-accent",
+              )}
             >
               <span className="grid size-3.5 flex-none place-items-center">
                 {on && <Check className="size-3.5 text-tint-foreground" aria-hidden />}
@@ -196,11 +244,16 @@ export function TopicPicker({
           );
         })}
       </div>
-      {wanted && !exact ? (
+      {adds ? (
         <button
+          id={`${listId}-${shown.length}`}
+          ref={highlighted === shown.length ? scrollIntoView : undefined}
           type="button"
           onClick={add}
-          className="mt-1 flex h-7 w-full items-center gap-2 rounded-md border-t px-2 text-left hover:bg-accent"
+          className={cn(
+            "mt-1 flex h-7 w-full items-center gap-2 rounded-md border-t px-2 text-left hover:bg-accent",
+            highlighted === shown.length && "bg-accent",
+          )}
         >
           <Plus className="size-3.5 flex-none text-muted-foreground" aria-hidden />
           <span className="min-w-0 flex-1 truncate">

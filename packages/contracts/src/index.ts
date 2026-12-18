@@ -4224,6 +4224,20 @@ export const quizMasterPlanResponse = z.object({
 });
 export type QuizMasterPlanResponse = z.infer<typeof quizMasterPlanResponse>;
 
+/**
+ * 202 from POST /api/primer/quiz and /api/primer/quiz-master/plan with `?respond=async`, and
+ * from GET /api/primer/jobs/:id until the quiz is written: writing one can outlast a proxy's
+ * response timeout (Bunny's is 60 s).
+ */
+export const primerJob = z.object({
+  job: z.string(),
+  state: z.literal("running"),
+});
+export type PrimerJob = z.infer<typeof primerJob>;
+
+/** The longest GET /api/primer/jobs/:id?wait= waits: well under a proxy's response timeout. */
+export const PRIMER_JOB_WAIT_SECONDS = 25;
+
 /** A student's answer, in the shape of its question; indexes count in the shown order. */
 export const quizMasterAnswer = z.discriminatedUnion("kind", [
   z.object({
