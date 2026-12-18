@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.23.1 (unreleased)
+## 0.23.1 (2026-12-18)
 
 - **Items**: give an item without a file one with **Add a file…** in its details, or by dropping the file on them. An item with a file can **Replace…** or **Remove** it: the old file goes to the trash on your computer, or out of a binder in your account, and your highlights stay, each looked up again in the new file. A highlight Binder can't find there says **Not found in this file**.
 - **Adding files**: when a PDF you add has the DOI of an item without a file, Binder asks whether it's that item's file or a new item.
