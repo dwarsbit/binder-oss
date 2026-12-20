@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.23.3 (unreleased)
+
+- **Browser**: a link to a binder that was deleted, or isn't shared with the account you're signed in with, opens a page that says so. It shows the account, with **Switch account** to sign in with another one and come back, and your recent projects.
+
 ## 0.23.2 (2026-12-18)
 
 - **Topics, people and places**: type part of a name and press Enter to pick the first match, instead of adding a new one. The arrow keys move through the list and **Add …**.

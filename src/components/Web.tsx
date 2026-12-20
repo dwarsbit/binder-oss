@@ -36,7 +36,9 @@ import {
   dashboardPage,
   pageAddress,
   signInPage,
+  unavailablePage,
 } from "@scholarkit/account-menu/addresses";
+import { ServerError } from "@scholarkit/editor/lib/account";
 import { t } from "@scholarkit/i18n";
 import { rich } from "@scholarkit/i18n/react";
 import { saveBeforeSwitch } from "@/lib/languages";
@@ -225,7 +227,11 @@ function OpenBinder({ id, account }: { id: string; account: Account }) {
     const read = () =>
       server.project(id).then(
         (binder) => current && setInfo(binder),
-        () => {},
+        (error: unknown) => {
+          // Deleted, or not shared with this account: the account's page says so.
+          if (current && error instanceof ServerError && error.status === 404)
+            window.location.replace(unavailablePage("binder", id));
+        },
       );
     void read();
     const stop = store.onAccess(() => void read());
