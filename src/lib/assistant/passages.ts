@@ -129,8 +129,11 @@ const STOP = new Set(
   ),
 );
 
+/** The words a search compares, with accents left off: “Godel” finds “Gödel” and the other way round. */
 const termsOf = (text: string) =>
   comparable(text)
+    .normalize("NFD")
+    .replace(/\p{M}+/gu, "")
     .split(/[^\p{L}\p{N}]+/u)
     .filter((term) => term.length > 1 && !STOP.has(term));
 

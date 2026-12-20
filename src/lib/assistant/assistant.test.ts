@@ -62,6 +62,17 @@ describe("passages", () => {
     ).toBe(3);
     expect(index.search("zebra")).toEqual([]);
   });
+
+  it("finds words with or without their accents", () => {
+    const index = new PassageIndex(
+      passagesOf(
+        ["Hofstadter wrote about the theorem of Godel.", "Café culture in Paris."],
+        true,
+      ),
+    );
+    expect(index.search("Gödel")[0]?.page).toBe(1);
+    expect(index.search("cafe")[0]?.page).toBe(2);
+  });
 });
 
 const ITEM_SOURCE = `---
