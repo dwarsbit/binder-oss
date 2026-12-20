@@ -41,6 +41,8 @@ import {
   type MenuGroup,
   type UsageSource,
   AssistantPlans,
+  teamAiBlock,
+  type TeamAi,
 } from "@scholarkit/assistant";
 import type { Usage } from "@scholarkit/editor/lib/account";
 import { formatNumber, t, tn } from "@scholarkit/i18n";
@@ -72,6 +74,26 @@ export interface SourceInfo {
 }
 
 export function sourceInfo(
+  settings: AssistantSettings,
+  account: boolean,
+  usage: Usage | null,
+  ownReady: boolean,
+  /** What the project's team allows for AI; missing when no team shares it. */
+  ai?: TeamAi,
+): SourceInfo {
+  const info = sourceWithoutTeam(settings, account, usage, ownReady);
+  const block = teamAiBlock(
+    ai,
+    sourceOf(settings, account) === "scholarkit"
+      ? "ours"
+      : providerById(settings.provider)?.needsKey
+        ? "own-key"
+        : "local",
+  );
+  return block ? { ...info, plus: false, blocked: block } : info;
+}
+
+function sourceWithoutTeam(
   settings: AssistantSettings,
   account: boolean,
   usage: Usage | null,

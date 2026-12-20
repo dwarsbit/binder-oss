@@ -1,3 +1,4 @@
+import type { TeamAi } from "@scholarkit/assistant";
 import {
   Eye,
   LayoutGrid,
@@ -487,6 +488,7 @@ export default function App({
   mover,
   onOpenPage,
   onActivated,
+  ai,
 }: {
   store: BinderStore;
   /** Opens another binder, where the app can. */
@@ -524,6 +526,8 @@ export default function App({
   onOpenPage?: (page: string) => void;
   /** Binder's first real step: the binder grew to ACTIVATION_ITEMS items. Signed in only. */
   onActivated?: () => void;
+  /** What the binder's team allows for AI; missing when no team shares it. */
+  ai?: TeamAi;
 }) {
   // Read-only, nothing reaches the binder, whatever asks to change it.
   const locked = useRef(Boolean(readOnly));
@@ -3478,7 +3482,7 @@ export default function App({
   const assistantProps: AssistantProps = {
     chat,
     openItem: readingItem ?? item,
-    source: sourceInfo(assistant, signedIn, chatState.usage, ownReady(assistant)),
+    source: sourceInfo(assistant, signedIn, chatState.usage, ownReady(assistant), ai),
     onOpenQuote: (card) =>
       readSource(card.path, {
         page: card.page,

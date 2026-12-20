@@ -1,7 +1,10 @@
 # Changelog
 
-## 0.23.3 (unreleased)
+## 0.24.0 (unreleased)
 
+- **Teams**: share a binder with everyone in a team at once, under **Teams** in the Share dialog. Everyone in the team opens it, and people who join later too. Creating a team comes with Pro; the people in it can be on any plan.
+- **Team policies**: a team's owner and admins can ask for two-step verification, limit sharing outside the team and choose which AI may read its binders. Transcribing interviews follows the team's policies too.
+- **Browser**: a binder shared with you through a team that asks for two-step verification opens a page that explains how to turn it on.
 - **Browser**: a link to a binder that was deleted, or isn't shared with the account you're signed in with, opens a page that says so. It shows the account, with **Switch account** to sign in with another one and come back, and your recent projects.
 
 ## 0.23.2 (2026-12-18)

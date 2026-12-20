@@ -991,6 +991,22 @@ export const projectInfo = z.object({
   source: projectSource,
   /** False for commenters and viewers, and in the browser for projects published one way from the desktop app. */
   writable: z.boolean(),
+  /** The team the caller has the project through, when it isn't theirs and they weren't invited. */
+  team: z.object({ id: z.string(), name: z.string() }).optional(),
+  /**
+   * What the teams the project is shared with allow, the strictest of each: the apps offer only
+   * the AI it allows, and hide review links and publishing when they're off. Missing for a
+   * project no team shares, and from older servers.
+   */
+  policies: z
+    .object({
+      ai: z.enum(["ours", "own", "local", "off"]),
+      reviewLinks: z.enum(["allowed", "off"]),
+      reviewLinkDays: z.number().int().positive().nullable(),
+      publishing: z.boolean(),
+      outsideSharing: z.enum(["allowed", "read_only", "off"]),
+    })
+    .optional(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });
@@ -1762,6 +1778,10 @@ export type ProjectInviteInfo = z.infer<typeof projectInviteInfo>;
 export const projectMembersResponse = z.object({
   members: z.array(projectMemberInfo),
   invites: z.array(projectInviteInfo),
+  /** The teams the project is shared with; missing from older servers. */
+  teams: z.array(z.lazy(() => projectTeamInfo)).optional(),
+  /** For the owner: the teams they are in that the project can be shared with now. */
+  shareTeams: z.array(z.object({ id: z.string(), name: z.string() })).optional(),
   /**
    * For the owner: whether their plan lets them invite someone else (Plus while there is room,
    * Pro always). Members already in the project stay either way. Missing from older servers, where everyone can invite.
@@ -1814,6 +1834,222 @@ export const inviteResponse = z.object({
 export type InviteResponse = z.infer<typeof inviteResponse>;
 
 /** POST /api/invites/:token/accept (signed in): adds the project and answers with its ProjectInfo. */
+
+// Teams (groups, phase 1). A team holds personal accounts. Its owner needs Pro; the people in it
+// can be on any plan. A project's owner shares it with a team they are in, and everyone in the
+// team gets the role. When the owner leaves Pro the team stays and its projects stay shared, but
+// new invites and new shares wait (TeamInfo.active).
+
+/** owner (pays with Pro, one per team), admin (manages the team with the owner) or member. */
+export const teamRole = z.enum(["owner", "admin", "member"]);
+export type TeamRole = z.infer<typeof teamRole>;
+
+/** The roles an invite to a team grants, and a member can be given. */
+export const teamInviteRole = teamRole.exclude(["owner"]);
+export type TeamInviteRole = z.infer<typeof teamInviteRole>;
+
+export const teamName = z.string().trim().min(1).max(100);
+/** One line under the team's name; empty without one. */
+export const teamDescription = z.string().trim().max(200);
+
+export const teamInfo = z.object({
+  id: z.string(),
+  name: z.string(),
+  description: z.string(),
+  /** The caller's role. */
+  role: teamRole,
+  owner: z.object({ id: z.string(), name: z.string() }),
+  /** Everyone in the team, its owner included. */
+  memberCount: z.number().int().positive(),
+  /** Projects shared with the team. */
+  projectCount: z.number().int().nonnegative(),
+  /** The owner is on Pro: invites and new shares work. Members and shared projects stay either way. */
+  active: z.boolean(),
+  /** The team asks for two-step verification to open its projects. */
+  twoStep: z.boolean().optional(),
+  createdAt: z.iso.datetime(),
+});
+export type TeamInfo = z.infer<typeof teamInfo>;
+
+/** GET /api/teams: the teams the user is in, oldest first, and whether their plan lets them create one (Pro). */
+export const teamsResponse = z.object({
+  teams: z.array(teamInfo),
+  canCreate: z.boolean(),
+});
+export type TeamsResponse = z.infer<typeof teamsResponse>;
+
+/**
+ * POST /api/teams: body. Answers with the TeamInfo (201). 403 "teams_unavailable" without Pro,
+ * 409 "too_many_teams" past the limit of teams one person owns.
+ */
+export const createTeamRequest = z.object({
+  name: teamName,
+  description: teamDescription.optional(),
+});
+export type CreateTeamRequest = z.infer<typeof createTeamRequest>;
+
+/** PATCH /api/teams/:id (owner or admin): body. Answers with the TeamInfo. */
+export const updateTeamRequest = z.object({
+  name: teamName.optional(),
+  description: teamDescription.optional(),
+});
+export type UpdateTeamRequest = z.infer<typeof updateTeamRequest>;
+
+export const teamMemberInfo = z.object({
+  userId: z.string(),
+  name: z.string(),
+  /** Only the owner and admins see addresses. */
+  email: z.string().optional(),
+  /** The address of their profile photo (128 px), or null. */
+  photo: z.string().nullish(),
+  role: teamRole,
+  addedAt: z.iso.datetime(),
+  /** For the owner and admins: the account has two-step verification or a passkey. */
+  twoStep: z.boolean().optional(),
+});
+export type TeamMemberInfo = z.infer<typeof teamMemberInfo>;
+
+/** An invite to a team not yet accepted. Its token is only in the email. */
+export const teamInviteInfo = z.object({
+  id: z.string(),
+  email: z.string(),
+  role: teamInviteRole,
+  createdAt: z.iso.datetime(),
+  expiresAt: z.iso.datetime(),
+});
+export type TeamInviteInfo = z.infer<typeof teamInviteInfo>;
+
+/** A project shared with a team, as the team's page lists it. */
+export const teamProjectInfo = z.object({
+  id: z.string(),
+  name: z.string(),
+  app: projectApp,
+  /** The role everyone in the team gets. */
+  role: inviteRole,
+  owner: z.object({ id: z.string(), name: z.string() }),
+  sharedAt: z.iso.datetime(),
+});
+export type TeamProjectInfo = z.infer<typeof teamProjectInfo>;
+
+/**
+ * GET /api/teams/:id (anyone in the team): the team, its people (owner first, then oldest
+ * first), its projects (newest first) and, for the owner and admins, its open invites.
+ */
+export const teamResponse = z.object({
+  team: teamInfo,
+  members: z.array(teamMemberInfo),
+  invites: z.array(teamInviteInfo),
+  projects: z.array(teamProjectInfo),
+});
+export type TeamResponse = z.infer<typeof teamResponse>;
+
+/**
+ * POST /api/teams/:id/invites (owner or admin): body. Emails the invite and answers with a
+ * TeamInviteInfo (201). 409 "already_member", 429 "too_many_invites", 403 "teams_unavailable"
+ * while the owner isn't on Pro.
+ */
+export const createTeamInviteRequest = z.object({
+  email: z.string().trim().toLowerCase().pipe(z.email().max(254)),
+  role: teamInviteRole,
+});
+export type CreateTeamInviteRequest = z.infer<typeof createTeamInviteRequest>;
+
+/** PATCH /api/teams/:id/members/:userId (owner or admin): body. Answers with the TeamMemberInfo. */
+export const updateTeamMemberRequest = z.object({ role: teamInviteRole });
+export type UpdateTeamMemberRequest = z.infer<typeof updateTeamMemberRequest>;
+
+/** GET /api/team-invites/:token (no session needed): the team the invite opens. 404 when unknown or expired. */
+export const teamInviteResponse = z.object({
+  team: z.object({ id: z.string(), name: z.string() }),
+  /** Null when the account that sent it is gone. */
+  invitedBy: z.string().nullable(),
+  role: teamInviteRole,
+  /** Only an account with this address can accept it. */
+  email: z.string(),
+  expiresAt: z.iso.datetime(),
+});
+export type TeamInviteResponse = z.infer<typeof teamInviteResponse>;
+
+/** POST /api/team-invites/:token/accept (signed in, the invited address): joins and answers with the TeamInfo. */
+
+/**
+ * What a team asks of everyone who opens its projects, the project's owner included. A project
+ * shared with several teams follows the strictest of each.
+ * - twoStep: a sign-in with two-step verification or a passkey; providersCount lets Google, Apple
+ *   and Microsoft sign-in count too.
+ * - outsideSharing: people invited to a team project who aren't in the team: "allowed",
+ *   "read_only" (they can comment or read, never edit) or "off" (they can't open it).
+ * - reviewLinks: "off", or "allowed" for at most reviewLinkDays days (null: as long as the owner sets).
+ * - publishing: team projects can be published as sites.
+ * - ai: "ours" (our models, your own key, a model on your computer and AI apps you connect),
+ *   "own" (your own key or a model on your computer), "local" (a model on your computer) or "off".
+ * - transcription: Rapport transcribes recordings in team binders on our servers.
+ */
+export const teamPolicies = z.object({
+  twoStep: z.boolean().default(false),
+  providersCount: z.boolean().default(true),
+  outsideSharing: z.enum(["allowed", "read_only", "off"]).default("allowed"),
+  reviewLinks: z.enum(["allowed", "off"]).default("allowed"),
+  reviewLinkDays: z.number().int().min(1).max(365).nullable().default(null),
+  publishing: z.boolean().default(true),
+  ai: z.enum(["ours", "own", "local", "off"]).default("ours"),
+  transcription: z.boolean().default(true),
+});
+export type TeamPolicies = z.infer<typeof teamPolicies>;
+export type TeamAiPolicy = TeamPolicies["ai"];
+
+/** One change to a team's policies, as the team page's history lists it. */
+export const teamPolicyChange = z.object({
+  /** Null when that account is gone. */
+  by: z.string().nullable(),
+  at: z.iso.datetime(),
+  changes: z.record(z.string(), z.object({ from: z.unknown(), to: z.unknown() })),
+});
+export type TeamPolicyChange = z.infer<typeof teamPolicyChange>;
+
+/**
+ * GET /api/teams/:id/policies (anyone in the team): the policies, and for the owner and admins
+ * the history of changes, newest first, with how many people don't use two-step verification
+ * yet. PUT (owner or admin) takes a TeamPolicies and answers the same.
+ */
+export const teamPoliciesResponse = z.object({
+  policies: teamPolicies,
+  history: z.array(teamPolicyChange),
+  /** People in the team whose account has neither two-step verification nor a passkey. */
+  withoutTwoStep: z.number().int().nonnegative(),
+});
+export type TeamPoliciesResponse = z.infer<typeof teamPoliciesResponse>;
+
+/**
+ * 403 "two_step_required": a team the project is shared with asks for two-step verification, and
+ * this sign-in didn't use it. Turning it on and signing in again opens the project.
+ */
+export const twoStepRequiredResponse = errorResponse.extend({
+  team: z.object({ id: z.string(), name: z.string() }),
+  /** Google, Apple or Microsoft sign-in counts too. */
+  providersCount: z.boolean(),
+});
+export type TwoStepRequiredResponse = z.infer<typeof twoStepRequiredResponse>;
+
+/** A team a project is shared with, as its Share dialog lists it. */
+export const projectTeamInfo = z.object({
+  id: z.string(),
+  name: z.string(),
+  /** The role everyone in the team gets. */
+  role: inviteRole,
+  memberCount: z.number().int().positive(),
+});
+export type ProjectTeamInfo = z.infer<typeof projectTeamInfo>;
+
+/**
+ * POST /api/projects/:id/teams (the project's owner, who is in the team): body. Shares the
+ * project with the team, or changes the role it has, and answers with the ProjectTeamInfo. The
+ * role is one of inviteRolesFor the project's app. 403 "teams_unavailable" for a new share while
+ * the team's owner isn't on Pro. DELETE /api/projects/:id/teams/:teamId stops sharing it (the
+ * project's owner, or the team's owner or an admin).
+ */
+export const shareTeamRequest = z.object({ teamId: z.string(), role: inviteRole });
+export type ShareTeamRequest = z.infer<typeof shareTeamRequest>;
 
 /** An asset's address: SHA-256 of its bytes, lowercase hex. */
 export const assetHash = z.string().regex(/^[0-9a-f]{64}$/);
@@ -3405,6 +3641,11 @@ export const assistantTurnRequest = z.object({
    * model. Left out: the assistant's model.
    */
   size: z.enum(["small"]).optional(),
+  /**
+   * The project the conversation is about. A team it is shared with can keep our models away
+   * from it: 403 "team_ai_policy". Left out by older apps and outside a project.
+   */
+  project: z.string().max(64).optional(),
 });
 export type AssistantTurnRequest = z.input<typeof assistantTurnRequest>;
 

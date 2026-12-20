@@ -280,7 +280,7 @@ export function serverStore(
     suggestions: (request) => server.suggestions(request),
     paperSearchAccess: () => server.paperSearchAccess(),
     openAlexKey: openAlexKeyOf(server),
-    assistantTurn: serverTurn({ app: "binder" }),
+    assistantTurn: serverTurn({ app: "binder", project: () => id }),
     assistantMemory: memoryAt(server, "Binder", { project: id }),
     usage: () => server.usage(),
     download: async (url, path) => {

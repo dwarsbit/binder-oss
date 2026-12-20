@@ -663,6 +663,7 @@ export function Desktop() {
             mover={mover}
             onOpenPage={openAccountPage}
             onActivated={signedIn ? () => void server.reportActivation() : undefined}
+            ai={info?.policies?.ai}
           />
           {accountDialog}
           {sharing === "link" && (

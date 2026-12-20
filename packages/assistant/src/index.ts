@@ -94,6 +94,7 @@ export {
   type AssistantErrorCode,
   type ServerOptions,
 } from "./transport";
+export { teamAiBlock, type TeamAi } from "./team";
 export type {
   AssistantApp,
   AssistantReply,

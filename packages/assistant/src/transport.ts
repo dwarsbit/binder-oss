@@ -19,6 +19,7 @@ export type AssistantErrorCode =
   | "model_unavailable"
   | "offline"
   | "provider"
+  | "team_policy"
   | "failed";
 
 /** Why a turn didn't run; `errorMessage` says it to the person. */
@@ -51,6 +52,11 @@ export interface ServerOptions {
   headers?: () => Record<string, string> | Promise<Record<string, string>>;
   /** Each finished turn's share of the month used. */
   onUsage?: (usedPercent: number) => void;
+  /**
+   * The open project's id, so the server can follow what its teams allow: a team that keeps our
+   * models away answers 403 "team_ai_policy".
+   */
+  project?: () => string | null | undefined;
 }
 
 const CODES: Record<string, AssistantErrorCode> = {
@@ -62,6 +68,7 @@ const CODES: Record<string, AssistantErrorCode> = {
   assistant_off: "off",
   model_unavailable: "model_unavailable",
   offline: "offline",
+  team_ai_policy: "team_policy",
 };
 
 const OWN_CODES = new Set<string>([...Object.values(CODES), "provider", "failed"]);
@@ -192,6 +199,7 @@ export function serverTurn(options: ServerOptions): SendTurn {
         messages,
         tools,
         ...(turn?.small ? { size: "small" } : {}),
+        ...(options.project?.() ? { project: options.project() } : {}),
       }),
       signal,
     });
@@ -246,6 +254,9 @@ export function errorMessage(error: unknown): string {
       return t("You're offline. The assistant needs a connection.");
     case "provider":
       // From the app's own provider, already written for the person.
+      return error.message;
+    case "team_policy":
+      // The server says what the project's team allows.
       return error.message;
     case "failed":
       return t("The assistant stopped. Try again.");
