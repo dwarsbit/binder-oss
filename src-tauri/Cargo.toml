@@ -17,16 +17,10 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
-tauri-plugin-window-state = "2"
-tauri-plugin-process = "2"
-tauri-plugin-updater = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-trash = "5"
 tauri-plugin-opener = "2"
 sha2 = "0.10"
-# The search index, a workspace package. The mirror points this path at its own copy.
-search-index = { package = "scholarkit-search-index", path = "../packages/search-index" }
 percent-encoding = "2"
 tokio = { version = "1", features = ["sync", "macros"] }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "gzip", "brotli", "json"] }
@@ -34,11 +28,30 @@ url = "2"
 base64 = "0.22"
 getrandom = "0.3"
 
+# The desktop app: window size and place, updates, restart, the trash, and the search index.
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri-plugin-window-state = "2"
+tauri-plugin-process = "2"
+tauri-plugin-updater = "2"
+trash = "5"
+# The search index, a workspace package. The mirror points this path at its own copy.
+search-index = { package = "scholarkit-search-index", path = "../packages/search-index" }
+
+# The phone app: sign-in comes back through the app's own link.
+[target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
+tauri-plugin-deep-link = "2"
+# In-app purchases: StoreKit 2 on iOS, Play Billing on Android (packages/mobile/src/store.ts).
+tauri-plugin-iap = "=0.9.1"
+# A book's barcode, scanned to look up its ISBN (src/components/phone/PhoneAdd.tsx).
+tauri-plugin-barcode-scanner = "2"
+
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
-[target.'cfg(target_os = "macos")'.dependencies]
+[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
 keyring = { version = "3.6", features = ["apple-native"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
 # Text recognition with Apple Vision (src/ocr/read.rs).
 objc2 = "0.6"
 objc2-foundation = "0.3"
@@ -57,7 +70,7 @@ windows = { version = "0.62", features = [
   "Win32_System_WinRT",
 ] }
 
-[target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
+[target.'cfg(all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android"))))'.dependencies]
 keyring = { version = "3.6", features = ["sync-secret-service", "crypto-rust"] }
 
 [profile.release]

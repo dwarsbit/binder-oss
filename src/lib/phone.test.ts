@@ -1,0 +1,98 @@
+import { describe, expect, it } from "vitest";
+import type { Project } from "@scholarkit/editor/lib/paths";
+import { newItemSource } from "./binder";
+import { writeHighlights } from "./highlights";
+import { defaultLists } from "./lists";
+import {
+  fullByline,
+  itemsInTab,
+  libraryChips,
+  listByline,
+  phoneItems,
+  searchItems,
+} from "./phone";
+
+const project: Project = {
+  name: "Thesis",
+  folders: [],
+  files: [],
+  pages: {
+    "binder.md": "---\nbinder: 5\n---\n",
+    "items/Urban heat.md": newItemSource(
+      {
+        kind: "article",
+        status: "reading",
+        title: "Urban heat islands and vulnerable neighbourhoods",
+        authors: ["Okafor, Ada", "Lindqvist, Erik"],
+        year: "2021",
+        publishedIn: "Urban Climate",
+        volume: "38",
+        pages: "100903",
+        markdown: "Strong case for low-income blocks.\n",
+      },
+      "2026-12-01",
+    ),
+    "items/Urban heat.highlights.md": writeHighlights("items/Urban heat.md", [
+      { id: "h1", category: "claim", page: 4, text: "The hottest blocks were warmer." },
+    ]),
+    "items/Green roofs.md": newItemSource(
+      {
+        kind: "article",
+        status: "inbox",
+        title: "Cooling the city: green roofs in Rotterdam",
+        authors: ["de Vries, Anna", "Jansen, Piet", "Bakker, Sem"],
+        year: "2023",
+      },
+      "2026-12-10",
+    ),
+    "items/Idea.md": newItemSource(
+      { kind: "thought", status: "inbox", title: "Compare with Rotterdam" },
+      "2026-12-05",
+    ),
+  },
+};
+
+describe("the phone's views of a binder", () => {
+  const items = phoneItems(project);
+
+  it("shows the inbox, everything, and the notes, newest first", () => {
+    const titles = (tab: Parameters<typeof itemsInTab>[1]) =>
+      itemsInTab(items, tab).map((item) => item.title);
+    expect(titles("inbox")).toEqual([
+      "Cooling the city: green roofs in Rotterdam",
+      "Compare with Rotterdam",
+    ]);
+    expect(titles("library")).toHaveLength(3);
+    expect(titles("notes")).toEqual(["Compare with Rotterdam"]);
+  });
+
+  it("filters the Library by status and by saved list", () => {
+    const lists = defaultLists();
+    const chips = libraryChips(items, lists).map((chip) => chip.id);
+    expect(chips.slice(0, 2)).toEqual(["all", "status:reading"]);
+    expect(chips).toContain("list:Added this week");
+    expect(
+      itemsInTab(items, "library", "status:reading").map((item) => item.title),
+    ).toEqual(["Urban heat islands and vulnerable neighbourhoods"]);
+    expect(itemsInTab(items, "library", "list:Gone", lists)).toEqual([]);
+  });
+
+  it("finds items by any word, in notes and highlights too, without accents", () => {
+    const found = (query: string) =>
+      searchItems(project, items, query).map((item) => item.path);
+    expect(found("rotterdam")).toEqual(["items/Green roofs.md", "items/Idea.md"]);
+    expect(found("hottest okafor")).toEqual(["items/Urban heat.md"]);
+    expect(found("low-income")).toEqual(["items/Urban heat.md"]);
+    expect(found("rötterdam roofs")).toEqual(["items/Green roofs.md"]);
+    expect(found("  ")).toHaveLength(3);
+  });
+
+  it("writes the lines under a title", () => {
+    const [roofs, , heat] = items;
+    expect(listByline(roofs)).toBe("de Vries et al. · 2023 · Article");
+    expect(listByline(heat)).toBe("Okafor, Lindqvist · 2021 · Urban Climate");
+    expect(fullByline(heat)).toBe(
+      "Okafor, Ada; Lindqvist, Erik · 2021 · Urban Climate 38, 100903",
+    );
+  });
+});

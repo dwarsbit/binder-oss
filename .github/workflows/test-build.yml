@@ -1,7 +1,8 @@
 name: Test build
 
 # Builds unsigned installers of a branch for macOS, Windows and Linux and keeps them for
-# 14 days as downloads on the run's page. Nothing is signed or published, and no updater
+# 14 days as downloads on the run's page, and the phone apps (phone.yml, kept 7 days, never
+# uploaded to a store). Nothing is signed or published, and no updater
 # key is needed: use it to try a version before it is released. Run it from the Actions
 # tab: Test build, Run workflow, then pick the branch.
 #
@@ -85,3 +86,9 @@ jobs:
             src-tauri/target/${{ matrix.target }}/release/bundle/appimage/*.AppImage
           if-no-files-found: error
           retention-days: 14
+
+  phone:
+    uses: ./.github/workflows/phone.yml
+    with:
+      upload: false
+    secrets: inherit

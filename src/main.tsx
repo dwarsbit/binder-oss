@@ -6,6 +6,7 @@ import { isDesktop } from "@scholarkit/editor/lib/platform";
 import { invoke } from "@tauri-apps/api/core";
 import { catalogs, saveBeforeReload } from "./lib/languages";
 import { startMonitoring } from "./lib/monitoring";
+import { isPhone } from "@scholarkit/mobile/phone";
 import "./index.css";
 // Light, Dark or the system's, from Settings, before the first paint.
 import "./lib/theme";
@@ -19,7 +20,7 @@ const startUp = guardStartUp({ app: "Binder" });
 // The desktop app has its own menus: the webview's (Reload, Inspect
 // Element) shows only in fields, for spelling and copy and paste, and
 // in development.
-if (isDesktop && import.meta.env.PROD) {
+if (isDesktop && !isPhone && import.meta.env.PROD) {
   window.addEventListener("contextmenu", (event) => {
     const target = event.target as Element | null;
     if (!target?.closest?.("input, textarea, [contenteditable='true'], .cm-editor")) {
@@ -40,6 +41,7 @@ async function start() {
   const [
     { default: App },
     { Desktop },
+    { Mobile },
     { Web },
     { UpdateCard },
     updates,
@@ -50,6 +52,7 @@ async function start() {
   ] = await Promise.all([
     import("./App"),
     import("./components/Desktop"),
+    import("./components/Mobile"),
     import("./components/Web"),
     import("@scholarkit/updates/components/UpdateCard"),
     import("./lib/updates"),
@@ -65,11 +68,13 @@ async function start() {
       ? watchNewVersion(import.meta.env.BASE_URL)
       : null;
 
-  // The desktop app keeps a binder as a folder on disk. The web build
-  // (`pnpm build:web`) runs on the Scholarkit server and keeps binders in
-  // the account. Any other browser build is the demo, which keeps a
+  // The desktop app keeps a binder as a folder on disk. The phone app keeps the account's
+  // binders, with a copy on the phone. The web build (`pnpm build:web`) runs on the Scholarkit
+  // server and keeps binders in the account. Any other browser build is the demo, which keeps a
   // sample binder in the browser's own storage.
-  const app = isDesktop ? (
+  const app = isPhone ? (
+    <Mobile />
+  ) : isDesktop ? (
     <>
       <Desktop />
       {updater && (

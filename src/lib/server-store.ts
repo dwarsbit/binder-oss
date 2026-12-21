@@ -22,7 +22,7 @@ import {
   type Connect,
   type Connection,
 } from "@scholarkit/editor/lib/sync";
-import { openAlexKeyOf, type BinderServer } from "./server";
+import { openAlexKeyOf, type BinderServer, type ServerProject } from "./server";
 import type { BinderStore } from "./store";
 import { t } from "@scholarkit/i18n";
 
@@ -98,6 +98,34 @@ export function browserFiles(): LocalFiles {
 }
 
 /**
+ * Where the bytes of a binder's files come from, by their hash. In the browser, the server's
+ * address, which the session cookie opens; on the phone, the app, which adds the account's
+ * token, with a copy kept on the phone (`components/Mobile.tsx`).
+ */
+export interface AssetSource {
+  /** The bytes, or null when they can't be had now. */
+  read(ref: AssetRef): Promise<ArrayBuffer | null>;
+  /** An address the window can show the file from. */
+  url(ref: AssetRef): Promise<string | null>;
+}
+
+const assetPath = (id: string, ref: AssetRef) =>
+  `/api/projects/${encodeURIComponent(id)}/assets/${ref.hash}`;
+
+/** The server's own addresses: the browser sends the session cookie with them. */
+export const sameOriginAssets = (id: string): AssetSource => ({
+  read: (ref) =>
+    fetch(assetPath(id, ref), { credentials: "same-origin" }).then(
+      (response) => (response.ok ? response.arrayBuffer() : null),
+      () => null,
+    ),
+  url: async (ref) => assetPath(id, ref),
+});
+
+/** The binder's name and whether this account can change it, as the server says. */
+export type BinderInfo = Pick<ServerProject, "name" | "writable">;
+
+/**
  * A binder in the Scholarkit account, open in the browser: the binder's
  * document, kept in step with the server while the page is open. Items
  * are pages of the document and their PDFs and kept pages are its
@@ -110,7 +138,15 @@ export function serverStore(
   {
     connect = connectToServer,
     local = browserFiles(),
-  }: { connect?: Connect; local?: LocalFiles } = {},
+    assets = sameOriginAssets(id),
+    info = () => server.project(id),
+  }: {
+    connect?: Connect;
+    local?: LocalFiles;
+    assets?: AssetSource;
+    /** The binder's name and role; the phone keeps the last answer for when it's offline. */
+    info?: () => Promise<BinderInfo>;
+  } = {},
 ): BinderStore & {
   /** Whether everything typed has reached the server. */
   saved(): boolean;
@@ -137,8 +173,6 @@ export function serverStore(
   // The last links fetched, so saving one into the binder fetches it once.
   const fetched = new Map<string, { contentType: string; bytes: ArrayBuffer }>();
 
-  const assetUrl = (ref: AssetRef) =>
-    `/api/projects/${encodeURIComponent(id)}/assets/${ref.hash}`;
   const localKey = (path: string) => `${id}/${path}`;
 
   doc.on("update", (_update: Uint8Array, origin: unknown) => {
@@ -183,7 +217,7 @@ export function serverStore(
   return {
     place: "account",
     load: async (): Promise<Project> => {
-      const [info, opened] = await Promise.all([server.project(id), connect(id, doc)]);
+      const [binder, opened] = await Promise.all([info(), connect(id, doc)]);
       if (closed) {
         opened.close();
         throw new Error(t("The binder was closed."));
@@ -191,13 +225,13 @@ export function serverStore(
       connection = opened;
       opened.onUnsynced(() => savedListeners.forEach((listener) => listener()));
       opened.onAuthenticated?.(() => accessListeners.forEach((listener) => listener()));
-      if (info.writable && doc.getMap("meta").get("layout") === undefined) {
+      if (binder.writable && doc.getMap("meta").get("layout") === undefined) {
         doc.transact(() => doc.getMap("meta").set("layout", LAYOUT), LOCAL);
       }
       seen = readPages(doc);
       seenFiles = readAssets(doc);
       return {
-        name: info.name,
+        name: binder.name,
         folders,
         pages: { ...seen },
         files: Object.keys(seenFiles).sort(),
@@ -234,12 +268,15 @@ export function serverStore(
     writeFile,
     fileUrl: async (path) => {
       const ref = readAssets(doc)[path];
-      return ref ? assetUrl(ref) : null;
+      return ref ? assets.url(ref) : null;
     },
     openFile: async (path) => {
       const ref = readAssets(doc)[path];
       if (ref)
-        await browserSaveFile(assetUrl(ref), path.slice(path.lastIndexOf("/") + 1));
+        await browserSaveFile(
+          assetPath(id, ref),
+          path.slice(path.lastIndexOf("/") + 1),
+        );
     },
     readBytes: async (path) => {
       if (isOwnFile(path)) return local.get(localKey(path));
@@ -247,10 +284,7 @@ export function serverStore(
       if (!ref) return null;
       let found = bytes.get(ref.hash);
       if (!found) {
-        found = fetch(assetUrl(ref), { credentials: "same-origin" }).then(
-          (response) => (response.ok ? response.arrayBuffer() : null),
-          () => null,
-        );
+        found = assets.read(ref).catch(() => null);
         // A failed read is tried again next time.
         void found.then((read) => read || bytes.delete(ref.hash));
         bytes.set(ref.hash, found);

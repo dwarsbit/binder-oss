@@ -3,51 +3,10 @@
 //! `packages/editor/src/lib/link-sync.ts`). The server keeps each file
 //! by the SHA-256 of its bytes, so the same PDF is sent once.
 
-use crate::account::{error_message, server, token_with, OsStore};
+use crate::account::error_message;
+use crate::assets::{asset_url, client, OFFLINE};
 use crate::project::{hash_file, resolve, write_atomic};
 use sha2::{Digest, Sha256};
-use std::time::Duration;
-
-/// A file can take a while: the server takes files up to 50 MB.
-const TRANSFER_TIMEOUT: Duration = Duration::from_secs(10 * 60);
-
-fn is_hash(hash: &str) -> bool {
-    hash.len() == 64
-        && hash
-            .bytes()
-            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
-}
-
-fn is_project_id(id: &str) -> bool {
-    !id.is_empty()
-        && id.len() <= 64
-        && id
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
-}
-
-/// The address of a file's bytes in the account, and the token to ask with.
-fn asset_url(project_id: &str, hash: &str) -> Result<(String, String), String> {
-    if !is_project_id(project_id) || !is_hash(hash) {
-        return Err("not a file of a binder".into());
-    }
-    let server = server()?;
-    let token = token_with(&server, &OsStore).ok_or("Sign in to your Scholarkit account first.")?;
-    Ok((
-        format!("{server}/api/projects/{project_id}/assets/{hash}"),
-        token,
-    ))
-}
-
-fn client() -> Result<reqwest::Client, String> {
-    reqwest::Client::builder()
-        .timeout(TRANSFER_TIMEOUT)
-        .user_agent(concat!("Binder/", env!("CARGO_PKG_VERSION")))
-        .build()
-        .map_err(|e| e.to_string())
-}
-
-const OFFLINE: &str = "The server can't be reached. Check your connection.";
 
 /// Why the server didn't take a file: "full" when the owner's account
 /// has no room left, "too-large" when it takes no file this large.
@@ -155,16 +114,6 @@ pub async fn link_download_file(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn asks_only_for_a_project_file_by_its_hash() {
-        assert!(is_hash(&"a".repeat(64)));
-        assert!(!is_hash(&"A".repeat(64)));
-        assert!(!is_hash("abc"));
-        assert!(is_project_id("p_3Fz-9"));
-        assert!(!is_project_id("../admin"));
-        assert!(!is_project_id(""));
-    }
 
     #[test]
     fn tells_a_full_account_from_a_file_too_large() {

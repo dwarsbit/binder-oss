@@ -1,0 +1,555 @@
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  Check,
+  ChevronRight,
+  CloudOff,
+  Files,
+  Inbox,
+  Library,
+  NotebookPen,
+  Plus,
+  Search,
+  Settings,
+  Sparkles,
+  X,
+} from "lucide-react";
+import {
+  Chips,
+  HeaderButton,
+  PhoneHeader,
+  Sheet,
+  TabBar,
+  type Tab,
+} from "@scholarkit/mobile";
+import type { PaperSearch } from "@scholarkit/editor/references/lookup";
+import { AppLoading } from "@scholarkit/editor/components/AppShell";
+import { cn } from "@scholarkit/editor/lib/cn";
+import { t } from "@scholarkit/i18n";
+import { BINDER_FILE, itemsOf, statusLabel, type Item } from "@/lib/binder";
+import { readLists } from "@/lib/lists";
+import {
+  itemsInTab,
+  libraryChips,
+  listByline,
+  phoneItems,
+  searchItems,
+  type LibraryFilter,
+  type PhoneTab,
+} from "@/lib/phone";
+import type { BinderStore } from "@/lib/store";
+import { useBinder } from "@/lib/use-binder";
+import { KindIcon } from "../KindIcon";
+import { Mark } from "../Mark";
+import { StatusDot } from "../StatusDot";
+import { PhoneAdd } from "./PhoneAdd";
+import { PhoneSettings, type PhoneStorage } from "./PhoneSettings";
+import { PhoneAsk, usePhoneChat } from "./PhoneAsk";
+import { PhoneItem } from "./PhoneItem";
+import { PhoneSave, type SaveTarget, type Shared, type ToSave } from "./PhoneSave";
+import { binderAdder, type AddOptions } from "@/lib/phone-add";
+import { PhoneReader } from "./PhoneReader";
+import { isReadable } from "@/lib/text";
+import {
+  highlightsPathOf,
+  readHighlights,
+  unitOf,
+  writeHighlights,
+  type Highlight,
+} from "@/lib/highlights";
+
+/** The binder's files on the phone: which are there, and keeping one there on purpose. */
+export interface PhoneFiles {
+  /** The files on the phone, by path, and whether each is kept on purpose. */
+  state(): Promise<Map<string, boolean>>;
+  /** Keeps a file on the phone, fetching it first, or lets it be cleared again. */
+  keep(path: string, keep: boolean): Promise<void>;
+}
+
+/** What another app shared, waiting to be saved, and where it can go. */
+export interface PhoneShare {
+  shared: Shared;
+  /** The binders the account can add to, this one among them. */
+  binders: SaveTarget[];
+  /** Saves it to another binder than this one. */
+  saveElsewhere: (
+    binder: string,
+    what: ToSave,
+    options: AddOptions & { pdf?: string | null },
+  ) => Promise<void>;
+  /** Saved, or closed: the share is done. */
+  done: (saved?: string) => void;
+}
+
+/**
+ * Binder on the phone (mock 1): the binder at the top, which opens a sheet to switch binders;
+ * the tab's title, a search of the binder and the tab's items; the tabs at the foot. An item
+ * opens its own page (mock 3).
+ */
+export function PhoneBinder({
+  store,
+  name,
+  readOnly,
+  offline,
+  saved,
+  account,
+  onBinders,
+  files,
+  id,
+  me,
+  searchPapers,
+  scan,
+  share,
+  settings,
+  storage,
+  version,
+}: {
+  store: BinderStore;
+  /** The account card and the plan's rows, for Settings. */
+  settings?: ReactNode;
+  /** The files kept on this phone, for Settings. */
+  storage?: PhoneStorage;
+  /** The app's version, for Settings. */
+  version?: string;
+  /** The binder's id in the account. */
+  id?: string;
+  /** Your name, in a binder others work in too: new items say who added them. */
+  me?: string;
+  /** Finds papers by their title or authors, through our server. */
+  searchPapers?: (q: string) => Promise<PaperSearch>;
+  /** Scans a book's barcode with the camera. */
+  scan?: () => Promise<string | null>;
+  /** What another app shared, to save. */
+  share?: PhoneShare | null;
+  /** The binder's name. */
+  name: string;
+  /** Read only: shared to read, or not changeable from this account. */
+  readOnly?: boolean;
+  /** Shows that changes wait on the phone. */
+  offline?: boolean;
+  /** Whether everything typed has reached the server. */
+  saved: boolean;
+  /** The avatar, which opens the account menu. */
+  account?: ReactNode;
+  /** To the list of binders. */
+  onBinders: () => void;
+  /** The binder's files on this phone; absent where nothing is kept. */
+  files?: PhoneFiles;
+}) {
+  const { project, problem, write, current, show } = useBinder(store);
+  const adder = useMemo(
+    () => binderAdder({ store, project: current, commit: show, addedBy: () => me }),
+    [store, current, show, me],
+  );
+  const [adding, setAdding] = useState(false);
+  const [setting, setSetting] = useState(false);
+  const chat = usePhoneChat({
+    store,
+    current,
+    write,
+    adder,
+    readOnly: Boolean(readOnly),
+  });
+  const added = (path: string) => {
+    setAdding(false);
+    setQuery("");
+    setTab("inbox");
+    setOpen(path);
+  };
+  const [tab, setTab] = useState<PhoneTab | "ask">("library");
+  const [filter, setFilter] = useState<LibraryFilter>("all");
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState<string | null>(null);
+  // The item's file open in the reader, at a highlight when one was tapped.
+  const [reading, setReading] = useState<{
+    at: Highlight | null;
+    passage?: { page: number | null; text: string };
+  } | null>(null);
+  const [picking, setPicking] = useState(false);
+  // The files on this phone, by path, and whether each is kept on purpose.
+  const [onPhone, setOnPhone] = useState<Map<string, boolean>>(new Map());
+  const [checked, setChecked] = useState(0);
+  const fileList = project?.files;
+  useEffect(() => {
+    if (!files) return;
+    let current = true;
+    void files.state().then(
+      (found) => current && setOnPhone(found),
+      () => {},
+    );
+    return () => {
+      current = false;
+    };
+  }, [files, fileList, checked, reading]);
+
+  const items = useMemo(() => (project ? phoneItems(project) : []), [project]);
+  const lists = useMemo(
+    () =>
+      readLists(
+        project?.pages[BINDER_FILE],
+        Boolean(project) && itemsOf(project!).some((item) => item.kind === "interview"),
+      ),
+    [project],
+  );
+  const chips = useMemo(() => libraryChips(items, lists), [items, lists]);
+  // A list that went away elsewhere: back to everything.
+  const chosen = chips.some((chip) => chip.id === filter) ? filter : "all";
+
+  const inTab = useMemo(
+    () => (tab === "ask" ? [] : itemsInTab(items, tab, chosen, lists)),
+    [items, tab, chosen, lists],
+  );
+  const shown = useMemo(
+    () => (project && query.trim() ? searchItems(project, inTab, query) : inTab),
+    [project, inTab, query],
+  );
+  const inbox = useMemo(() => itemsInTab(items, "inbox").length, [items]);
+  const item = open ? items.find((entry) => entry.path === open) : undefined;
+
+  if (!project) {
+    return (
+      <AppLoading
+        mark={<Mark className="size-[22px]" />}
+        name={name}
+        status={problem ?? t("Opening {name}…", { name })}
+        failed={Boolean(problem)}
+      >
+        <button type="button" className="phone-link" onClick={onBinders}>
+          {t("Your binders")}
+        </button>
+      </AppLoading>
+    );
+  }
+
+  // Save to Binder, over whatever shows, once the binder is there.
+  const saving = share && (
+    <PhoneSave
+      shared={share.shared}
+      binders={share.binders}
+      binder={id ?? ""}
+      prepare={adder.prepare}
+      freePdf={adder.freePdf}
+      onSave={async (binder, what, options) => {
+        if (id && binder !== id) {
+          await share.saveElsewhere(binder, what, options);
+          share.done();
+          return;
+        }
+        const path =
+          what.kind === "file"
+            ? await adder.addFile(what.file, options)
+            : await adder.add(what, options);
+        share.done(path);
+        added(path);
+      }}
+      onClose={() => share.done()}
+    />
+  );
+
+  if (item && reading && item.file) {
+    return (
+      <>
+        {saving}
+        <PhoneReader
+          project={project}
+          item={item}
+          file={item.file}
+          readOnly={readOnly}
+          readBytes={(path) => store.readBytes(path)}
+          write={write}
+          at={reading.at}
+          passage={reading.passage}
+          onBack={() => setReading(null)}
+        />
+      </>
+    );
+  }
+
+  if (item) {
+    const readable = Boolean(
+      item.file && isReadable(item.file) && (project.files ?? []).includes(item.file),
+    );
+    return (
+      <>
+        {saving}
+        <PhoneItem
+          project={project}
+          item={item}
+          readOnly={readOnly}
+          write={write}
+          onBack={() => setOpen(null)}
+          onRead={readable ? (at) => setReading({ at: at ?? null }) : undefined}
+          onRemoveHighlight={(id) => {
+            const path = highlightsPathOf(item.path);
+            const before = project.pages[path];
+            write(
+              path,
+              writeHighlights(
+                item.path,
+                readHighlights(before).highlights.filter((h) => h.id !== id),
+                before,
+                unitOf(item.file),
+              ),
+            );
+          }}
+          kept={
+            files && readable && item.file
+              ? {
+                  on: onPhone.has(item.file),
+                  kept: onPhone.get(item.file) ?? false,
+                  onKeep: (keep) =>
+                    void files
+                      .keep(item.file!, keep)
+                      .finally(() => setChecked((n) => n + 1)),
+                }
+              : undefined
+          }
+        />
+      </>
+    );
+  }
+
+  const tabs: Tab<PhoneTab | "ask">[] = [
+    { id: "inbox", label: t("Inbox"), icon: <Inbox />, badge: inbox },
+    { id: "library", label: t("Library"), icon: <Library /> },
+    { id: "notes", label: t("Notes"), icon: <NotebookPen /> },
+    { id: "ask", label: t("Ask"), icon: <Sparkles /> },
+  ];
+  const title =
+    tab === "inbox"
+      ? t("Inbox")
+      : tab === "notes"
+        ? t("Notes")
+        : tab === "ask"
+          ? t("Ask")
+          : t("Library");
+  const empty = query.trim()
+    ? t("Nothing in this binder matches your search.")
+    : tab === "inbox"
+      ? t("Your inbox is empty. What you save to the binder comes here first.")
+      : tab === "notes"
+        ? t("No notes yet. Notes and thoughts you write in the binder show here.")
+        : t("Nothing here yet.");
+
+  return (
+    <div className="phone-shell">
+      <div className="phone-top">
+        <PhoneHeader
+          icon={<Mark />}
+          place={name}
+          pickLabel={t("Switch binder")}
+          onPick={() => setPicking(true)}
+        >
+          {!readOnly && (
+            <HeaderButton
+              label={t("Add to the binder")}
+              onClick={() => setAdding(true)}
+            >
+              <Plus aria-hidden />
+            </HeaderButton>
+          )}
+          {account}
+        </PhoneHeader>
+        <h1 className="phone-title">{title}</h1>
+        {offline && (
+          <p role="status" className="phone-banner">
+            <CloudOff aria-hidden />
+            <span>
+              <b>{t("You're offline.")}</b>{" "}
+              {t("Your changes stay on this phone and sync when you're back online.")}
+            </span>
+          </p>
+        )}
+        {tab !== "ask" && (
+          <label className="binder-phone-search">
+            <Search aria-hidden />
+            <input
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={t("Search the binder")}
+              aria-label={t("Search the binder")}
+              enterKeyHint="search"
+            />
+            {query && (
+              <button
+                type="button"
+                className="binder-phone-clear"
+                aria-label={t("Clear search")}
+                onClick={() => setQuery("")}
+              >
+                <X aria-hidden />
+              </button>
+            )}
+          </label>
+        )}
+        {tab === "library" && (
+          <Chips
+            chips={chips}
+            chosen={chosen}
+            onChoose={setFilter}
+            label={t("Filter the library")}
+          />
+        )}
+      </div>
+      <div className="phone-view">
+        {tab === "ask" ? (
+          <PhoneAsk
+            chat={chat}
+            store={store}
+            onOpenItem={(path) => setOpen(path)}
+            onOpenQuote={(card) => {
+              setOpen(card.path);
+              const quoted = items.find((entry) => entry.path === card.path);
+              if (quoted?.file && isReadable(quoted.file))
+                setReading({
+                  at: null,
+                  passage: { page: card.page, text: card.quote },
+                });
+            }}
+          />
+        ) : (
+          <div className="phone-scroll">
+            {problem && (
+              <p className="phone-problem mx-5 mt-3" role="alert">
+                {problem}
+              </p>
+            )}
+            {shown.length === 0 ? (
+              <p className="phone-empty">{empty}</p>
+            ) : (
+              <ul className="binder-phone-items">
+                {shown.map((entry) => (
+                  <li key={entry.path}>
+                    <ItemRow
+                      item={entry}
+                      onPhone={Boolean(entry.file && onPhone.has(entry.file))}
+                      onOpen={() => setOpen(entry.path)}
+                    />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </div>
+      <TabBar tabs={tabs} active={tab} onSelect={setTab} label={t("Views")} />
+
+      {saving}
+      {adding && (
+        <PhoneAdd
+          adder={adder}
+          searchPapers={searchPapers}
+          scan={scan}
+          offline={offline}
+          onAdded={added}
+          onClose={() => setAdding(false)}
+        />
+      )}
+
+      {setting && (
+        <PhoneSettings
+          account={settings}
+          storage={
+            storage && {
+              ...storage,
+              clear: () => storage.clear().finally(() => setChecked((n) => n + 1)),
+            }
+          }
+          version={version}
+          onClose={() => setSetting(false)}
+        />
+      )}
+
+      {picking && (
+        <Sheet title={name} onClose={() => setPicking(false)}>
+          <ul className="phone-list">
+            <li>
+              <button
+                type="button"
+                className="phone-row"
+                onClick={() => {
+                  setPicking(false);
+                  onBinders();
+                }}
+              >
+                <Files className="size-5 text-muted-foreground" aria-hidden />
+                <span className="flex-1">{t("Your binders")}</span>
+                <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
+              </button>
+            </li>
+            <li>
+              <button
+                type="button"
+                className="phone-row"
+                onClick={() => {
+                  setPicking(false);
+                  setSetting(true);
+                }}
+              >
+                <Settings className="size-5 text-muted-foreground" aria-hidden />
+                <span className="flex-1">{t("Settings")}</span>
+                <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
+              </button>
+            </li>
+          </ul>
+          <p
+            role="status"
+            className={cn(
+              "mt-4 text-center text-sm",
+              readOnly ? "text-foreground" : "text-muted-foreground",
+            )}
+          >
+            {readOnly
+              ? t("You can read this binder")
+              : offline
+                ? t("Your changes are on this phone")
+                : saved
+                  ? t("Saved in your account")
+                  : t("Saving…")}
+          </p>
+        </Sheet>
+      )}
+    </div>
+  );
+}
+
+/** An item in a list: its kind, title, who and where, and its status. */
+function ItemRow({
+  item,
+  onPhone,
+  onOpen,
+}: {
+  item: Item;
+  /** Its file is on this phone, to read offline. */
+  onPhone: boolean;
+  onOpen: () => void;
+}) {
+  const byline = listByline(item);
+  return (
+    <button type="button" className="binder-phone-item" onClick={onOpen}>
+      <span className="phone-kind">
+        <KindIcon kind={item.kind} />
+      </span>
+      <span className="binder-phone-item-text">
+        <span className="binder-phone-item-title">{item.title}</span>
+        {byline && <span className="binder-phone-item-meta">{byline}</span>}
+        {(item.status || onPhone) && (
+          <span className="binder-phone-item-status">
+            {item.status && (
+              <>
+                <StatusDot status={item.status} />
+                {statusLabel(item.status)}
+              </>
+            )}
+            {onPhone && (
+              <span className="binder-phone-on-phone">
+                <Check aria-hidden />
+                {t("On this phone")}
+              </span>
+            )}
+          </span>
+        )}
+      </span>
+    </button>
+  );
+}

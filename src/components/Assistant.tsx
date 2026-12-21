@@ -786,6 +786,85 @@ export function AssistantDock(props: AssistantProps) {
   );
 }
 
+/**
+ * The conversation on the phone's Ask tab: the dock's conversation and composer, full screen,
+ * under the phone's own header. Answers come from our model through the account.
+ */
+export function AssistantPhone(
+  props: Omit<AssistantProps, "onLayout" | "reading" | "onSettings">,
+) {
+  const { chat, source } = props;
+  const { entries, working } = useChatEntries(chat);
+  const { draft, setDraft, send } = useDraft(chat);
+  const input = useFocusRequests(chat);
+  const full: AssistantProps = {
+    ...props,
+    onSettings: () => {},
+    onLayout: () => {},
+    reading: NOT_READING,
+  };
+  const { renderAttachment, onCite } = useRender(full, entries);
+  useEffect(() => {
+    if (chat.state.usage === null) void chat.refreshUsage();
+  }, [chat]);
+  return (
+    <div className="assistant-phone">
+      <div className="assistant-phone-conversation">
+        <ConversationView
+          plan={chat.state.usage?.plan}
+          entries={entries}
+          renderAttachment={renderAttachment}
+          onCite={onCite}
+          empty={
+            <EmptyState
+              title={t("Ask your sources")}
+              text={
+                source.blocked ??
+                t(
+                  "The assistant answers from your sources, with quotes it checked against them. It finds papers and proposes notes, properties and highlights for you to keep.",
+                )
+              }
+            >
+              {source.plus && <AssistantPlans />}
+              {source.blocked === null && (
+                <Suggestions
+                  items={SUGGESTIONS().map((label) => ({
+                    label,
+                    onPick: () => void chat.ask(label),
+                  }))}
+                />
+              )}
+            </EmptyState>
+          }
+        />
+      </div>
+      <div className="assistant-phone-composer">
+        <Composer
+          value={draft}
+          onChange={setDraft}
+          onSend={send}
+          onStop={() => chat.stop()}
+          working={working}
+          placeholder={t("Ask your sources")}
+          chips={chat.chips(props.openItem)}
+          onRemoveChip={(id) => chat.removeChip(id)}
+          model={source.label}
+          disabled={source.blocked !== null}
+          inputRef={input}
+        />
+        {source.usage && <UsageLine source={source.usage} />}
+      </div>
+    </div>
+  );
+}
+
+/** The phone has no background reader. */
+const NOT_READING: AssistantProps["reading"] = {
+  state: { running: null, queued: [], errors: {}, notes: {} },
+  titleOf: () => "",
+  onStop: () => {},
+};
+
 const ICON = "size-3.5";
 
 function menuGroups(papers: boolean): MenuGroup[] {

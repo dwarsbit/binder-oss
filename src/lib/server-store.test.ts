@@ -10,7 +10,7 @@ import {
 import type { Connect } from "@scholarkit/editor/lib/sync";
 import type { Body } from "@scholarkit/editor/lib/account";
 import { BinderServer } from "./server";
-import { memoryFiles, serverStore } from "./server-store";
+import { memoryFiles, serverStore, type AssetSource } from "./server-store";
 
 /** A server's document that every connected window's document follows, and its uploads. */
 function hub(writable = true) {
@@ -49,7 +49,9 @@ function hub(writable = true) {
   return {
     remote,
     uploads,
-    open: () => serverStore(server, "b1", { connect, local }),
+    open: (
+      options: Omit<Parameters<typeof serverStore>[2], "connect" | "local"> = {},
+    ) => serverStore(server, "b1", { connect, local, ...options }),
   };
 }
 
@@ -125,6 +127,39 @@ describe("serverStore", () => {
       "%PDF-1.4",
     );
     expect(files).toEqual([["items/Paper.pdf"]]);
+  });
+
+  it("reads files and the binder's name where the phone says, offline too", async () => {
+    const { open } = hub();
+    const browser = open();
+    await browser.load();
+    await browser.writeFile(
+      "items/Paper.pdf",
+      new Blob(["%PDF-1.4"], { type: "application/pdf" }),
+    );
+    const asked: string[] = [];
+    const assets: AssetSource = {
+      read: async (ref) => {
+        asked.push(ref.hash);
+        if (asked.length === 1) throw new Error("offline");
+        return new TextEncoder().encode("%PDF-1.4").buffer;
+      },
+      url: async (ref) => `blob:${ref.hash}`,
+    };
+    const phone = open({
+      assets,
+      info: async () => ({ name: "Kept", writable: true }),
+    });
+    expect((await phone.load()).name).toBe("Kept");
+    const hash = (await phone.fileHashes!())["items/Paper.pdf"];
+    expect(await phone.fileUrl("items/Paper.pdf")).toBe(`blob:${hash}`);
+    // A read that fails gives nothing, and is tried again next time.
+    expect(await phone.readBytes("items/Paper.pdf")).toBeNull();
+    await Promise.resolve();
+    expect(new TextDecoder().decode((await phone.readBytes("items/Paper.pdf"))!)).toBe(
+      "%PDF-1.4",
+    );
+    expect(asked).toEqual([hash, hash]);
   });
 
   it("keeps Binder's own files in this browser, not in the account", async () => {

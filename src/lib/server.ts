@@ -2,6 +2,7 @@ import type { ItemMover } from "@/components/MoveDialog";
 import { invoke } from "@tauri-apps/api/core";
 import type {
   LookedUpPlace,
+  MobileMinVersionResponse,
   OpenAccessResponse,
   PlaceLookupResponse,
   RelatedQuery,
@@ -76,6 +77,15 @@ export const desktopTransport: Transport = async (method, path, body) => {
 export class BinderServer extends AccountServer {
   constructor(send: Transport) {
     super(send, "binder", t("Sign in to your Scholarkit account first."));
+  }
+
+  /** The oldest phone app version the server still works with: GET /api/mobile/min-version. */
+  async mobileMinVersion(): Promise<string> {
+    const answer = await this.call<MobileMinVersionResponse>(
+      "GET",
+      "/api/mobile/min-version?app=binder",
+    );
+    return answer.min;
   }
 
   /** Moves an item, with its files, from one binder of the account to another. */

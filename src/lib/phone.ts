@@ -1,0 +1,136 @@
+import type { Project } from "@scholarkit/editor/lib/paths";
+import { t } from "@scholarkit/i18n";
+import {
+  itemsOf,
+  kindLabel,
+  sortItems,
+  statusLabel,
+  type Item,
+  type Status,
+} from "./binder";
+import { highlightsPathOf, readHighlights, type Highlight } from "./highlights";
+import { inList, type SavedList } from "./lists";
+import { inView } from "./items";
+
+/** The phone's tabs: the inbox, everything in the binder, and your own notes. */
+export type PhoneTab = "inbox" | "library" | "notes";
+
+/**
+ * What the Library's chips filter by: everything, a status of the reading list, or a saved list.
+ * As a string, for the chips: `all`, `status:reading`, `list:<name>`.
+ */
+export type LibraryFilter = "all" | `status:${Status}` | `list:${string}`;
+
+/** The statuses the Library's chips offer, in the reading list's order. */
+const LIBRARY_STATUSES: Status[] = ["to-read", "reading", "processed", "set-aside"];
+
+/** The items a tab shows, newest first: the Library through its chip. */
+export function itemsInTab(
+  items: Item[],
+  tab: PhoneTab,
+  filter: LibraryFilter = "all",
+  lists: SavedList[] = [],
+): Item[] {
+  const sorted = sortItems(items);
+  if (tab === "inbox") return sorted.filter((item) => inView(item, { kind: "inbox" }));
+  if (tab === "notes") return sorted.filter((item) => inView(item, { kind: "notes" }));
+  if (filter === "all") return sorted;
+  if (filter.startsWith("status:")) {
+    const status = filter.slice("status:".length);
+    return sorted.filter((item) => item.status === status);
+  }
+  const list = lists.find((entry) => `list:${entry.name}` === filter);
+  return list ? sorted.filter((item) => inList(item, list)) : [];
+}
+
+/** The Library's chips: All with its count, the statuses in use, then the saved lists. */
+export function libraryChips(
+  items: Item[],
+  lists: SavedList[],
+): Array<{ id: LibraryFilter; label: string }> {
+  const used = new Set(items.map((item) => item.status));
+  return [
+    { id: "all", label: t("All {count}", { count: items.length }) },
+    ...LIBRARY_STATUSES.filter((status) => used.has(status)).map((status) => ({
+      id: `status:${status}` as const,
+      label: statusLabel(status),
+    })),
+    ...lists.map((list) => ({ id: `list:${list.name}` as const, label: list.name })),
+  ];
+}
+
+/** The highlights next to an item. */
+export const highlightsOf = (project: Project, item: Item): Highlight[] =>
+  readHighlights(project.pages[highlightsPathOf(item.path)]).highlights;
+
+/** Lower case without accents, so "Ö" finds "o". */
+const fold = (text: string) =>
+  text
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase();
+
+/**
+ * Whether an item has every word of the search, in its title, authors, journal, tags, topics,
+ * notes or highlights. Runs on the phone, so it works offline.
+ */
+export function matchesSearch(
+  item: Item,
+  highlights: Highlight[],
+  query: string,
+): boolean {
+  const words = fold(query).split(/\s+/).filter(Boolean);
+  if (words.length === 0) return true;
+  const haystack = fold(
+    [
+      item.title,
+      item.authors.join(" "),
+      item.publishedIn,
+      item.year,
+      item.tags.join(" "),
+      item.topics.join(" "),
+      item.markdown,
+      ...highlights.map((highlight) => highlight.text),
+    ].join("\n"),
+  );
+  return words.every((word) => haystack.includes(word));
+}
+
+/** The items of a binder that match a search, newest first. */
+export function searchItems(project: Project, items: Item[], query: string): Item[] {
+  return items.filter((item) =>
+    matchesSearch(item, highlightsOf(project, item), query),
+  );
+}
+
+/** Every item of a binder, as the phone lists them. */
+export const phoneItems = (project: Project): Item[] => sortItems(itemsOf(project));
+
+/** The line under a title in a list: "Okafor, Lindqvist · 2021 · Urban Climate". */
+export function listByline(
+  item: Pick<Item, "authors" | "year" | "publishedIn" | "kind">,
+): string {
+  const names = item.authors.map((name) => name.split(",")[0].trim()).filter(Boolean);
+  const authors =
+    names.length > 2 ? t("{first} et al.", { first: names[0] }) : names.join(", ");
+  return [authors, item.year, item.publishedIn || kindLabel(item.kind)]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** The line under the title on an item's page: every author, the year, where it appeared. */
+export function fullByline(item: Item): string {
+  const where = [
+    item.publishedIn,
+    [item.volume, item.issue && `(${item.issue})`].filter(Boolean).join(""),
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return [
+    item.authors.join("; "),
+    item.year,
+    [where, item.pages].filter(Boolean).join(", ") || item.publisher,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}

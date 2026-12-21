@@ -67,6 +67,44 @@ dwarsbit/binder-oss, and send their source maps there once the `SENTRY_AUTH_TOKE
 secret and the `SENTRY_ORG` and `SENTRY_PROJECT` variables are set too.
 Without them a release sends no reports; builds from a fork never do.
 
+## The phone apps
+
+The same **Release** run builds the iPhone and Android apps of that version
+(`.github/workflows/phone.yml`) and uploads them to TestFlight and Google
+Play's internal testing. The desktop release doesn't wait for them, and
+they aren't attached to the GitHub release: people get them from the
+stores. **Test build** builds them too, without uploading, and keeps them
+as downloads on the run's page for 7 days.
+
+Each store takes a build number only once, and the number comes from the
+version (0.14.0 becomes 14000 on Android). A fix to a phone build always
+ships as the next Binder version.
+
+Until these secrets are set in dwarsbit/binder-oss, the phone jobs only
+build (the iPhone one for the Simulator) and upload nothing. The iPhone job
+builds once the iOS project is in `src-tauri/gen/apple`, made on a Mac with
+`pnpm tauri ios init`; until then it skips with a warning.
+
+| Secret                                                            | What                                                                                                                                                                             |
+| ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `APPLE_API_ISSUER`, `APPLE_API_KEY`, `APPLE_API_KEY_P8`           | App Store Connect API key (Users and Access, Integrations, Team keys, Admin role): Issuer ID, Key ID and the `.p8` file's text. Xcode signs with it and `altool` uploads with it |
+| `APPLE_DEVELOPMENT_TEAM`                                          | The Team ID of the Dwarsbit developer account                                                                                                                                    |
+| `ANDROID_KEY_BASE64`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | The upload key: `base64 -i upload.jks`, its alias and password. The build writes `src-tauri/gen/android/keystore.properties` from them                                           |
+| `PLAY_SERVICE_ACCOUNT_JSON`                                       | A Google Cloud service account's JSON key, added in Play Console with release rights for Binder                                                                                  |
+
+Google wants the first build of a new app uploaded by hand: take the
+`.aab` from the run's downloads and upload it in Play Console under
+Testing, Internal testing. While the app is a draft, Play only takes draft
+releases; set the repository variable `PLAY_RELEASE_STATUS` to `completed`
+once it is published.
+
+Before you submit a version for review, open **Admin → Store review** on
+the account pages and choose **Reset review account**. Paste the password
+it shows once, with **Copy review notes**, into App Store Connect (App
+Review Information) and Play Console (App access). The store listings link
+to [Delete your account](https://scholarkit.app/docs/binder/reference/delete-your-account/)
+for Google's account deletion question.
+
 ## The Binder Clipper
 
 The Binder Clipper, Binder's browser extension (`clipper/`), has versions

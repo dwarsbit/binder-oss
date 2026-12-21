@@ -7,6 +7,9 @@
 @import "@scholarkit/account-menu/account-menu.css";
 @import "@scholarkit/assistant/assistant.css";
 @import "@scholarkit/collab/collab.css";
+@import "@scholarkit/mobile/mobile.css";
+/* The phone shell's own layout classes. */
+@source "../node_modules/@scholarkit/mobile/src";
 
 /* ---------- Binder's color: petrol teal, where Cursive has rust ---------- */
 :root {
@@ -2347,4 +2350,549 @@ textarea.event-input {
 }
 .tl-filter:hover {
   background: var(--muted);
+}
+
+/* ---------- On the phone (components/phone): mocks 1 and 3 ---------- */
+.binder-phone-search {
+  display: flex;
+  height: 44px;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 16px 0;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+.binder-phone-search svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.binder-phone-search input {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  font-size: 16px;
+  outline: none;
+}
+.binder-phone-search input::-webkit-search-cancel-button {
+  display: none;
+}
+.binder-phone-clear {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  place-items: center;
+  margin-right: -6px;
+  border: 0;
+  border-radius: 99px;
+  background: var(--muted-foreground);
+  color: var(--background);
+}
+.binder-phone-clear svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 3;
+}
+.binder-phone-items {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.binder-phone-items > li + li {
+  border-top: 1px solid color-mix(in oklab, var(--border) 60%, transparent);
+}
+.binder-phone-item {
+  display: flex;
+  width: 100%;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.binder-phone-item:active {
+  background: var(--muted);
+}
+.binder-phone-item .phone-kind {
+  background: var(--tint-soft);
+  color: var(--tint-foreground);
+}
+.binder-phone-item-text {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+}
+.binder-phone-item-title {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.3;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.binder-phone-item-meta {
+  color: var(--muted-foreground);
+  font-size: 14px;
+}
+.binder-phone-item-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted-foreground);
+  font-size: 14px;
+}
+.binder-phone-bar {
+  display: flex;
+  height: 52px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--border);
+}
+.binder-phone-page {
+  padding: 18px 20px 32px;
+}
+.binder-phone-page-title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+.binder-phone-page-byline {
+  margin: 6px 0 0;
+  color: var(--muted-foreground);
+  font-size: 15px;
+}
+.binder-phone-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 6px;
+}
+.binder-phone-actions .phone-button {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.binder-phone-actions .phone-button svg {
+  width: 18px;
+  height: 18px;
+}
+.binder-phone-note {
+  margin: 8px 0 0;
+  color: var(--muted-foreground);
+  font-size: 14px;
+}
+.binder-phone-head {
+  margin: 22px 0 8px;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  font-weight: 600;
+}
+.binder-phone-highlights {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.binder-phone-highlights li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-left: 12px;
+  border-left: 3px solid var(--hl, var(--hl-quote));
+  font-size: 15.5px;
+  line-height: 1.4;
+}
+.binder-phone-highlights li[data-category="claim"] {
+  --hl: var(--hl-claim);
+}
+.binder-phone-highlights li[data-category="definition"] {
+  --hl: var(--hl-definition);
+}
+.binder-phone-highlights li[data-category="method"] {
+  --hl: var(--hl-method);
+}
+.binder-phone-highlights li[data-category="finding"] {
+  --hl: var(--hl-finding);
+}
+.binder-phone-highlights li[data-category="event"] {
+  --hl: var(--hl-event);
+}
+.binder-phone-highlights small {
+  color: var(--muted-foreground);
+  font-size: 13.5px;
+}
+.binder-phone-notes {
+  display: block;
+  width: 100%;
+  min-height: 96px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--card);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.4;
+  resize: vertical;
+}
+.binder-phone-topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.binder-phone-topics li {
+  padding: 6px 12px;
+  border-radius: 99px;
+  background: var(--tint-soft);
+  color: var(--tint-foreground);
+  font-size: 14.5px;
+}
+
+/* The reader on the phone (mock 2): the source fills the screen; a selection's menu sits under
+   it, clear of the system's own, with a dot for each category. */
+.reader[data-phone] {
+  height: 100dvh;
+  padding-top: var(--phone-top, env(safe-area-inset-top));
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--background);
+}
+.reader[data-phone] .reader-bar {
+  height: 52px;
+  gap: 10px;
+  padding: 0 12px;
+  font-size: 14px;
+}
+.reader[data-phone] .reader-bar > button:first-child {
+  width: 36px;
+  height: 36px;
+}
+.reader[data-phone] .reader-bar > button:first-child svg {
+  width: 20px;
+  height: 20px;
+}
+.reader[data-phone] .reader-bar > span.truncate {
+  font-size: 16px;
+}
+.reader[data-phone] .reader-find,
+.reader[data-phone] .reader-zoom,
+.reader[data-phone] .reader-panel {
+  display: none;
+}
+.reader[data-phone] .reader-body {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+.reader[data-phone] .highlight-menu {
+  transform: translate(-50%, 12px);
+  gap: 4px;
+  border-radius: 14px;
+  padding: 6px;
+}
+.reader[data-phone] .highlight-menu button {
+  height: 40px;
+  border-radius: 10px;
+  padding: 0 10px;
+  font-size: 15px;
+}
+.reader[data-phone]
+  .highlight-menu
+  button:not(.highlight-ask):not(.highlight-topic):not(.highlight-link) {
+  width: 40px;
+  justify-content: center;
+  padding: 0;
+}
+.reader[data-phone] .highlight-menu .category-dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 99px;
+}
+.reader[data-phone] .highlight-label {
+  display: none;
+}
+.reader[data-phone] .pdf-pages {
+  gap: 8px;
+  padding: 8px 8px 32px;
+}
+.binder-phone-on-phone {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 10px;
+}
+.binder-phone-on-phone svg {
+  width: 15px;
+  height: 15px;
+}
+.binder-phone-keep {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 14px;
+  font-size: 15.5px;
+}
+.binder-phone-keep .phone-check {
+  margin-top: 1px;
+}
+.binder-phone-keep small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted-foreground);
+  font-size: 13.5px;
+}
+.binder-phone-highlights button {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.binder-phone-quote {
+  margin: 0 4px 14px;
+  font-size: 15.5px;
+  line-height: 1.4;
+}
+.binder-phone-highlights button {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.binder-phone-quote {
+  margin: 0 4px 14px;
+  font-size: 15.5px;
+  line-height: 1.4;
+}
+
+/* Add to the binder on the phone (mock 5) */
+.binder-phone-add-row:disabled {
+  opacity: 0.6;
+}
+.binder-phone-add-icon {
+  display: grid;
+  width: 24px;
+  flex: none;
+  place-items: center;
+  color: var(--tint-foreground);
+}
+.binder-phone-add-icon svg {
+  width: 22px;
+  height: 22px;
+}
+.binder-phone-new-note {
+  height: 40dvh;
+  padding: 12px 14px;
+  resize: none;
+  line-height: 1.45;
+}
+.binder-phone-search.binder-phone-find {
+  margin: 0;
+}
+.binder-phone-paper {
+  display: grid;
+  width: 100%;
+  gap: 2px;
+  padding: 10px 14px;
+  border: 0;
+  background: var(--card);
+  color: var(--foreground);
+  font: inherit;
+  text-align: left;
+}
+.binder-phone-paper:active {
+  background: var(--muted);
+}
+.binder-phone-free {
+  color: var(--success);
+  font-size: 12px;
+  font-weight: 600;
+}
+.binder-phone-stopped {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: color-mix(in oklab, var(--destructive) 10%, transparent);
+  color: var(--destructive);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.binder-phone-stopped.binder-phone-offer {
+  border: 1px solid var(--tint-edge);
+  background: var(--muted);
+  color: var(--tint-foreground);
+}
+.binder-phone-stopped p {
+  margin: 0;
+}
+
+/* Save to Binder from another app's Share button (mock 4) */
+.binder-phone-save-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  margin-bottom: 8px;
+}
+.binder-phone-save-head h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 20px;
+  font-weight: 650;
+}
+.binder-phone-save-close {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  margin-right: -10px;
+  border: 0;
+  background: none;
+  color: var(--muted-foreground);
+}
+.binder-phone-save-what {
+  display: flex;
+  gap: 14px;
+  padding: 14px;
+}
+.binder-phone-save-kind {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  margin-top: 1px;
+  color: var(--tint-foreground);
+}
+.binder-phone-save-what .binder-phone-item-title {
+  margin: 0;
+}
+.binder-phone-save-what .binder-phone-item-meta {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
+.binder-phone-save-pdf {
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  gap: 14px;
+  margin: 0;
+  padding: 0 14px;
+  border-top: 1px solid var(--border);
+  font-size: 15px;
+}
+.binder-phone-save-pdf svg {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  color: var(--tint-foreground);
+}
+.binder-phone-pick {
+  position: relative;
+}
+.binder-phone-pick-value {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted-foreground);
+}
+.binder-phone-pick-value svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+/* The system's own picker opens over the row; the row shows the choice. */
+.binder-phone-pick select {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  font-size: 16px;
+}
+.binder-phone-save-note {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  padding: 13px 14px;
+  border: 0;
+  background: var(--card);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 16px;
+  resize: none;
+  outline: none;
+}
+.phone-list.binder-phone-add-list {
+  margin-top: 16px;
+}
+
+/* Ask on the phone: the conversation, and the composer above the tabs */
+.assistant-phone {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  flex-direction: column;
+}
+.assistant-phone-conversation {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  overflow: hidden;
+}
+.assistant-phone-conversation > * {
+  min-height: 0;
+  flex: 1;
+}
+.assistant-phone-composer {
+  padding: 8px 12px 10px;
+}
+/* 16px or more, so iOS doesn't zoom into the field. */
+.assistant-phone textarea {
+  font-size: 16px;
+}
+
+/* Settings on the phone */
+.binder-phone-storage {
+  padding: 14px;
+  background: var(--card);
+}
+.binder-phone-storage > p:first-child {
+  margin: 0;
+  font-size: 16px;
+}
+.binder-phone-storage .phone-fine {
+  margin-top: 6px;
+}
+.binder-phone-storage .phone-fine {
+  text-align: left;
 }

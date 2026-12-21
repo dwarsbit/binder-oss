@@ -55,6 +55,14 @@
       "windows": {
         "installMode": "passive"
       }
+    },
+    "deep-link": {
+      "mobile": [
+        {
+          "scheme": ["com.dwarsbit.binder"],
+          "appLink": false
+        }
+      ]
     }
   },
   "bundle": {

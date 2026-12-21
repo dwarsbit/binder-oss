@@ -14,6 +14,7 @@ import {
   Search,
   Link2,
   Network,
+  NotebookPen,
   Sparkles,
   TextQuote,
   Trash2,
@@ -209,11 +210,13 @@ interface SourceProps {
   onError: (message: string) => void;
   /** A PDF once it is open, and null when it closes. */
   onDocument?: (doc: PdfDocument | null) => void;
+  /** The room around a PDF's page, in pixels: less on a phone. */
+  gutter?: number;
 }
 
 /** A PDF, page under page, drawn as the pages come into view. */
 function PdfSource(props: SourceProps) {
-  const { bytes, zoom, scroller, request } = props;
+  const { bytes, zoom, scroller, request, gutter = 48 } = props;
   const [doc, setDoc] = useState<PdfDocument | null>(null);
   const [sizes, setSizes] = useState<Array<{ width: number; height: number }>>([]);
   const [width, setWidth] = useState(0);
@@ -270,7 +273,7 @@ function PdfSource(props: SourceProps) {
   }, [scroller]);
 
   const widest = Math.max(1, ...sizes.map((size) => size.width));
-  const fit = Math.min(Math.max(width - 48, 200), FIT_MAX) / widest;
+  const fit = Math.min(Math.max(width - gutter, 200), FIT_MAX) / widest;
   const scale = fit * zoom;
 
   /** Draws a page: the picture, its text to select, and the marks. */
@@ -1392,6 +1395,13 @@ export interface ReaderProps {
   linking?: string | null;
   /** Makes a selection the source of the claim that waits for one. */
   onLink?: (selection: { text: string; page: number | null }) => void;
+  /**
+   * On a phone: the source fills the screen, without the highlights and notes beside it, find
+   * or zoom; a selection offers its menu under it, clear of the system's own.
+   */
+  phone?: boolean;
+  /** Puts a selection in the item's notes as a quote, without highlighting it. */
+  onQuote?: (selection: { text: string; page: number | null }) => void;
 }
 
 /** A source to read and highlight, with the highlights and notes next to it. */
@@ -1635,6 +1645,26 @@ export function Reader(props: ReaderProps) {
     });
   };
 
+  // On a phone, a selection is made and changed with its handles, without a pointer up: the
+  // menu follows the selection once it rests.
+  const offerLater = useRef(offer);
+  useEffect(() => {
+    offerLater.current = offer;
+  });
+  useEffect(() => {
+    if (!props.phone) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const changed = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => offerLater.current(), 350);
+    };
+    document.addEventListener("selectionchange", changed);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("selectionchange", changed);
+    };
+  }, [props.phone]);
+
   const highlight = (category: Category) => {
     if (!menu) return;
     props.onAddHighlight({ category, page: menu.page, text: menu.text });
@@ -1658,7 +1688,7 @@ export function Reader(props: ReaderProps) {
   };
 
   return (
-    <div className="reader">
+    <div className="reader" data-phone={props.phone || undefined}>
       <div className="reader-bar" onPointerDown={(event) => event.stopPropagation()}>
         <button
           type="button"
@@ -1744,7 +1774,7 @@ export function Reader(props: ReaderProps) {
               : t("p. {page} of {pages}", { page, pages })}
           </span>
         )}
-        <div className="flex flex-none items-center">
+        <div className="reader-zoom flex flex-none items-center">
           <button
             type="button"
             className="card-button"
@@ -1819,6 +1849,7 @@ export function Reader(props: ReaderProps) {
               onPages={setPages}
               onError={setProblem}
               onDocument={setPdfDoc}
+              gutter={props.phone ? 16 : 48}
             />
           ) : transcript ? (
             <>
@@ -1983,7 +2014,10 @@ export function Reader(props: ReaderProps) {
           className="highlight-menu"
           role="toolbar"
           aria-label={t("Highlight as")}
-          style={{ left: menu.x, top: menu.y }}
+          style={{
+            left: props.phone ? "50%" : menu.x,
+            top: props.phone ? menu.bottom : menu.y,
+          }}
           onPointerDown={(event) => event.preventDefault()}
         >
           {props.linking && props.onLink && !props.readOnly && (
@@ -2019,12 +2053,28 @@ export function Reader(props: ReaderProps) {
             <button
               key={category.id}
               type="button"
+              aria-label={categoryLabel(category.id)}
+              title={categoryLabel(category.id)}
               onClick={() => highlight(category.id)}
             >
               <span className={cn("category-dot", `dot-${category.id}`)} />
-              {categoryLabel(category.id)}
+              <span className="highlight-label">{categoryLabel(category.id)}</span>
             </button>
           ))}
+          {props.onQuote && !props.readOnly && (
+            <button
+              type="button"
+              className="highlight-ask"
+              onClick={() => {
+                props.onQuote?.({ text: menu.text, page: menu.page });
+                window.getSelection()?.removeAllRanges();
+                setMenu(null);
+              }}
+            >
+              <NotebookPen className="size-3 text-tint" aria-hidden />
+              {t("Note")}
+            </button>
+          )}
           {props.onAsk && (
             <button
               type="button"

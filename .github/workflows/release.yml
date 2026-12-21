@@ -195,6 +195,16 @@ jobs:
           includeUpdaterJson: true
           args: ${{ matrix.args }}
 
+  # The iPhone and Android apps of the same version, uploaded to TestFlight and Google Play's
+  # internal testing (phone.yml). They aren't attached to the release, and the release doesn't
+  # wait for them: until the store secrets exist they only build.
+  phone:
+    needs: prepare
+    uses: ./.github/workflows/phone.yml
+    with:
+      upload: true
+    secrets: inherit
+
   # The release stays a draft while the builds upload to it, so nobody
   # downloads a half-finished release; it is published once all succeed.
   publish:

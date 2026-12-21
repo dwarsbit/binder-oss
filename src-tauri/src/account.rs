@@ -1,5 +1,5 @@
 //! The Scholarkit account: Binder signs in to the Scholarkit server
-//! (api.scholarkit.app) with the same account as Polemic and Cursive.
+//! (api.scholarkit.app) with the same account as Polemic, Cursive and Waypoint.
 //!
 //! Sign-in follows RFC 8252: the app listens on a random loopback port,
 //! opens the server's /desktop/authorize page in the browser with a
@@ -67,15 +67,18 @@ pub trait Store {
     fn delete(&self) -> Result<(), String>;
 }
 
-/// The system's credential store, under the service "binder".
+/// The system's credential store, under the service "binder". On Android, a file only this
+/// app can read (see `mobile`).
 pub struct OsStore;
 
+#[cfg(not(target_os = "android"))]
 impl OsStore {
     fn entry(&self) -> Result<keyring::Entry, String> {
         keyring::Entry::new("binder", "account").map_err(|e| e.to_string())
     }
 }
 
+#[cfg(not(target_os = "android"))]
 impl Store for OsStore {
     fn get(&self) -> Result<Option<String>, String> {
         match self.entry()?.get_password() {
@@ -202,12 +205,19 @@ enum Callback {
 }
 
 /// Reads one request line ("GET /callback?code=…&state=… HTTP/1.1").
+// The loopback sign-in below is for the desktop; phones come back through their own address.
+#[cfg_attr(mobile, allow(dead_code))]
 fn parse_callback(request_line: &str, state: &str) -> Callback {
     let mut parts = request_line.split(' ');
     let (Some("GET"), Some(target)) = (parts.next(), parts.next()) else {
         return Callback::Ignore;
     };
     let (path, query) = target.split_once('?').unwrap_or((target, ""));
+    parse_query(path, query, state)
+}
+
+/// The callback's path and query: the code, when the state is ours.
+fn parse_query(path: &str, query: &str, state: &str) -> Callback {
     if path != CALLBACK_PATH {
         return Callback::Ignore;
     }
@@ -232,6 +242,7 @@ fn parse_callback(request_line: &str, state: &str) -> Callback {
     }
 }
 
+#[cfg_attr(mobile, allow(dead_code))]
 fn page(title: &str, text: &str) -> String {
     format!(
         "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>{title}</title>\
@@ -243,6 +254,7 @@ fn page(title: &str, text: &str) -> String {
     )
 }
 
+#[cfg_attr(mobile, allow(dead_code))]
 fn respond(stream: &mut TcpStream, status: &str, body: &str) {
     let response = format!(
         "HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\n\
@@ -254,6 +266,7 @@ fn respond(stream: &mut TcpStream, status: &str, body: &str) {
 }
 
 /// The first line of an HTTP request, read with a size and time limit.
+#[cfg_attr(mobile, allow(dead_code))]
 fn read_request_line(stream: &mut TcpStream) -> Option<String> {
     stream.set_read_timeout(Some(Duration::from_secs(5))).ok()?;
     let mut buf = Vec::new();
@@ -271,6 +284,7 @@ fn read_request_line(stream: &mut TcpStream) -> Option<String> {
 
 /// Serves the loopback address until the browser brings the code back,
 /// the user cancels, or time runs out.
+#[cfg_attr(mobile, allow(dead_code))]
 fn wait_for_code(
     listener: &TcpListener,
     state: &str,
@@ -335,6 +349,7 @@ pub(crate) async fn error_message(response: reqwest::Response) -> String {
 
 /// The whole sign-in against `server`: `open` shows the authorize page
 /// in the browser. Returns the signed-in user.
+#[cfg_attr(mobile, allow(dead_code))]
 pub async fn sign_in_with(
     server: &str,
     store: &impl Store,
@@ -365,6 +380,17 @@ pub async fn sign_in_with(
     .await
     .map_err(|e| e.to_string())??;
 
+    exchange(server, store, &code, &verifier, &redirect_uri).await
+}
+
+/// Trades the one-time code for a token, and keeps the token in `store`.
+async fn exchange(
+    server: &str,
+    store: &impl Store,
+    code: &str,
+    verifier: &str,
+    redirect_uri: &str,
+) -> Result<AccountUser, String> {
     let mut body =
         serde_json::json!({ "code": code, "codeVerifier": verifier, "redirectUri": redirect_uri });
     if let Some(name) = device_name() {
@@ -522,12 +548,15 @@ pub async fn account_sign_in(app: tauri::AppHandle, create: bool) -> Result<Acco
     if let Some(previous) = PENDING.lock().unwrap().replace(cancel.clone()) {
         previous.store(true, Ordering::Relaxed);
     }
-    let result = sign_in_with(&server()?, &OsStore, create, cancel.clone(), |url| {
+    let open = |url: &str| {
         app.opener()
             .open_url(url, None::<&str>)
             .map_err(|e| format!("Could not open the browser: {e}"))
-    })
-    .await;
+    };
+    #[cfg(desktop)]
+    let result = sign_in_with(&server()?, &OsStore, create, cancel.clone(), open).await;
+    #[cfg(mobile)]
+    let result = mobile::sign_in(&server()?, &OsStore, create, cancel.clone(), open).await;
     let mut pending = PENDING.lock().unwrap();
     if pending.as_ref().is_some_and(|p| Arc::ptr_eq(p, &cancel)) {
         *pending = None;
@@ -555,6 +584,143 @@ pub async fn server_request(
     bytes: Option<String>,
 ) -> Result<Answer, String> {
     request_with(&server()?, &OsStore, &method, &path, json, bytes).await
+}
+
+/// The phone app. A phone can't keep a loopback address open while the browser is in front, so
+/// the server sends the browser back to the app's own address instead (RFC 8252, section 7.1),
+/// which the system hands to the app. PKCE keeps a code another app catches useless to it.
+#[cfg(mobile)]
+pub mod mobile {
+    use super::*;
+    use std::sync::mpsc;
+    use tauri::Manager;
+
+    /// Where the server sends the browser back to: the app's own scheme, its id reversed.
+    pub const REDIRECT_URI: &str = "com.dwarsbit.binder:/callback";
+
+    /// The running sign-in's state and where to hand the address the app was opened with.
+    static WAITING: Mutex<Option<(String, mpsc::Sender<Callback>)>> = Mutex::new(None);
+
+    /// Where the Android credential file lives: the app's own data folder.
+    #[cfg(target_os = "android")]
+    static DATA_DIR: Mutex<Option<std::path::PathBuf>> = Mutex::new(None);
+
+    /// Hands the addresses the app is opened with to a sign-in that waits for one.
+    pub fn install(app: &tauri::AppHandle) {
+        use tauri_plugin_deep_link::DeepLinkExt;
+        #[cfg(target_os = "android")]
+        if let Ok(dir) = app.path().app_data_dir() {
+            *DATA_DIR.lock().unwrap() = Some(dir);
+        }
+        #[cfg(not(target_os = "android"))]
+        let _ = app.path();
+        app.deep_link().on_open_url(|event| {
+            for url in event.urls() {
+                deliver(&url);
+            }
+        });
+    }
+
+    /// One address the app was opened with: the callback, when a sign-in waits with its state.
+    pub(crate) fn deliver(url: &url::Url) {
+        let waiting = WAITING.lock().unwrap();
+        let Some((state, sender)) = waiting.as_ref() else {
+            return;
+        };
+        if format!("{}:{}", url.scheme(), url.path()) != REDIRECT_URI {
+            return;
+        }
+        let callback = parse_query(url.path(), url.query().unwrap_or(""), state);
+        if callback != Callback::Ignore {
+            let _ = sender.send(callback);
+        }
+    }
+
+    pub async fn sign_in(
+        server: &str,
+        store: &impl Store,
+        create: bool,
+        cancel: Arc<AtomicBool>,
+        open: impl FnOnce(&str) -> Result<(), String>,
+    ) -> Result<AccountUser, String> {
+        let verifier = random_token(32)?;
+        let state = random_token(16)?;
+        let (sender, receiver) = mpsc::channel();
+        *WAITING.lock().unwrap() = Some((state.clone(), sender));
+        let result = async {
+            open(&authorize_url(
+                server,
+                &code_challenge(&verifier),
+                REDIRECT_URI,
+                &state,
+                create,
+            ))?;
+            let deadline = Instant::now() + SIGN_IN_TIMEOUT;
+            let code = tauri::async_runtime::spawn_blocking(move || loop {
+                if cancel.load(Ordering::Relaxed) {
+                    return Err("Sign-in cancelled".to_string());
+                }
+                if Instant::now() > deadline {
+                    return Err("Sign-in timed out. Try again.".to_string());
+                }
+                match receiver.recv_timeout(Duration::from_millis(250)) {
+                    Ok(Callback::Code(code)) => return Ok(code),
+                    Ok(Callback::Denied) => {
+                        return Err("Sign-in cancelled in the browser".to_string())
+                    }
+                    Ok(Callback::Ignore) | Err(mpsc::RecvTimeoutError::Timeout) => {}
+                    Err(mpsc::RecvTimeoutError::Disconnected) => {
+                        return Err("Sign-in cancelled".to_string())
+                    }
+                }
+            })
+            .await
+            .map_err(|e| e.to_string())??;
+            exchange(server, store, &code, &verifier, REDIRECT_URI).await
+        }
+        .await;
+        *WAITING.lock().unwrap() = None;
+        result
+    }
+
+    /// Android has no credential store for apps to share; the token goes in a file in the
+    /// app's own data folder, which no other app can read. The Android Keystore comes later.
+    #[cfg(target_os = "android")]
+    fn credential_file() -> Result<std::path::PathBuf, String> {
+        DATA_DIR
+            .lock()
+            .unwrap()
+            .as_ref()
+            .map(|dir| dir.join("account.json"))
+            .ok_or_else(|| "the app's data folder is not known yet".to_string())
+    }
+
+    #[cfg(target_os = "android")]
+    impl Store for OsStore {
+        fn get(&self) -> Result<Option<String>, String> {
+            match std::fs::read_to_string(credential_file()?) {
+                Ok(value) => Ok(Some(value)),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+                Err(e) => Err(e.to_string()),
+            }
+        }
+
+        fn set(&self, value: &str) -> Result<(), String> {
+            let file = credential_file()?;
+            if let Some(dir) = file.parent() {
+                std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+            }
+            std::fs::write(file, value).map_err(|e| e.to_string())
+        }
+
+        fn delete(&self) -> Result<(), String> {
+            match std::fs::remove_file(credential_file()?) {
+                Ok(()) => Ok(()),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+                Err(e) => Err(e.to_string()),
+            }
+        }
+    }
 }
 
 #[cfg(test)]
