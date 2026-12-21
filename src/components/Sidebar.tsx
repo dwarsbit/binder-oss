@@ -647,6 +647,7 @@ export function Sidebar(props: SidebarProps) {
               label: t("Binder documentation"),
               url: "https://scholarkit.app/docs/binder/",
             }}
+            source="https://github.com/dwarsbit/binder-oss"
             shortcuts={[
               ["Mod+N", t("Add to binder")],
               ["Mod+K", t("Search")],

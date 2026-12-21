@@ -36,15 +36,8 @@ Markdown files on your computer, with the original files next to them, so
 nothing is locked in.
 
 Binder is for macOS, Windows and Linux, and for the browser with a free
-Scholarkit account. It is open source and part of the Polemic kit, with
-[Polemic](https://github.com/dwarsbit/polemic-oss) for writing in LaTeX and
-[Cursive](https://github.com/dwarsbit/cursive-oss) for notes, presentations
-and tutorials.
-
-Binder is in early development. This is version 0.3: collecting,
-organizing and reading, with highlights in PDFs and web pages, and an
-assistant on your own AI provider or a model on your computer that reads
-your sources and sums them up. Asking your sources questions comes in 0.4.
+Scholarkit account. It is open source and one of
+[the Scholarkit apps](#the-scholarkit-apps).
 
 ## Features
 
@@ -86,6 +79,20 @@ your sources and sums them up. Asking your sources questions comes in 0.4.
 - **Your files**: an item is a Markdown file with its details in the front
   matter, as Cursive and Obsidian read it. See [the binder format](docs/format.md).
 
+## The Scholarkit apps
+
+Binder is one of six open-source apps for students and academics. One free
+Scholarkit account works in all of them.
+
+| App                                         | What it's for                                            | Source code                                              |
+| ------------------------------------------- | -------------------------------------------------------- | -------------------------------------------------------- |
+| [Binder](https://scholarkit.app/binder)     | Collect, read and understand your sources                | [binder-oss](https://github.com/dwarsbit/binder-oss)     |
+| [Polemic](https://scholarkit.app/polemic)   | Write, compile and revise your paper in LaTeX            | [polemic-oss](https://github.com/dwarsbit/polemic-oss)   |
+| [Cursive](https://scholarkit.app/cursive)   | Turn your notes into talks, tutorials and sites          | [cursive-oss](https://github.com/dwarsbit/cursive-oss)   |
+| [Waypoint](https://scholarkit.app/waypoint) | Plan your courses, keep up and know what to review       | [waypoint-oss](https://github.com/dwarsbit/waypoint-oss) |
+| [Primer](https://scholarkit.app/primer)     | Practice for your exams and keep what you learn on cards | [primer-oss](https://github.com/dwarsbit/primer-oss)     |
+| [Rapport](https://scholarkit.app/rapport)   | Turn an interview recording into a checked transcript    | [rapport-oss](https://github.com/dwarsbit/rapport-oss)   |
+
 ## Develop
 
 Binder is a Tauri app: a React front end in `src/` and a Rust back end in
@@ -96,7 +103,7 @@ runs in a browser, with its binders on the Scholarkit server.
 This repository mirrors Binder's folder in the Scholarkit monorepo, where
 it is developed, and is updated with every change there. Pull requests are
 welcome here: an accepted one is applied in Scholarkit and comes back with
-the next update.
+the next update. [CONTRIBUTING.md](CONTRIBUTING.md) says how.
 
 ### Requirements
 
