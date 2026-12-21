@@ -3845,9 +3845,14 @@ export const aiAppAccess = z.object({
 export type AiAppAccess = z.infer<typeof aiAppAccess>;
 
 /** What an AI app asked for, per app: null (or false) where it didn't ask for the app. */
+const aiAppAsksIn = z.object({
+  write: z.boolean(),
+  /** It asked to add, but the account is an admin, which never lets an AI app add. */
+  admin: z.boolean().optional(),
+});
 export const aiAppAsks = z.object({
-  binder: z.object({ write: z.boolean() }).nullable(),
-  cursive: z.object({ write: z.boolean() }).nullable(),
+  binder: aiAppAsksIn.nullable(),
+  cursive: aiAppAsksIn.nullable(),
   waypoint: z.boolean(),
 });
 export type AiAppAsks = z.infer<typeof aiAppAsks>;
