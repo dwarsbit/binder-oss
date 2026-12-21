@@ -2651,11 +2651,14 @@ export const adminUserResponse = z.object({
       ownOpenAlexKey: z.string().nullable(),
     }),
   }),
-  /** Projects the account owns, most recently changed first. */
+  /**
+   * Projects the account owns, most recently changed first. Without their names: what someone
+   * calls a project is part of their work, and the admin pages never show that.
+   */
   projects: z.array(
     z.object({
       id: z.string(),
-      name: z.string(),
+      app: projectApp,
       source: projectSource,
       sizeBytes: z.number().int().nonnegative(),
       /** People invited besides the owner. */
