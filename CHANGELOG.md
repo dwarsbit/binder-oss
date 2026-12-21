@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.24.1 (unreleased)
+
+- **Browser**: **Load new version** says “Loading…” while the new version opens, and “Saving…” only while your latest changes are still being saved.
+
 ## 0.24.0 (2026-12-21)
 
 - **Teams**: share a binder with everyone in a team at once, under **Teams** in the Share dialog. Everyone in the team opens it, and people who join later too. Creating a team comes with Pro; the people in it can be on any plan.
