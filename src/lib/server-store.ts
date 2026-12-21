@@ -140,12 +140,15 @@ export function serverStore(
     local = browserFiles(),
     assets = sameOriginAssets(id),
     info = () => server.project(id),
+    fetch,
   }: {
     connect?: Connect;
     local?: LocalFiles;
     assets?: AssetSource;
     /** The binder's name and role; the phone keeps the last answer for when it's offline. */
     info?: () => Promise<BinderInfo>;
+    /** How the assistant reaches the server: on the phone, through the app. The page's own when left out. */
+    fetch?: typeof globalThis.fetch;
   } = {},
 ): BinderStore & {
   /** Whether everything typed has reached the server. */
@@ -314,7 +317,7 @@ export function serverStore(
     suggestions: (request) => server.suggestions(request),
     paperSearchAccess: () => server.paperSearchAccess(),
     openAlexKey: openAlexKeyOf(server),
-    assistantTurn: serverTurn({ app: "binder", project: () => id }),
+    assistantTurn: serverTurn({ app: "binder", project: () => id, fetch }),
     assistantMemory: memoryAt(server, "Binder", { project: id }),
     usage: () => server.usage(),
     download: async (url, path) => {

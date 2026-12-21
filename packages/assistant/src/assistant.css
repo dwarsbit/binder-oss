@@ -6,7 +6,8 @@
 
 .assistant-panel,
 .assistant-menu,
-.assistant-ask {
+.assistant-ask,
+.assistant-phone {
   --assistant-on-tint: var(--primary-foreground, #fff);
   --assistant-glow-color: var(
     --assistant-glow,
@@ -326,6 +327,13 @@
 .assistant-text ul,
 .assistant-text ol {
   padding-left: 20px;
+}
+/* The apps' Tailwind takes the markers off lists; answers keep them. */
+.assistant-text ul {
+  list-style: disc;
+}
+.assistant-text ol {
+  list-style: decimal;
 }
 .assistant-text code,
 .assistant-file,

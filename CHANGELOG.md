@@ -3,6 +3,7 @@
 ## 0.26.0 (unreleased)
 
 - **Phone app**: Binder on your iPhone or Android phone, a reading companion to your binders. Read and highlight your sources, write notes, add a DOI, a link, a book's barcode, a found paper or a file, save from any app's **Share** button and ask the assistant. Your binders and the files you opened work offline. Plans and AI credits are sold in the App Store and Google Play.
+- **Assistant**: numbered and bulleted lists in its answers show their numbers and bullets.
 
 ## 0.25.0 (2026-12-21)
 

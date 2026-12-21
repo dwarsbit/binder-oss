@@ -14,7 +14,7 @@ import {
   requestPermissions,
   scan,
 } from "@tauri-apps/plugin-barcode-scanner";
-import type { Account } from "@scholarkit/editor/lib/account";
+import { transportFetch, type Account } from "@scholarkit/editor/lib/account";
 import { connectTo, type Connect } from "@scholarkit/editor/lib/sync";
 import { setPaperSearch, setWorkLookup } from "@scholarkit/editor/references/lookup";
 import { t } from "@scholarkit/i18n";
@@ -50,6 +50,8 @@ import type { Project } from "@scholarkit/editor/lib/paths";
  */
 
 const server = new BinderServer(desktopTransport);
+/** The assistant's turns go through the app, which adds the account's token. */
+const phoneFetch = transportFetch(desktopTransport);
 /** The phone's copies of the binders' documents. */
 const binders = indexedDbCache("binder-offline", "binders");
 /** The phone's copies of the binders' files: 2 GB at most, the oldest opened going first. */
@@ -266,6 +268,7 @@ async function saveToBinder(
     connect,
     assets: phoneAssets(id),
     info: binderInfo(id),
+    fetch: phoneFetch,
   });
   try {
     let project: Project | null = await store.load();
@@ -312,6 +315,7 @@ function OpenBinder({
         connect,
         assets: phoneAssets(id),
         info: binderInfo(id),
+        fetch: phoneFetch,
       }),
     [id],
   );
