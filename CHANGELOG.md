@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.25.0 (unreleased)
+## 0.25.0 (2026-12-21)
 
 - **Help**: **Source code on GitHub** in the Help menu opens the app's public repository, where you can report a bug, suggest an idea or read the code.
 - **Browser**: **Load new version** says “Loading…” while the new version opens, and “Saving…” only while your latest changes are still being saved.
