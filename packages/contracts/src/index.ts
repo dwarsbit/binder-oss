@@ -223,6 +223,37 @@ export type SocialProvider = z.infer<typeof socialProvider>;
 export const mobileMinVersionResponse = z.object({ min: z.string() });
 export type MobileMinVersionResponse = z.infer<typeof mobileMinVersionResponse>;
 
+/**
+ * POST /api/mobile/push (signed in): the phone's push token, from APNs or Firebase, and what it
+ * gets. Sent each time the app starts, and when its settings change. DELETE there with `token`
+ * when the person signs out or turns notifications off.
+ */
+export const mobilePushRequest = z.object({
+  app: z.literal("waypoint"),
+  platform: z.enum(["ios", "android"]),
+  token: z.string().trim().min(8).max(4096),
+  /** An iPhone build from Xcode, which APNs' sandbox serves. */
+  sandbox: z.boolean().default(false),
+  /** The study plan of the Monday push, which also refreshes the phone when it changes. */
+  project: z.string().max(64).nullable(),
+  /** Your week ahead on Monday morning. */
+  week: z.boolean(),
+  timeZone: z.string().min(1).max(64),
+  language: z.string().max(16).nullable().default(null),
+});
+export type MobilePushRequest = z.infer<typeof mobilePushRequest>;
+export const mobilePushDelete = z.object({ token: z.string().trim().min(8).max(4096) });
+
+/**
+ * The data a push carries to the app, besides the text it shows: `refresh` for a study plan that
+ * changed elsewhere (a quiet push, nothing shown), `week` for the Monday push.
+ */
+export const pushData = z.object({
+  kind: z.enum(["refresh", "week"]),
+  project: z.string(),
+});
+export type PushData = z.infer<typeof pushData>;
+
 /** GET /api/sign-in-methods (public): the providers this server has turned on, in display order. */
 export const signInMethodsResponse = z.object({ providers: z.array(socialProvider) });
 export type SignInMethodsResponse = z.infer<typeof signInMethodsResponse>;
@@ -2714,6 +2745,8 @@ export const adminActionName = z.enum([
   "test_release_news",
   "schedule_release_news",
   "unschedule_release_news",
+  /** Admin → Store review: the review account got its sample back and a new password. */
+  "reset_review_account",
 ]);
 export type AdminActionName = z.infer<typeof adminActionName>;
 
@@ -3087,6 +3120,29 @@ export const adminMailResponse = z.object({
   slowReason: z.string().nullable(),
 });
 export type AdminMailResponse = z.infer<typeof adminMailResponse>;
+
+/**
+ * Admin → Store review (GET /api/admin/review-account): the account Apple and Google sign in
+ * with to review the phone apps. `exists` is false until the first reset makes it.
+ */
+export const adminReviewAccountResponse = z.object({
+  email: z.string(),
+  exists: z.boolean(),
+  plan: plan,
+  /** Its study plans in Waypoint. */
+  studyPlans: z.number().int().nonnegative(),
+  twoStep: z.boolean(),
+  lastResetAt: z.string().nullable(),
+  lastResetBy: z.string().nullable(),
+});
+export type AdminReviewAccountResponse = z.infer<typeof adminReviewAccountResponse>;
+
+/** POST /api/admin/review-account/reset: the new password, shown once. */
+export const adminReviewResetResponse = z.object({
+  email: z.string(),
+  password: z.string(),
+});
+export type AdminReviewResetResponse = z.infer<typeof adminReviewResetResponse>;
 
 /** PUT /api/admin/mail: turns the switch on or off. */
 export const adminMailRequest = z.object({ viaBrevo: z.boolean() });
