@@ -5,7 +5,7 @@
 # its own Caddy, on the app's own host. Build from the repository root:
 #   docker build -f apps/binder/docker/web/Dockerfile .
 
-FROM node:26-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS build
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS build
 # Node 25 and later ship without Corepack: install the pnpm that package.json names.
 RUN --mount=type=bind,source=package.json,target=/tmp/package.json \
   npm install --global "$(node -p "require('/tmp/package.json').packageManager")" \
@@ -70,7 +70,7 @@ RUN --mount=type=secret,id=sentry_auth_token,env=SENTRY_AUTH_TOKEN \
 # Tesseract's language files, for recognizing the text of scanned PDFs (src/lib/ocr.ts): the
 # "fast" models, from a fixed commit, checked against tessdata.sha256. The desktop app fetches
 # them from here too.
-FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS tessdata
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS tessdata
 ARG TESSDATA_COMMIT=87416418657359cb625c412a48b6e1d6d41c29bd
 WORKDIR /tessdata
 COPY apps/binder/docker/web/tessdata.sha256 ./
