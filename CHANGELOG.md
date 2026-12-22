@@ -6,6 +6,8 @@
 - **Find a source**: each source says who holds it and what its collection says about the rights. A scan that is marked as open goes into your binder with one click. For another, Binder keeps the reference and links to where you read it.
 - **Items**: a source you found shows **Held by**, **Collection** and **Rights** in its details, and stands on the timeline at its own date. **Get the scan** fetches a scan you didn't add at first.
 - **Desktop app**: large files from the web have five minutes to arrive, instead of 30 seconds.
+- **AI credits**: the bar for this month's AI fills up as you use credits, like the bars for storage and cloud compile. It showed what was left, so it looked full when you had hardly used any.
+- **Usage bars**: storage, cloud compile and AI credits turn orange from 80% used and red from 90%. From 80%, the account menu says when your credits or cloud compile reset, such as **Resets in 3 days**.
 
 ## 0.27.0 (2026-12-22)
 

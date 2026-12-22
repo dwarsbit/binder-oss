@@ -10,6 +10,7 @@ import {
   moreAssistantOffer,
   PLAN_CREDITS,
   useBuyCredits,
+  usageLevel,
   useUpgrade,
 } from "@scholarkit/account-menu";
 import { formatNumber, t, tn } from "@scholarkit/i18n";
@@ -347,8 +348,8 @@ export function UsageLine({ source }: { source: UsageSource }) {
       {source.kind === "ours" ? (
         <>
           <span>{source.plan === "pro" ? "Pro" : "Plus"}</span>
-          <span className="assistant-meter" data-full={left <= 0 || undefined}>
-            <i style={{ width: `${100 - percent}%` }} />
+          <span className="assistant-meter" data-level={usageLevel(percent / 100)}>
+            <i style={{ width: `${percent}%` }} />
           </span>
           <span>
             {tn(

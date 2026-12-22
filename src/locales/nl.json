@@ -2296,7 +2296,15 @@
   "Cloud compile this month": "Cloudcompilatie deze maand",
   "Cloud compile this week": "Cloudcompilatie deze week",
   "Cloud compile today": "Cloudcompilatie vandaag",
-  "Starts again on {date}": "Begint weer op {date}",
+  "Resets in {count} hours": {
+    "one": "Wordt over {count} uur gereset",
+    "other": "Wordt over {count} uur gereset"
+  },
+  "Resets in {count} days": {
+    "one": "Wordt over {count} dag gereset",
+    "other": "Wordt over {count} dagen gereset"
+  },
+  "Resets on {date}": "Wordt gereset op {date}",
   "More from midnight UTC": "Meer vanaf middernacht UTC",
   "Storage": "Opslag",
   "{used} of {limit}": "{used} van {limit}",
@@ -2306,7 +2314,6 @@
     "one": "{left} van {count} credit over",
     "other": "{left} van {count} credits over"
   },
-  "New credits on the first of the month": "Nieuwe credits op de eerste van de maand",
   "Extra credits": "Extra credits",
   "{count} left": "{count} over",
   "Assistant this month": "Assistent deze maand",

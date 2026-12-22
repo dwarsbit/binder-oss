@@ -2382,7 +2382,17 @@
   "Cloud compile this month": "Compilation en ligne ce mois-ci",
   "Cloud compile this week": "Compilation en ligne cette semaine",
   "Cloud compile today": "Compilation en ligne aujourd’hui",
-  "Starts again on {date}": "Repart le {date}",
+  "Resets in {count} hours": {
+    "one": "Réinitialisation dans {count} heure",
+    "many": "Réinitialisation dans {count} heures",
+    "other": "Réinitialisation dans {count} heures"
+  },
+  "Resets in {count} days": {
+    "one": "Réinitialisation dans {count} jour",
+    "many": "Réinitialisation dans {count} jours",
+    "other": "Réinitialisation dans {count} jours"
+  },
+  "Resets on {date}": "Réinitialisation le {date}",
   "More from midnight UTC": "Davantage à partir de minuit UTC",
   "Storage": "Stockage",
   "{used} of {limit}": "{used} sur {limit}",
@@ -2393,7 +2403,6 @@
     "many": "{left} crédits sur {count} restants",
     "other": "{left} crédits sur {count} restants"
   },
-  "New credits on the first of the month": "Nouveaux crédits le premier du mois",
   "Extra credits": "Crédits supplémentaires",
   "{count} left": "{count} restants",
   "Assistant this month": "Assistant ce mois-ci",

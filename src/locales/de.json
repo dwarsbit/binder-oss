@@ -2296,7 +2296,15 @@
   "Cloud compile this month": "Cloud-Kompilierung diesen Monat",
   "Cloud compile this week": "Cloud-Kompilierung diese Woche",
   "Cloud compile today": "Cloud-Kompilierung heute",
-  "Starts again on {date}": "Beginnt wieder am {date}",
+  "Resets in {count} hours": {
+    "one": "Wird in {count} Stunde zurückgesetzt",
+    "other": "Wird in {count} Stunden zurückgesetzt"
+  },
+  "Resets in {count} days": {
+    "one": "Wird in {count} Tag zurückgesetzt",
+    "other": "Wird in {count} Tagen zurückgesetzt"
+  },
+  "Resets on {date}": "Wird am {date} zurückgesetzt",
   "More from midnight UTC": "Mehr ab Mitternacht UTC",
   "Storage": "Speicher",
   "{used} of {limit}": "{used} von {limit}",
@@ -2306,7 +2314,6 @@
     "one": "{left} von {count} Credit übrig",
     "other": "{left} von {count} Credits übrig"
   },
-  "New credits on the first of the month": "Neue Credits am Ersten des Monats",
   "Extra credits": "Zusätzliche Credits",
   "{count} left": "{count} übrig",
   "Assistant this month": "Assistent diesen Monat",

@@ -613,8 +613,11 @@ button.assistant-model:hover {
   border-radius: 4px;
   background: var(--tint);
 }
-.assistant-meter[data-full] i {
+.assistant-meter[data-level="warning"] i {
   background: var(--warning);
+}
+.assistant-meter[data-level="danger"] i {
+  background: var(--destructive);
 }
 
 /* ---------- cards ---------- */

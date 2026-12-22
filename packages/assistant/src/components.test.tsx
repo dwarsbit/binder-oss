@@ -230,7 +230,20 @@ describe("the panel", () => {
     act(() => button("Close").click());
     expect(onClose).toHaveBeenCalled();
     expect(host!.textContent).toContain("0.6 of 1 credit left");
+    expect(host!.querySelector<HTMLElement>(".assistant-meter i")!.style.width).toBe(
+      "34%",
+    );
     expect(host!.textContent).toContain("Not used for training");
+  });
+
+  it("colours the credits bar from 80% used", () => {
+    const level = (usedPercent: number) => {
+      render(<UsageLine source={{ kind: "ours", plan: "pro", usedPercent }} />);
+      return host!.querySelector(".assistant-meter")!.getAttribute("data-level");
+    };
+    expect(level(79)).toBeNull();
+    expect(level(80)).toBe("warning");
+    expect(level(90)).toBe("danger");
   });
 
   it("says whose key or model answers", () => {
