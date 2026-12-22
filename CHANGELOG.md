@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.29.1 (unreleased)
+## 0.29.1 (2026-12-22)
 
 - **Phone app**: binders open again, and **New binder** works. Both waited for half a minute and then asked you to connect to the internet, even with a connection.
 - **Phone app**: **Settings** no longer scrolls sideways.
