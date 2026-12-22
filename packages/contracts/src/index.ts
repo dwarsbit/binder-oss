@@ -112,7 +112,7 @@ export const loopbackRedirectUri = z
 export const appRedirectUri = z
   .string()
   .regex(
-    /^com\.dwarsbit\.(?:waypoint|cursive|binder):\/callback$/,
+    /^com\.dwarsbit\.(?:waypoint|cursive|binder|rapport):\/callback$/,
     "must be com.dwarsbit.<app>:/callback",
   );
 
@@ -147,13 +147,20 @@ export const desktopRedirectUri = z.union([
 export const scholarkitApp = z.enum(["polemic", "cursive", "binder", "waypoint"]);
 export type ScholarkitApp = z.infer<typeof scholarkitApp>;
 
+/**
+ * The apps that sign in through /desktop/authorize: the four above, and Rapport's phone app, which
+ * has no projects of its own (its recordings go into binders).
+ */
+export const signInApp = z.enum([...scholarkitApp.options, "rapport"]);
+export type SignInApp = z.infer<typeof signInApp>;
+
 /** POST /api/desktop/authorize (browser session): body. */
 export const desktopAuthorizeRequest = z.object({
   codeChallenge,
   redirectUri: desktopRedirectUri,
   state: z.string().min(16).max(200),
-  /** The desktop app that asks (the sign-in page's client=…); Polemic when left out. */
-  app: scholarkitApp.optional(),
+  /** The desktop or phone app that asks (the sign-in page's client=…); Polemic when left out. */
+  app: signInApp.optional(),
   /** The Binder Clipper in a browser asks (client=clipper; app is binder). */
   extension: z.boolean().optional(),
 });
@@ -191,8 +198,8 @@ export const sessionInfo = z.object({
   client: z.enum(["browser", "desktop"]),
   /** The name the desktop app sent when it signed in; null for browsers and unnamed devices. */
   deviceName: z.string().nullable(),
-  /** The desktop app the session belongs to; null for browsers. */
-  app: scholarkitApp.nullable(),
+  /** The desktop or phone app the session belongs to; null for browsers. */
+  app: signInApp.nullable(),
   /** The session is the Binder Clipper's, in the browser deviceName names. */
   extension: z.boolean().optional(),
   userAgent: z.string().nullable(),
@@ -229,7 +236,8 @@ export type MobileMinVersionResponse = z.infer<typeof mobileMinVersionResponse>;
  * when the person signs out or turns notifications off.
  */
 export const mobilePushRequest = z.object({
-  app: z.literal("waypoint"),
+  /** Waypoint's Monday push; Rapport's "A transcript is ready to check". */
+  app: z.enum(["waypoint", "rapport"]),
   platform: z.enum(["ios", "android"]),
   token: z.string().trim().min(8).max(4096),
   /** An iPhone build from Xcode, which APNs' sandbox serves. */
@@ -249,8 +257,12 @@ export const mobilePushDelete = z.object({ token: z.string().trim().min(8).max(4
  * changed elsewhere (a quiet push, nothing shown), `week` for the Monday push.
  */
 export const pushData = z.object({
-  kind: z.enum(["refresh", "week"]),
+  /** refresh and week: Waypoint's; ready: a transcript of Rapport's is ready to check. */
+  kind: z.enum(["refresh", "week", "ready"]),
+  /** The study plan; for ready, the binder the interview is in. */
   project: z.string(),
+  /** For ready: the recording, which the app opens to check. */
+  recording: z.string().optional(),
 });
 export type PushData = z.infer<typeof pushData>;
 
@@ -2708,7 +2720,7 @@ export const adminUserResponse = z.object({
       id: z.string(),
       client: z.enum(["browser", "desktop"]),
       deviceName: z.string().nullable(),
-      app: projectApp.nullable(),
+      app: signInApp.nullable(),
       /** The Binder Clipper's session, in the browser deviceName names. */
       extension: z.boolean().optional(),
       userAgent: z.string().nullable(),

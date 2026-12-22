@@ -155,3 +155,29 @@ export function Field({
     </label>
   );
 }
+
+/** An on/off switch, as on the phone's settings screens. */
+export function Switch({
+  checked,
+  onChange,
+  label,
+  disabled,
+}: {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  /** What it turns on, for screen readers: "Send over mobile data". */
+  label: string;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      disabled={disabled}
+      className="phone-switch"
+      onClick={() => onChange(!checked)}
+    />
+  );
+}

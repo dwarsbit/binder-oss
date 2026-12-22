@@ -33,8 +33,19 @@ export interface PurchasesProps {
   onPlan?: (plan: string) => void;
 }
 
+/**
+ * An app's own words for the plans sheet, where something it does asked for a plan: Rapport's
+ * "Transcribing comes with Plus" after Send on Free.
+ */
+export interface PlanWords {
+  title: string;
+  sub: string;
+  /** What each plan gives for it, in place of the plan's usual lines. */
+  lines?: Partial<Record<"plus" | "pro", string[]>>;
+}
+
 type Open =
-  | { kind: "plan"; choice: Partial<UpgradeChoice> }
+  | { kind: "plan"; choice: Partial<UpgradeChoice>; words?: PlanWords }
   | { kind: "credits" }
   | { kind: "delete" }
   | null;
@@ -102,12 +113,12 @@ export function usePurchases(props: PurchasesProps) {
     };
   }, [server, store]);
 
-  const open = useCallback((path: string) => {
+  const open = useCallback((path: string, words?: PlanWords) => {
     const [address, query = ""] = path.split("#")[0]!.split("?");
     const params = Object.fromEntries(new URLSearchParams(query));
     if (address === "/account" && params.buy === "credits")
       setOpened({ kind: "credits" });
-    else setOpened({ kind: "plan", choice: readPlanChoice(params) });
+    else setOpened({ kind: "plan", choice: readPlanChoice(params), words });
   }, []);
 
   /** Hands a finished purchase to the server; the answer is what the account now has. */
@@ -160,6 +171,7 @@ export function usePurchases(props: PurchasesProps) {
         prices={prices}
         store={store}
         choice={opened.choice}
+        words={opened.words}
         onBuy={async (name, price) => {
           const purchase = await store.buy(
             offer.products[name],
@@ -372,6 +384,7 @@ export function PlanSheet({
   prices,
   store,
   choice,
+  words,
   onBuy,
   onRestore,
   openLink,
@@ -381,6 +394,7 @@ export function PlanSheet({
   prices: Partial<Record<ProductName, StorePrice>>;
   store: PhoneStore;
   choice: Partial<UpgradeChoice>;
+  words?: PlanWords;
   /** Buys the product; false when the person closed the store's sheet. */
   onBuy: (name: ProductName, price?: StorePrice) => Promise<boolean>;
   onRestore: () => Promise<void>;
@@ -433,9 +447,12 @@ export function PlanSheet({
   };
 
   return (
-    <Sheet title={onPlus ? t("Move to Pro") : t("Upgrade your plan")} onClose={onClose}>
+    <Sheet
+      title={words?.title ?? (onPlus ? t("Move to Pro") : t("Upgrade your plan"))}
+      onClose={onClose}
+    >
       <p className="phone-sheet-sub">
-        {t("For every Scholarkit app, on all your devices.")}
+        {words?.sub ?? t("For every Scholarkit app, on all your devices.")}
       </p>
       <Segmented
         label={t("Billing period")}
@@ -466,9 +483,11 @@ export function PlanSheet({
               <span>{per(prices[name(plan)])}</span>
             </span>
             <ul>
-              {PLAN_LINES[plan].slice(0, 3).map((line) => (
-                <li key={line.id}>{t(line.text)}</li>
-              ))}
+              {words?.lines?.[plan]
+                ? words.lines[plan].map((line) => <li key={line}>{line}</li>)
+                : PLAN_LINES[plan]
+                    .slice(0, 3)
+                    .map((line) => <li key={line.id}>{t(line.text)}</li>)}
             </ul>
           </button>
         ))}

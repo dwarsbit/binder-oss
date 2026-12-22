@@ -17,11 +17,22 @@ export function PhoneHeader({
   /** What is open, such as "Physics bachelor · Year 2". */
   place: string;
   /** What the picker does, for screen readers, such as "Switch degree". */
-  pickLabel: string;
-  onPick: () => void;
+  pickLabel?: string;
+  /** Opens the picker; without it, the place is only a name (an app with nothing to pick). */
+  onPick?: () => void;
   /** The buttons at the end: an add button, the avatar. */
   children?: ReactNode;
 }) {
+  if (!onPick)
+    return (
+      <header className="phone-header">
+        <span className="phone-place">
+          <span className="phone-place-icon">{icon}</span>
+          <span className="phone-place-name">{place}</span>
+        </span>
+        <span className="phone-header-end">{children}</span>
+      </header>
+    );
   return (
     <header className="phone-header">
       <button

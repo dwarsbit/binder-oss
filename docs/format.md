@@ -448,7 +448,10 @@ transcript does.
 
 Like the highlights file, the transcript is not an item: it moves and
 goes away with its item. A highlight in it is placed by the time of its
-turn: see [Highlights](#highlights). Search and the assistant read the
+turn: see [Highlights](#highlights). Rapport writes the moments marked
+while recording on a phone as highlights of their turns, **Quote**, and
+in the item's notes as a list of [links](#a-link-to-a-page) to them,
+each with its label. Search and the assistant read the
 transcript as the interview's text.
 
 ## Highlights

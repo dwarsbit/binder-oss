@@ -8,22 +8,28 @@ import { Sheet } from "./Sheet";
 export function PushAskSheet({
   app,
   kinds,
+  title,
+  text,
   onAllow,
   onClose,
 }: {
   app: string;
+  /** In place of the question about reminders, for an app whose notifications are others. */
+  title?: string;
+  text?: string;
   /** What the notifications tell, each with its plan badge if it needs one. */
   kinds: Array<{ label: string; badge?: string }>;
   onAllow: () => void;
   onClose: () => void;
 }) {
   return (
-    <Sheet title={t("Get reminders on this phone")} onClose={onClose}>
+    <Sheet title={title ?? t("Get reminders on this phone")} onClose={onClose}>
       <p className="phone-sheet-sub">
-        {t(
-          "{app} tells you before things are due, also while it's closed. You choose which in Settings.",
-          { app },
-        )}
+        {text ??
+          t(
+            "{app} tells you before things are due, also while it's closed. You choose which in Settings.",
+            { app },
+          )}
       </p>
       <ol className="phone-ask-list">
         {kinds.map((kind) => (

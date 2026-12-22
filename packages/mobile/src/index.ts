@@ -40,8 +40,10 @@ export {
 } from "./file-cache";
 export { KeyboardBar, KeyboardButton, useKeyboardInset } from "./KeyboardBar";
 export {
+  PhoneAccountApp,
   PhoneApp,
   type OpenProject,
+  type PhoneAccountAppProps,
   type PhoneAccount,
   type PhoneAppProps,
   type PhoneProject,
@@ -52,7 +54,7 @@ export { Sheet } from "./Sheet";
 export { HeaderButton, PhoneHeader } from "./PhoneHeader";
 export { SignInScreen } from "./SignInScreen";
 export { UpdateRequired } from "./UpdateRequired";
-export { CheckBox, Chips, Field, Section, Segmented, type Chip } from "./Parts";
+export { CheckBox, Chips, Field, Section, Segmented, Switch, type Chip } from "./Parts";
 export {
   CREDIT_PACKS,
   StoreServer,
@@ -70,5 +72,6 @@ export {
   DeleteSheet,
   PlanSheet,
   usePurchases,
+  type PlanWords,
   type PurchasesProps,
 } from "./Purchases";

@@ -94,22 +94,13 @@ function remember(key: string, id: string | null) {
  * open opened again. Signed in but offline, the project last open opens from the phone's copy.
  * The app draws the open project (`children`).
  */
-export function PhoneApp({
-  name,
-  icon,
-  loadingIcon = icon,
-  version,
-  account: side,
-  openStore,
-  rememberKey,
-  words,
-  onStart,
-  children,
-}: PhoneAppProps) {
+/** The update check and sign-in that every phone app starts with. */
+function usePhoneStart(
+  side: Omit<PhoneAccount, "projects">,
+  version: string,
+  onStart?: () => void,
+) {
   const [account, setAccount] = useState<Account | null | undefined>(undefined);
-  const [projects, setProjects] = useState<PhoneProject[] | null>(null);
-  const [open, setOpen] = useState<PhoneProject | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
   const [tooOld, setTooOld] = useState(false);
 
   // An app the server no longer works with asks for the update first.
@@ -132,6 +123,63 @@ export function PhoneApp({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  return { account, setAccount, tooOld };
+}
+
+/** What shows before the app itself: loading, the update screen or sign-in; null once signed in. */
+function startScreen(
+  {
+    name,
+    icon,
+    loadingIcon = icon,
+    account: side,
+    openStore,
+    words,
+  }: Pick<PhoneAppProps, "name" | "icon" | "loadingIcon" | "openStore"> & {
+    account: Omit<PhoneAccount, "projects">;
+    words: Pick<PhoneAppProps["words"], "tagline" | "accountLine" | "opening">;
+  },
+  { account, setAccount, tooOld }: ReturnType<typeof usePhoneStart>,
+): ReactNode {
+  if (account === undefined)
+    return <AppLoading mark={loadingIcon} status={words.opening} />;
+  if (tooOld) return <UpdateRequired icon={icon} name={name} openStore={openStore} />;
+  if (account === null)
+    return (
+      <SignInScreen
+        icon={icon}
+        name={name}
+        tagline={words.tagline}
+        accountLine={words.accountLine}
+        signIn={async (create) => setAccount(await side.signIn(create))}
+        cancel={() => side.cancelSignIn()}
+      />
+    );
+  return null;
+}
+
+/**
+ * A phone app's way in: the update check, sign-in, the account's projects, and the project last
+ * open opened again. Signed in but offline, the project last open opens from the phone's copy.
+ * The app draws the open project (`children`).
+ */
+export function PhoneApp(props: PhoneAppProps) {
+  const {
+    icon,
+    loadingIcon = icon,
+    version,
+    account: side,
+    rememberKey,
+    words,
+    onStart,
+    children,
+  } = props;
+  const start = usePhoneStart(side, version, onStart);
+  const { account, setAccount } = start;
+  const [projects, setProjects] = useState<PhoneProject[] | null>(null);
+  const [open, setOpen] = useState<PhoneProject | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+
   useEffect(() => {
     if (!account) return;
     side.projects().then(
@@ -153,20 +201,8 @@ export function PhoneApp({
     setAccount(null);
   };
 
-  if (account === undefined)
-    return <AppLoading mark={loadingIcon} status={words.opening} />;
-  if (tooOld) return <UpdateRequired icon={icon} name={name} openStore={openStore} />;
-  if (account === null)
-    return (
-      <SignInScreen
-        icon={icon}
-        name={name}
-        tagline={words.tagline}
-        accountLine={words.accountLine}
-        signIn={async (create) => setAccount(await side.signIn(create))}
-        cancel={() => side.cancelSignIn()}
-      />
-    );
+  const before = startScreen(props, start);
+  if (before || !account) return before;
   if (open)
     return (
       <Opened key={open.id}>
@@ -224,4 +260,36 @@ export function PhoneApp({
 /** Keyed by the project, so opening another starts afresh. */
 function Opened({ children }: { children: ReactNode }) {
   return <>{children}</>;
+}
+
+export interface PhoneAccountAppProps extends Pick<
+  PhoneAppProps,
+  "name" | "icon" | "loadingIcon" | "version" | "openStore" | "onStart"
+> {
+  /** The app's Rust side and server; the account is all there is to open. */
+  account: Omit<PhoneAccount, "projects">;
+  words: Pick<PhoneAppProps["words"], "tagline" | "accountLine" | "opening">;
+  children: (open: { account: Account; onSignOut: () => Promise<void> }) => ReactNode;
+}
+
+/**
+ * The way in for a phone app without projects of its own, such as Rapport, whose recordings
+ * belong to the account: the update check and sign-in, then the app (`children`).
+ */
+export function PhoneAccountApp(props: PhoneAccountAppProps) {
+  const start = usePhoneStart(props.account, props.version, props.onStart);
+  const { account, setAccount } = start;
+  const before = startScreen(props, start);
+  if (before || !account) return before;
+  return (
+    <>
+      {props.children({
+        account,
+        onSignOut: async () => {
+          await props.account.signOut();
+          setAccount(null);
+        },
+      })}
+    </>
+  );
 }

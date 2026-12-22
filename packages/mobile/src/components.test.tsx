@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CheckBox, Chips } from "./Parts";
+import { CheckBox, Chips, Switch } from "./Parts";
 import { Sheet } from "./Sheet";
 import { TabBar } from "./TabBar";
 
@@ -94,6 +94,20 @@ describe("CheckBox", () => {
     act(() => (box as HTMLElement).click());
     expect(onChange).toHaveBeenCalledOnce();
     expect(onRow).not.toHaveBeenCalled();
+  });
+});
+
+describe("Switch", () => {
+  it("is a labelled switch that turns the other way", () => {
+    const onChange = vi.fn();
+    const shown = mount(
+      <Switch checked label="Send over mobile data" onChange={onChange} />,
+    );
+    const button = shown.querySelector("[role=switch]") as HTMLElement;
+    expect(button.getAttribute("aria-checked")).toBe("true");
+    expect(button.getAttribute("aria-label")).toBe("Send over mobile data");
+    act(() => button.click());
+    expect(onChange).toHaveBeenCalledWith(false);
   });
 });
 
