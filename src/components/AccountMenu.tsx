@@ -26,6 +26,7 @@ export function AccountMenu({
   onSignIn,
   onManage,
   onUpgrade,
+  sellsInApp,
   openLink,
   external = true,
   onSignOut,
@@ -44,6 +45,8 @@ export function AccountMenu({
   onManage: () => void;
   /** Opens the account page at this path: the plan, with what the upgrade dialog picked. */
   onUpgrade?: (path: string) => void;
+  /** Whether plans and credits are bought in the app itself: the phone app's. */
+  sellsInApp?: boolean;
   /** Opens a web address in the browser, such as the pricing page. */
   openLink?: (url: string) => void;
   /** Whether the account page opens in the browser, outside the app. */
@@ -90,6 +93,7 @@ export function AccountMenu({
     actions,
     onManage,
     onUpgrade,
+    sellsInApp,
     openLink,
     external,
     onSignOut,

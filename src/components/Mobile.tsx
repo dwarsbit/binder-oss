@@ -249,6 +249,7 @@ function Side({
           loadUsage={loadUsage}
           onManage={() => openAccountPage("/account")}
           onUpgrade={upgrade}
+          sellsInApp
           openLink={openLink}
           onSignOut={onSignOut}
         />

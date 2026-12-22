@@ -3,6 +3,10 @@
 ## 0.29.1 (unreleased)
 
 - **Phone app**: binders open again, and **New binder** works. Both waited for half a minute and then asked you to connect to the internet, even with a connection.
+- **Phone app**: **Settings** no longer scrolls sideways.
+- **Phone app**: the switch for the assistant in **Settings** is now called **Enable AI assistant**. The line under it says what goes to Mistral.
+- **Phone app**: **Settings** has one row to buy AI credits, **Buy AI credits**. **Buy credits** above it did the same.
+- **Empty views**: a view with nothing in it says so in the middle, in the browser, the desktop app and the phone app. Some, such as **Timeline**, **Concepts** and the board of the **Reading list**, said it at the top.
 
 ## 0.29.0 (2026-12-22)
 

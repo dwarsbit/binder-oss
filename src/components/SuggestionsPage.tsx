@@ -150,6 +150,8 @@ export function SuggestionsPage({
       : [];
   const filtered = shown.filter((entry) => passes(entry, filter));
   const isLocked = locked || state.kind === "locked";
+  // Asked, and nothing to list: the page says so in the middle.
+  const empty = !isLocked && state.kind === "done" && filtered.length === 0;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -183,7 +185,12 @@ export function SuggestionsPage({
         {end}
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-[760px] px-8 pt-8 pb-16 max-sm:px-4">
+        <div
+          className={cn(
+            "mx-auto max-w-[760px] px-8 pt-8 pb-16 max-sm:px-4",
+            (empty || (!isLocked && !sources)) && "flex min-h-full flex-col pb-8",
+          )}
+        >
           {isLocked ? (
             <div className="mt-6 rounded-lg bg-muted p-5 text-[13px]">
               <p className="flex items-center gap-1.5 font-medium text-tint-foreground">
@@ -206,12 +213,10 @@ export function SuggestionsPage({
               )}
             </div>
           ) : !sources ? (
-            <div className="mt-10 flex">
-              <EmptyState
-                illustration="magnifier"
-                title={t("Add papers with a DOI first")}
-              />
-            </div>
+            <EmptyState
+              illustration="magnifier"
+              title={t("Add papers with a DOI first")}
+            />
           ) : state.kind === "loading" ? (
             <p className="mt-6 flex items-center gap-2 text-[13px] text-muted-foreground">
               <Loader2 className="size-3.5 animate-spin" aria-hidden />
@@ -225,7 +230,7 @@ export function SuggestionsPage({
               {state.message}
             </p>
           ) : state.kind === "done" && !state.answer.known ? (
-            <p className="mt-6 text-[13px] text-muted-foreground">
+            <p className="m-auto text-center text-[13px] text-muted-foreground">
               {t("OpenAlex knows none of the papers in this binder yet.")}
             </p>
           ) : (
@@ -272,7 +277,7 @@ export function SuggestionsPage({
                   })}
                 </ul>
               ) : (
-                <p className="mt-3 px-2 text-[13px] text-muted-foreground">
+                <p className="m-auto px-2 py-6 text-center text-[13px] text-muted-foreground">
                   {t("No suggestions here yet")}
                 </p>
               )}

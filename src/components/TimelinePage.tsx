@@ -392,10 +392,10 @@ function PlacesMap({
     : [];
   const range = yearCounts(events);
   return (
-    <div className="tl-wrap wide">
+    <div className={cn("tl-wrap wide", located.length === 0 && "is-empty")}>
       <div className="tl-bar">{bar}</div>
       {located.length === 0 ? (
-        <p className="mt-6 max-w-[60ch] text-[13px] leading-[1.5] text-muted-foreground">
+        <p className="tl-empty">
           {places.length
             ? t(
                 "None of these places has a location yet. Open a place and find it on the map, or type where it is.",
@@ -559,7 +559,7 @@ function NamesTable({
   const Icon = kind === "person" ? User : MapPin;
   const exact = names.some((entry) => entry.name.toLocaleLowerCase() === lower);
   return (
-    <div className="tl-wrap">
+    <div className={cn("tl-wrap", names.length === 0 && "is-empty")}>
       <div className="tl-bar">
         {leading}
         <label className="flex h-7 w-64 items-center gap-1.5 rounded-md border px-2 text-[13px] focus-within:border-ring">
@@ -614,7 +614,7 @@ function NamesTable({
         />
       </div>
       {names.length === 0 ? (
-        <p className="mt-6 text-[13px] leading-[1.5] text-muted-foreground">
+        <p className="tl-empty">
           {kind === "person"
             ? t(
                 "No people yet. Add one above, or name one when you put a highlight on the timeline.",
@@ -865,7 +865,7 @@ export function TimelinePage(props: {
             {props.finder && <FindEvents finder={props.finder} />}
           </EmptyState>
         ) : (
-          <div className="tl-wrap">
+          <div className={cn("tl-wrap", shown.length === 0 && "is-empty")}>
             <div className="tl-bar">
               {pick(
                 "person",
@@ -946,7 +946,7 @@ export function TimelinePage(props: {
               }}
             />
             {shown.length === 0 && (
-              <p className="mt-6 text-[13px] text-muted-foreground">
+              <p className="tl-empty">
                 {t("Nothing on the timeline matches these filters.")}
               </p>
             )}

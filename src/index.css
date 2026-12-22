@@ -2082,6 +2082,22 @@ textarea.event-input {
 .tl-wrap.wide {
   max-width: 1100px;
 }
+/* With nothing to show, the words sit in the middle of the room under the bar. */
+.tl-wrap.is-empty {
+  display: flex;
+  min-height: 100%;
+  flex-direction: column;
+  padding-bottom: 18px;
+}
+.tl-empty {
+  max-width: 60ch;
+  margin: auto;
+  padding: 24px 0;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: center;
+}
 .tl-seg {
   display: inline-flex;
   flex: none;
