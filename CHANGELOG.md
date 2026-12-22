@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.26.0 (unreleased)
+## 0.26.0 (2026-12-22)
 
 - **Phone app**: Binder on your iPhone or Android phone, a reading companion to your binders. Read and highlight your sources, write notes, add a DOI, a link, a book's barcode, a found paper or a file, save from any app's **Share** button and ask the assistant. Your binders and the files you opened work offline. Plans and AI credits are sold in the App Store and Google Play.
 - **Phone**: signing out clears your binders and files from your phone, after sending the changes you made to your account. If it can't send them, it says which binders and asks first.
