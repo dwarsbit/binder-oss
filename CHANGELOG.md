@@ -4,6 +4,10 @@
 
 - **Research question**: it now stands on one line under the binder's name, or **Add research question** when there is none yet. Click it to write more down in one place: the question, a description, the sub-questions and the keywords. The assistant reads all of them when it answers and when it reads a source for you, and people you share the binder with can open them too.
 - **Find a paper**: your binder's keywords show as searches you can click.
+- **Phone app**: the list of binders has a new look. Your binders show when each was last edited, and binders shared with you are in a group of their own. **Continue reading** on top opens the source you last read on the phone, at the page you were on.
+- **Phone app**: make a binder on your phone with **New binder**, from a name and a research question.
+- **Phone app**: tap your picture on the list of binders for your plan, usage, AI credits, the files on your phone and **Sign out**. Before, you had to open a binder first.
+- **Phone app**: Binder opens without a connection and lists the binders it last knew. It asked you to sign in.
 - **Sidebar**: drag your lists to put them in order, as you do with topics. The order is kept in the binder. The list or topic you drag now follows the pointer, and a dashed slot shows where it lands.
 - **Sidebar**: click **Lists**, **Topics** or **Tags** to close that group, and again to open it. Binder remembers on each device which groups you closed.
 - **Tags**: sort the tags in the sidebar from A to Z or by most used, with the button next to **Tags**.

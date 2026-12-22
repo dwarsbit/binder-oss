@@ -5,7 +5,9 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type ComponentProps,
 } from "react";
+import { Library } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import {
@@ -23,24 +25,25 @@ import { connectTo, type Connect } from "@scholarkit/editor/lib/sync";
 import { setPaperSearch, setWorkLookup } from "@scholarkit/editor/references/lookup";
 import { t } from "@scholarkit/i18n";
 import {
-  AiConsentSettings,
-  AiConsentSheet,
+  AccountButton,
+  AccountSide,
   FILE_LIMIT,
   PhoneApp,
   StoreServer,
   fileCache,
   loadPhoneStore,
-  usePurchases,
+  isOnline,
+  subscribeOnline,
   type SharedProject,
   type PhoneStore,
   indexedDbCache,
   indexedDbFiles,
   offlineConnect,
   type KeptCopies,
+  type OpenAccount,
   type PhoneAccount,
 } from "@scholarkit/mobile";
 import { pageAddress } from "@scholarkit/account-menu/addresses";
-import { UpgradeProvider } from "@scholarkit/account-menu";
 import { BinderServer, desktopTransport, readWebFile } from "@/lib/server";
 import {
   browserFiles,
@@ -50,8 +53,11 @@ import {
 } from "@/lib/server-store";
 import { AccountMenu } from "./AccountMenu";
 import { Mark } from "./Mark";
+import { NewPhoneBinder } from "./phone/NewPhoneBinder";
 import { PhoneBinder, type PhoneFiles, type PhoneShare } from "./phone/PhoneBinder";
 import type { SaveTarget, Shared, ToSave } from "./phone/PhoneSave";
+import { PhoneSettings } from "./phone/PhoneSettings";
+import { lastRead, readingPlace } from "@/lib/phone";
 import { binderAdder, takesShared, type AddOptions } from "@/lib/phone-add";
 import type { Project } from "@scholarkit/editor/lib/paths";
 
@@ -184,6 +190,8 @@ const openStore = () =>
 const openLink = (url: string) =>
   void invoke("open_in_browser", { url }).catch(() => {});
 
+const loadUsage = () => server.usage();
+
 /** The server's side of store purchases, and the phone's store, loaded once. */
 const storeServer = new StoreServer(desktopTransport, "binder");
 const BUNDLE_ID = "com.dwarsbit.binder";
@@ -205,16 +213,73 @@ const openAccountPage = (path: string) =>
     invoke("open_in_browser", { url: pageAddress(path, url) }),
   );
 
-/** Whether the phone has a connection, as the system says. */
-const subscribeOnline = (listener: () => void) => {
-  window.addEventListener("online", listener);
-  window.addEventListener("offline", listener);
-  return () => {
-    window.removeEventListener("online", listener);
-    window.removeEventListener("offline", listener);
-  };
-};
-const isOnline = () => navigator.onLine;
+/** A binder of the account, from the phone's copy and in step with the server. */
+const binderStore = (id: string) =>
+  serverStore(server, id, {
+    connect,
+    assets: phoneAssets(id),
+    local: worked,
+    info: binderInfo(id),
+    web: phoneWeb,
+    fetch: phoneFetch,
+  });
+
+/** The account's menu and settings, on the list of binders and in an open one. */
+function Side({
+  account,
+  onSignOut,
+  onPlan,
+  children,
+}: OpenAccount & Pick<ComponentProps<typeof AccountSide>, "children">) {
+  return (
+    <AccountSide
+      account={account}
+      server={storeServer}
+      loadStore={loadStore}
+      bundleId={BUNDLE_ID}
+      openLink={openLink}
+      openAccountPage={openAccountPage}
+      onPlan={onPlan}
+      use="sources"
+      menu={(place, upgrade) => (
+        <AccountMenu
+          place={place}
+          signedIn
+          account={account}
+          loadUsage={loadUsage}
+          onManage={() => openAccountPage("/account")}
+          onUpgrade={upgrade}
+          openLink={openLink}
+          onSignOut={onSignOut}
+        />
+      )}
+    >
+      {children}
+    </AccountSide>
+  );
+}
+
+/** The avatar on the list of binders: the account, before a binder is open. */
+function ListAccount(props: OpenAccount) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Side {...props}>
+      {({ settings }) => (
+        <>
+          <AccountButton account={props.account} onClick={() => setOpen(true)} />
+          {open && (
+            <PhoneSettings
+              account={settings}
+              storage={storage}
+              version={__APP_VERSION__}
+              onClose={() => setOpen(false)}
+            />
+          )}
+        </>
+      )}
+    </Side>
+  );
+}
 
 const fail = (error: unknown): never => {
   throw new Error(typeof error === "string" ? error : String(error));
@@ -284,14 +349,7 @@ async function saveToBinder(
   what: ToSave,
   options: AddOptions & { pdf?: string | null },
 ): Promise<void> {
-  const store = serverStore(server, id, {
-    connect,
-    assets: phoneAssets(id),
-    local: worked,
-    info: binderInfo(id),
-    web: phoneWeb,
-    fetch: phoneFetch,
-  });
+  const store = binderStore(id);
   try {
     let project: Project | null = await store.load();
     const adder = binderAdder({
@@ -319,6 +377,8 @@ function OpenBinder({
   onHome,
   onGone,
   onSignOut,
+  onPlan,
+  place,
   shared,
   onShared,
 }: {
@@ -329,23 +389,15 @@ function OpenBinder({
   /** Left: back to the list without it. */
   onGone: () => void;
   onSignOut: () => Promise<void>;
+  onPlan: (plan: string) => void;
+  /** The source to go on with, from the list of binders. */
+  place?: string;
   /** What another app shared, waiting to be saved. */
   shared: Shared | null;
   /** The share is saved or closed. */
   onShared: () => void;
 }) {
-  const store = useMemo(
-    () =>
-      serverStore(server, id, {
-        connect,
-        assets: phoneAssets(id),
-        local: worked,
-        info: binderInfo(id),
-        web: phoneWeb,
-        fetch: phoneFetch,
-      }),
-    [id],
-  );
+  const store = useMemo(() => binderStore(id), [id]);
   const kept = useMemo(() => phoneFiles(store), [store]);
   const [saved, setSaved] = useState(true);
   const online = useSyncExternalStore(subscribeOnline, isOnline);
@@ -441,69 +493,32 @@ function OpenBinder({
         },
     report: (report) => server.report({ about: "project", project: id, ...report }),
   };
-  const [purchaseStore, setPurchaseStore] = useState<PhoneStore | null>(null);
-  useEffect(() => {
-    void loadStore().then(setPurchaseStore);
-  }, []);
-  // The plan a purchase just gave, until the account is read again.
-  const [plan, setPlan] = useState<string | null>(null);
-  // Plans and AI credits are sold through the App Store or Google Play, as the stores require.
-  const purchases = usePurchases({
-    server: storeServer,
-    store: purchaseStore,
-    bundleId: BUNDLE_ID,
-    openLink,
-    openAccountPage,
-    onPlan: setPlan,
-  });
-  const shown = plan ? { ...account, plan } : account;
-  const menu = (place: "header" | "settings") => (
-    <AccountMenu
-      place={place}
-      signedIn
-      account={shown}
-      loadUsage={() => server.usage()}
-      onManage={() => openAccountPage("/account")}
-      onUpgrade={purchases.open}
-      openLink={openLink}
-      onSignOut={onSignOut}
-    />
-  );
   return (
-    <UpgradeProvider
-      onUpgrade={purchases.open}
-      openLink={openLink}
-      plan={shown.plan ?? null}
-    >
-      <PhoneBinder
-        store={store}
-        name={name}
-        readOnly={!writable}
-        offline={!online}
-        saved={saved}
-        account={menu("header")}
-        settings={
-          <>
-            {menu("settings")}
-            {purchases.rows}
-            <AiConsentSettings use="sources" />
-          </>
-        }
-        storage={storage}
-        version={__APP_VERSION__}
-        shared={sharedBy}
-        server={server}
-        onBinders={onHome}
-        files={kept}
-        id={id}
-        me={others ? account.name : undefined}
-        searchPapers={(q) => server.searchPapers(q)}
-        scan={scanBarcode}
-        share={share}
-      />
-      {purchases.sheets}
-      <AiConsentSheet use="sources" openLink={openLink} />
-    </UpgradeProvider>
+    <Side account={account} onSignOut={onSignOut} onPlan={onPlan}>
+      {({ menu, settings }) => (
+        <PhoneBinder
+          store={store}
+          name={name}
+          readOnly={!writable}
+          offline={!online}
+          saved={saved}
+          account={menu}
+          settings={settings}
+          storage={storage}
+          version={__APP_VERSION__}
+          shared={sharedBy}
+          server={server}
+          onBinders={onHome}
+          files={kept}
+          id={id}
+          me={others ? account.name : undefined}
+          searchPapers={(q) => server.searchPapers(q)}
+          scan={scanBarcode}
+          share={share}
+          place={readingPlace(place)}
+        />
+      )}
+    </Side>
   );
 }
 
@@ -558,11 +573,23 @@ export function Mobile() {
         accountLine: t("One Scholarkit account for Binder, Cursive and Waypoint."),
         opening: t("Opening Binder…"),
         openingList: t("Opening your binders…"),
+        title: t("Binders"),
         listTitle: t("Your binders"),
-        empty: t("Make a binder in the browser or the desktop app, and it shows here."),
+        empty: t("No binders yet"),
+        offline: t(
+          "The binders you opened on this phone still open. Connect to make a new one.",
+        ),
+        create: t("New binder"),
+        resume: t("Continue reading"),
       }}
+      tile={<Library />}
+      resume={lastRead}
+      menu={(open) => <ListAccount {...open} />}
+      newProject={(sheet) => (
+        <NewPhoneBinder server={server} openStore={binderStore} {...sheet} />
+      )}
     >
-      {({ project, account: signedIn, onHome, onGone, onSignOut }) => (
+      {({ project, place, account: signedIn, onHome, onGone, onSignOut, onPlan }) => (
         <OpenBinder
           id={project.id}
           name={project.name}
@@ -570,6 +597,8 @@ export function Mobile() {
           onHome={onHome}
           onGone={onGone}
           onSignOut={onSignOut}
+          onPlan={onPlan}
+          place={place}
           shared={shared}
           onShared={doneSharing}
         />

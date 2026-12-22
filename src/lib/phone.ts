@@ -1,5 +1,6 @@
 import type { Project } from "@scholarkit/editor/lib/paths";
 import { t } from "@scholarkit/i18n";
+import type { Resume } from "@scholarkit/mobile";
 import {
   itemsOf,
   kindLabel,
@@ -133,4 +134,52 @@ export function fullByline(item: Item): string {
   ]
     .filter(Boolean)
     .join(" · ");
+}
+
+const LAST_READ = "binder.phone.last-read";
+
+/** A source on this phone and the page it was at. */
+export interface ReadingPlace {
+  path: string;
+  page: number;
+}
+
+/** Notes the source last read on this phone, for Continue reading on the list of binders. */
+export function noteLastRead(
+  binder: string,
+  place: ReadingPlace,
+  title: string,
+  now = Date.now(),
+): void {
+  const last: Resume = {
+    project: binder,
+    place: JSON.stringify(place),
+    title,
+    at: now,
+  };
+  try {
+    localStorage.setItem(LAST_READ, JSON.stringify(last));
+  } catch {
+    // The list has nothing to go on with.
+  }
+}
+
+/** The source last read on this phone. */
+export function lastRead(): Resume | null {
+  try {
+    const last = JSON.parse(localStorage.getItem(LAST_READ) ?? "null") as Resume | null;
+    return typeof last?.title === "string" && readingPlace(last.place) ? last : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The source and page `lastRead` gave as its place. */
+export function readingPlace(place: string | undefined): ReadingPlace | null {
+  try {
+    const at = JSON.parse(place ?? "null") as ReadingPlace | null;
+    return typeof at?.path === "string" && typeof at.page === "number" ? at : null;
+  } catch {
+    return null;
+  }
 }

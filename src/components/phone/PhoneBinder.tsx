@@ -34,10 +34,12 @@ import {
   itemsInTab,
   libraryChips,
   listByline,
+  noteLastRead,
   phoneItems,
   searchItems,
   type LibraryFilter,
   type PhoneTab,
+  type ReadingPlace,
 } from "@/lib/phone";
 import type { BinderStore } from "@/lib/store";
 import { useBinder } from "@/lib/use-binder";
@@ -107,6 +109,7 @@ export function PhoneBinder({
   version,
   shared,
   server,
+  place,
 }: {
   store: BinderStore;
   /** The account card and the plan's rows, for Settings. */
@@ -117,6 +120,8 @@ export function PhoneBinder({
   shared?: SharedProject | null;
   /** Takes a report of an assistant's answer. */
   server?: Pick<AccountServer, "report">;
+  /** Opens at this source: the one to go on with, from the list of binders. */
+  place?: ReadingPlace | null;
   /** The app's version, for Settings. */
   version?: string;
   /** The binder's id in the account. */
@@ -167,12 +172,13 @@ export function PhoneBinder({
   const [tab, setTab] = useState<PhoneTab | "ask">("library");
   const [filter, setFilter] = useState<LibraryFilter>("all");
   const [query, setQuery] = useState("");
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(place?.path ?? null);
   // The item's file open in the reader, at a highlight when one was tapped.
   const [reading, setReading] = useState<{
     at: Highlight | null;
     passage?: { page: number | null; text: string };
-  } | null>(null);
+    page?: number;
+  } | null>(place ? { at: null, page: place.page } : null);
   const [picking, setPicking] = useState(false);
   // The files on this phone, by path, and whether each is kept on purpose.
   const [onPhone, setOnPhone] = useState<Map<string, boolean>>(new Map());
@@ -267,6 +273,10 @@ export function PhoneBinder({
           write={write}
           at={reading.at}
           passage={reading.passage}
+          page={reading.page}
+          onPlace={(page) => {
+            if (id) noteLastRead(id, { path: item.path, page }, item.title);
+          }}
           onBack={() => setReading(null)}
         />
       </>

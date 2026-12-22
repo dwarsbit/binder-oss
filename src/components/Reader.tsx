@@ -23,7 +23,14 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { cn } from "@scholarkit/editor/lib/cn";
 import { Select } from "@scholarkit/editor/components/Select";
 import {
@@ -1470,6 +1477,8 @@ export interface ReaderProps {
   quoteOf: (highlight: Highlight) => { html: string; text: string };
   onAddToNotes: (highlight: Highlight) => void;
   target: ReaderTarget | null;
+  /** The page on screen, as the reader scrolls; a source without pages stays on 1. */
+  onPlace?: (page: number) => void;
   onBack: () => void;
   backLabel: string;
   /** The notes on the item, shown next to the source. */
@@ -1550,6 +1559,10 @@ export function Reader(props: ReaderProps) {
   const [zoom, setZoom] = useState(1);
   const [page, setPage] = useState(1);
   const [pages, setPages] = useState(0);
+  const onPlace = useEffectEvent((at: number) => props.onPlace?.(at));
+  useEffect(() => {
+    if (pages > 0) onPlace(page);
+  }, [page, pages]);
   const [query, setQuery] = useState(target?.find ?? "");
   const [texts, setTexts] = useState<string[] | null>(null);
   // In a transcript, the time of each turn whose text `texts` holds.

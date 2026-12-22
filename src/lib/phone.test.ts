@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Project } from "@scholarkit/editor/lib/paths";
 import { newItemSource } from "./binder";
 import { writeHighlights } from "./highlights";
@@ -6,9 +6,12 @@ import { defaultLists } from "./lists";
 import {
   fullByline,
   itemsInTab,
+  lastRead,
   libraryChips,
   listByline,
+  noteLastRead,
   phoneItems,
+  readingPlace,
   searchItems,
 } from "./phone";
 
@@ -94,5 +97,25 @@ describe("the phone's views of a binder", () => {
     expect(fullByline(heat)).toBe(
       "Okafor, Ada; Lindqvist, Erik · 2021 · Urban Climate 38, 100903",
     );
+  });
+});
+
+describe("Continue reading", () => {
+  it("goes on with the source last read on the phone, at its page", () => {
+    const kept = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => kept.get(key) ?? null,
+      setItem: (key: string, value: string) => void kept.set(key, value),
+    });
+    expect(lastRead()).toBeNull();
+    noteLastRead("b1", { path: "items/Urban heat.md", page: 12 }, "Urban heat", 1_000);
+    const last = lastRead();
+    expect(last).toMatchObject({ project: "b1", title: "Urban heat", at: 1_000 });
+    expect(readingPlace(last?.place)).toEqual({
+      path: "items/Urban heat.md",
+      page: 12,
+    });
+    expect(readingPlace("items/Urban heat.md")).toBeNull();
+    vi.unstubAllGlobals();
   });
 });

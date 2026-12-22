@@ -52,7 +52,7 @@ export function PhoneSettings({
   }, [storage, asked]);
 
   return (
-    <Sheet title={t("Settings")} onClose={onClose}>
+    <Sheet title={t("Settings")} closeLabel={t("Done")} onClose={onClose}>
       {account && (
         <>
           <h3 className="phone-section">{t("Account")}</h3>

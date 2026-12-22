@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import type { Project } from "@scholarkit/editor/lib/paths";
 import { readPage, writePage } from "@scholarkit/editor/lib/page-file";
 import { t } from "@scholarkit/i18n";
@@ -32,6 +33,8 @@ export function PhoneReader({
   write,
   at,
   passage,
+  page,
+  onPlace,
   onBack,
 }: {
   project: Project;
@@ -45,8 +48,14 @@ export function PhoneReader({
   at?: Highlight | null;
   /** Or at a passage, such as a quote the assistant checked. */
   passage?: { page: number | null; text: string } | null;
+  /** Or at the page it was last read at. */
+  page?: number | null;
+  /** The page on screen, to go on from later. */
+  onPlace?: (page: number) => void;
   onBack: () => void;
 }) {
+  // The reader starts at the first page before it goes to another: that one isn't a place yet.
+  const placed = useRef(page == null);
   const unit = unitOf(file);
   const highlights = highlightsOf(project, item);
 
@@ -137,8 +146,14 @@ export function PhoneReader({
                 passage: passage.text,
                 nonce: 1,
               }
-            : null
+            : page
+              ? { page, highlight: null, find: null, passage: null, nonce: 1 }
+              : null
       }
+      onPlace={(now) => {
+        if (now > 1) placed.current = true;
+        if (placed.current) onPlace?.(now);
+      }}
       onBack={onBack}
       backLabel={t("Back")}
       notes={null}
