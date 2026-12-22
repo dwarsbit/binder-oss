@@ -45,6 +45,11 @@ tauri-plugin-iap = "=0.9.1"
 # A book's barcode, scanned to look up its ISBN (src/components/phone/PhoneAdd.tsx).
 tauri-plugin-barcode-scanner = "2"
 
+# The sign-in on Android, encrypted with a key of the Android Keystore (src/account.rs).
+[target.'cfg(target_os = "android")'.dependencies]
+android-native-keyring-store = "2"
+keyring-core = "1"
+
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 

@@ -54,8 +54,8 @@ export function memoryFiles(): LocalFiles {
   };
 }
 
-export function browserFiles(): LocalFiles {
-  const fallback = memoryFiles();
+export function browserFiles(): LocalFiles & { clear(): Promise<void> } {
+  let fallback = memoryFiles();
   let opened: Promise<IDBDatabase | null> | null = null;
   const open = () =>
     (opened ??= new Promise((resolve) => {
@@ -93,6 +93,11 @@ export function browserFiles(): LocalFiles {
     set: async (key, bytes) => {
       const done = await run("readwrite", (files) => files.put(bytes, key));
       if (done === null) await fallback.set(key, bytes);
+    },
+    /** Removes them all: when signing out of the phone app. */
+    clear: async () => {
+      fallback = memoryFiles();
+      await run("readwrite", (files) => files.clear());
     },
   };
 }

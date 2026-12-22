@@ -117,6 +117,9 @@ menu there; it doesn't run on other pages or tabs. It sends what you save
 to your Scholarkit server and nowhere else: lookups of a paper's details
 go through Scholarkit too. Your highlights stay in the browser's own
 storage until you save them, and the extension keeps its sign-in there.
+That sign-in can only list your binders, make one, save to them and show
+what you saved from the page you're on. It can't open your sources, your
+other projects or your account.
 
 ## Limits
 

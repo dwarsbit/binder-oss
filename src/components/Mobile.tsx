@@ -29,12 +29,18 @@ import {
   indexedDbCache,
   indexedDbFiles,
   offlineConnect,
+  type KeptCopies,
   type PhoneAccount,
 } from "@scholarkit/mobile";
 import { pageAddress } from "@scholarkit/account-menu/addresses";
 import { UpgradeProvider } from "@scholarkit/account-menu";
 import { BinderServer, desktopTransport } from "@/lib/server";
-import { serverStore, type AssetSource, type BinderInfo } from "@/lib/server-store";
+import {
+  browserFiles,
+  serverStore,
+  type AssetSource,
+  type BinderInfo,
+} from "@/lib/server-store";
 import { AccountMenu } from "./AccountMenu";
 import { Mark } from "./Mark";
 import { PhoneBinder, type PhoneFiles, type PhoneShare } from "./phone/PhoneBinder";
@@ -56,6 +62,8 @@ const phoneFetch = transportFetch(desktopTransport);
 const binders = indexedDbCache("binder-offline", "binders");
 /** The phone's copies of the binders' files: 2 GB at most, the oldest opened going first. */
 const files = fileCache(indexedDbFiles("binder-files"));
+/** What Binder worked out from them, such as the text of PDFs. */
+const worked = browserFiles();
 const LAST = "binder.phone.binder";
 /** The app's name, which no language translates. */
 const APP_NAME = "Binder";
@@ -267,6 +275,7 @@ async function saveToBinder(
   const store = serverStore(server, id, {
     connect,
     assets: phoneAssets(id),
+    local: worked,
     info: binderInfo(id),
     fetch: phoneFetch,
   });
@@ -314,6 +323,7 @@ function OpenBinder({
       serverStore(server, id, {
         connect,
         assets: phoneAssets(id),
+        local: worked,
         info: binderInfo(id),
         fetch: phoneFetch,
       }),
@@ -461,6 +471,19 @@ const account: PhoneAccount = {
   minVersion: () => server.mobileMinVersion(),
 };
 
+/** What signing out sends to the account and then clears from the phone. */
+const kept: KeptCopies = {
+  docs: binders,
+  server,
+  clear: async () => {
+    for (const url of shown.values())
+      void url.then((found) => found && URL.revokeObjectURL(found));
+    shown.clear();
+    await files.clear();
+    await worked.clear();
+  },
+};
+
 export function Mobile() {
   // DOIs, ISBNs, arXiv and PubMed IDs are looked up on our server, never at the source, and
   // so are papers by their title or authors.
@@ -480,6 +503,7 @@ export function Mobile() {
       loadingIcon={<Mark className="size-[22px]" />}
       version={__APP_VERSION__}
       account={account}
+      kept={kept}
       openStore={openStore}
       rememberKey={LAST}
       words={{
