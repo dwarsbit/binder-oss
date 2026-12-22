@@ -129,7 +129,17 @@ import {
 import { dragWindow, openExternal } from "@scholarkit/editor/lib/platform";
 import { WorkspaceProvider, type Workspace } from "@scholarkit/editor/lib/workspace";
 import { newMap, writeArgdown } from "@scholarkit/argdown";
-import { passageSource, placeLabel } from "./lib/arguments";
+import { passageSource } from "./lib/arguments";
+import {
+  citedPlace,
+  isPassage,
+  NO_NUMBERS,
+  numberingOf,
+  printedScheme,
+  sameNumberedWork,
+} from "./lib/numbering";
+import { NUMBERS_CACHE, readNumbersCache, withFile } from "./lib/page-numbers";
+import type { ReaderNumbering } from "./components/PassageNumbers";
 import { ReferencesProvider } from "@scholarkit/editor/references/context";
 import {
   foundWork,
@@ -172,6 +182,7 @@ import {
   today,
   TOPICS_FORMAT,
   INTERVIEWS_FORMAT,
+  PASSAGES_FORMAT,
   TIMELINE_FORMAT,
   writeBinderAssistant,
   writeBinderFormat,
@@ -221,10 +232,8 @@ import {
 import {
   highlightsPathOf,
   newHighlightId,
-  hasPlace,
   placeHighlights,
   placeHref,
-  placeMark,
   placeOfHref,
   readHighlights,
   retargetFileLinks,
@@ -514,6 +523,7 @@ export default function App({
   homeHref,
   onPlans,
   openItem,
+  openRef,
   mover,
   onOpenPage,
   onActivated,
@@ -549,6 +559,8 @@ export default function App({
   onPlans?: () => void;
   /** The item to show once the binder is open, by its path: a citation's "Open in Binder". */
   openItem?: string;
+  /** The passage of it a citation names, `514a`: its source opens there. */
+  openRef?: string;
   /** Moves items to the account's other binders, where this binder is in the account. */
   mover?: ItemMover;
   /** Opens a page of Scholarkit elsewhere, such as an interview in Rapport. */
@@ -1050,6 +1062,8 @@ export default function App({
       (typeof changes.dated === "string" && changes.dated)
     )
       markFormat(TIMELINE_FORMAT);
+    if (changes.numbering || changes["cite-as"] || changes.numbers)
+      markFormat(PASSAGES_FORMAT);
     const latest = fresh.current;
     const current = latest?.pages[path];
     if (current === undefined) return;
@@ -1057,6 +1071,22 @@ export default function App({
     writeSource(path, next);
     const before = readItem(path, current);
     const after = readItem(path, next);
+    if (
+      "numbering" in changes &&
+      numberingOf(before)?.scheme !== numberingOf(after)?.scheme
+    ) {
+      // Passages in the numbering it had aren't places in the new one.
+      const numbering = numberingOf(after);
+      const marks = readHighlights(latest?.pages[highlightsPathOf(path)]).highlights;
+      if (marks.some((h) => h.ref && !(numbering && isPassage(numbering, h.ref))))
+        changeHighlights(path, (list) =>
+          list.map((h) =>
+            h.ref && !(numbering && isPassage(numbering, h.ref))
+              ? { ...h, ref: undefined }
+              : h,
+          ),
+        );
+    }
     if (
       path === selected &&
       inView(before, view, lists) &&
@@ -1570,7 +1600,8 @@ export default function App({
         files: [...(next.files ?? []).filter((f) => f !== target), target].sort(),
       });
       setFilesVersion((n) => n + 1);
-      changeItem(path, { file: baseName(target) });
+      // What was checked in the old file isn't where it was in the new one.
+      changeItem(path, { file: baseName(target), numbers: null });
       if (isReadable(target)) newSources.current.add(path);
       // Links to places in the old file go to the new one.
       const before = entry.file;
@@ -1615,7 +1646,7 @@ export default function App({
     if (old) commit(dropFile(current, old));
     if (reading?.path === path) setReading(null);
     setFilesVersion((n) => n + 1);
-    changeItem(path, { file: null });
+    changeItem(path, { file: null, numbers: null });
   };
 
   /** How many highlights an item has. */
@@ -1726,16 +1757,6 @@ export default function App({
     if (path !== selected) open(path);
   };
 
-  // The item a citation asked for, once the binder is there.
-  const shownItem = useRef(false);
-  useEffect(() => {
-    if (!project || !openItem || shownItem.current) return;
-    shownItem.current = true;
-    if (openItem in project.pages) showItem(openItem);
-    // showItem reads the view as it is now: run once, when the binder is first there.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [project, openItem]);
-
   /** Opens an item's source in the reader, at a page, a highlight or a text to find. */
   const readSource = (
     path: string,
@@ -1753,6 +1774,26 @@ export default function App({
       target: { ...place, nonce: (current?.target.nonce ?? 0) + 1 },
     }));
   };
+
+  // The item a citation asked for, once the binder is there, read at the passage it cites.
+  const shownItem = useRef(false);
+  useEffect(() => {
+    if (!project || !openItem || shownItem.current) return;
+    shownItem.current = true;
+    if (!(openItem in project.pages)) return;
+    showItem(openItem);
+    const asked = itemsOf(project).find((entry) => entry.path === openItem);
+    if (openRef && asked?.file && isReadable(asked.file))
+      readSource(openItem, {
+        page: null,
+        highlight: null,
+        find: null,
+        passage: null,
+        ref: openRef,
+      });
+    // showItem reads the view as it is now: run once, when the binder is first there.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [project, openItem]);
 
   /** A link in notes to a place in a source opens the reader there. */
   const followPlace = (event: React.MouseEvent, from: string) => {
@@ -1782,6 +1823,74 @@ export default function App({
     return true;
   };
 
+  /** The numbers the open source is cited by, and what the reader does with them. */
+  const readerNumbering = (entry: Item): ReaderNumbering | undefined => {
+    const numbering = numberingOf(entry);
+    const file = entry.file;
+    if (!numbering || !file || isTranscriptPath(file)) return undefined;
+    const readCache = async () =>
+      readNumbersCache(await store.readBytes(NUMBERS_CACHE).catch(() => null));
+    return {
+      numbering,
+      scheme: printedScheme(entry),
+      numbers: entry.numbers,
+      ...(readOnly
+        ? {}
+        : {
+            onNumbers: (numbers) => changeItem(entry.path, { numbers }),
+            onPassages: (passages) =>
+              changeHighlights(entry.path, (list) =>
+                list.map((h) =>
+                  passages[h.id] && !h.ref ? { ...h, ref: passages[h.id] } : h,
+                ),
+              ),
+            onPassage: (id, passage) =>
+              changeHighlights(entry.path, (list) =>
+                list.map((h) =>
+                  h.id === id ? { ...h, ref: passage ?? undefined } : h,
+                ),
+              ),
+          }),
+      readCache: async (size) => {
+        const kept = (await readCache()).files[file];
+        return kept?.size === size ? kept.found : null;
+      },
+      writeCache: (size, found) =>
+        void readCache()
+          .then((cache) =>
+            store.writeFile(
+              NUMBERS_CACHE,
+              new Blob([JSON.stringify(withFile(cache, file, size, found, fileSet))], {
+                type: "application/json",
+              }),
+            ),
+          )
+          .catch(() => {}),
+      editions: items
+        .filter(
+          (other) =>
+            other.path !== entry.path &&
+            other.file &&
+            fileSet.has(other.file) &&
+            other.numbers.length > 0 &&
+            !other.numbers.includes(NO_NUMBERS) &&
+            sameNumberedWork(entry, other),
+        )
+        .slice(0, 2)
+        .map((other) => ({
+          title: other.title,
+          onOpen: (ref) =>
+            readSource(other.path, {
+              page: null,
+              highlight: null,
+              find: null,
+              passage: null,
+              ref,
+            }),
+        })),
+    };
+  };
+
   /** Changes the highlights of an item. */
   const changeHighlights = (
     itemPath: string,
@@ -1794,15 +1903,9 @@ export default function App({
     const file = latest.pages[itemPath]
       ? readItem(itemPath, latest.pages[itemPath]).file
       : null;
-    writeSource(
-      path,
-      writeHighlights(
-        itemPath,
-        change(readHighlights(before).highlights),
-        before,
-        unitOf(file),
-      ),
-    );
+    const next = change(readHighlights(before).highlights);
+    if (next.some((h) => h.ref)) markFormat(PASSAGES_FORMAT);
+    writeSource(path, writeHighlights(itemPath, next, before, unitOf(file)));
   };
 
   /**
@@ -1828,7 +1931,7 @@ export default function App({
 
   /** A highlight as a quote in notes, with a link back to its place. */
   const quoteOf = (entry: Item, highlight: Highlight, from = parentOf(entry.path)) => {
-    const label = placeLabel(entry, highlight.page);
+    const label = citedPlace(entry, highlight);
     const href = placeHref(from, {
       file: entry.file ?? "",
       page: highlight.page,
@@ -3782,6 +3885,7 @@ export default function App({
         recordingPath && recordingUrl?.path === recordingPath ? recordingUrl.url : null
       }
       highlights={readingHighlights}
+      numbering={readerNumbering(readingItem)}
       onAddHighlight={(added) =>
         changeHighlights(readingItem.path, (list) => [
           ...list,
@@ -3801,18 +3905,7 @@ export default function App({
       onOpenTopic={(name) => showView({ kind: "topic", name })}
       people={peopleNames}
       places={placeNames}
-      citation={(h) =>
-        [
-          [authorsShort(readingItem.authors) || readingItem.title, readingItem.year]
-            .filter(Boolean)
-            .join(" "),
-          hasPlace(h.page, unitOf(readingItem.file))
-            ? placeMark(unitOf(readingItem.file), h.page)
-            : "",
-        ]
-          .filter(Boolean)
-          .join(", ")
-      }
+      citation={(h) => citedPlace(readingItem, h)}
       onHighlightEvent={(id, changes) => changeEvent(readingItem.path, id, changes)}
       onOpenName={(kind, name) => showView({ kind, name })}
       nameQuestions={readingItem && !readOnly ? nameQuestions(readingItem) : []}

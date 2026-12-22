@@ -1,7 +1,8 @@
 import type { Project } from "@scholarkit/editor/lib/paths";
-import { authorsShort, type Item } from "./binder";
+import type { Item } from "./binder";
 import { dateBounds, dateKey, parseDate, startYear, type EdtfDate } from "./dates";
 import { hasPlace, placeMark, unitOf, type Highlight, type Unit } from "./highlights";
+import { citedPlace } from "./numbering";
 import { highlightsBy } from "./topics";
 import { assistantPathOf, proposedEvents, readAssistant } from "./assistant/file";
 
@@ -150,11 +151,10 @@ export function byYear(
 
 /** A source as an entry cites it: “Vermeulen 2014, p. 168”. */
 export function entryCitation(entry: TimelineEntry): string {
-  const who =
-    [authorsShort(entry.item.authors), entry.item.year].filter(Boolean).join(" ") ||
-    entry.item.title;
-  const page = entry.highlight?.page;
-  return hasPlace(page, entry.unit) ? `${who}, ${placeMark(entry.unit, page)}` : who;
+  return citedPlace(entry.item, {
+    page: entry.highlight?.page ?? null,
+    ref: entry.highlight?.ref,
+  });
 }
 
 const cell = (value: string) =>
@@ -190,7 +190,8 @@ export function timelineCsv(entries: TimelineEntry[]): string {
       entry.highlight ? (entry.highlight.event ?? "") : entry.title,
       entry.highlight?.text ?? "",
       entry.item.title,
-      hasPlace(page, entry.unit) ? placeMark(entry.unit, page) : "",
+      entry.highlight?.ref ??
+        (hasPlace(page, entry.unit) ? placeMark(entry.unit, page) : ""),
       entry.people.join("; "),
       entry.places.join("; "),
       entry.topics.join("; "),

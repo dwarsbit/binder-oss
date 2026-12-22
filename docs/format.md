@@ -5,15 +5,16 @@ them. Binder reads and writes it, and any other tool can too: an item is
 a Markdown file with its properties in the front matter, as Cursive and
 Obsidian read them. This page says what Binder writes and what it reads.
 
-This is version 5 of the format. Version 1 has been used since Binder
+This is version 6 of the format. Version 1 has been used since Binder
 0.1; version 2 adds [topics](#topics), from Binder 0.10; version 3 adds
 [the text of a picture](#text-recognized-in-a-picture), from Binder
 0.15; version 4 adds [interviews](#an-interview) and
 [topic groups](#topics), from Binder 0.18; version 5 adds
-[people, places and dates](#people-places-and-dates), from Binder 0.23.
+[people, places and dates](#people-places-and-dates), from Binder 0.23;
+version 6 adds [passages](#passages), from Binder 0.27.
 Binder writes a newer version only once a binder has what needs it: its
 first topic, its first picture's text, its first interview or topic
-group, or its first person, place or date. Until then a binder
+group, its first person, place or date, or its first passage. Until then a binder
 stays at the version it has, and older Binders keep opening it. Nothing
 in a binder changes when it moves to a newer version. The format may
 still change before Binder 1.0. When it does, Binder brings an older
@@ -206,6 +207,9 @@ it doesn't know, such as your own properties, are kept as written.
 | `file`           | The original file, as a path from the item's own folder. Binder names it after the item and keeps it next to it. An interview's is its transcript.                                                                                                                    |
 | `zotero`         | The item in Zotero, as a `zotero://select/…` link that opens it there. `library` is the Zotero app's own library, `groups/<id>` a group library.                                                                                                                      |
 | `zotero-version` | The version of the Zotero item when Binder last read it, so Binder can tell when it changed.                                                                                                                                                                          |
+| `numbering`      | What passages in the work are numbered in, when its author and title don't say it, such as `stephanus`; `pages` for a work cited by the pages of its own edition: see [Passages](#passages). From version 6.                                                          |
+| `cite-as`        | What citations call the work, as `Rep.`, when it isn't its usual short title. From version 6.                                                                                                                                                                         |
+| `numbers`        | The work's numbers in the item's file that you checked, as a list: `514a @ 223:0.1089`. `none` when the file has none to read. From version 6.                                                                                                                        |
 | `tags`           | Tags, as a list.                                                                                                                                                                                                                                                      |
 | `topics`         | The topics the whole item is on, by name, as a list: see [Topics](#topics). From version 2.                                                                                                                                                                           |
 | `people`         | The people the whole item is about, by name, as a list: see [People, places and dates](#people-places-and-dates). From version 5.                                                                                                                                     |
@@ -467,6 +471,7 @@ highlights-of: Screen or paper.md
 - **Claim** · p. 4 · “Students who read on paper remembered more of the argument.” ^k3x9q2
 - **Method** · p. 2 · “We asked 1,204 first-year students at three universities.” ^b71zdm
 - **Quote** · “Reading is slower on screen, but not by much.” · [[Reading on screen]] ^q0w8ea
+- **Quote** · p. 223 · ref. 514a–b · “Behold! human beings living in an underground den” ^p7m2xe
 - **Event** · p. 168 · 1574-10-03 · Relief of Leiden · “Boisot’s ships reached the starving town on 3 October.” · [[Sieges]] [[people/Louis de Boisot]] [[places/Leiden]] ^v2c7rn
 ```
 
@@ -483,6 +488,8 @@ Each highlight is one line of a list, in the order they were made:
   `ch. N`, the chapter in an e-book, or `t. mm:ss`, the time of the
   turn in an interview's transcript (from version 4); a web page has
   none of them;
+- `ref.` and the [passage](#passages) it is in, in the work's own numbers,
+  if it has them: `ref. 514a–b`, without `·`, `“` or `”`. From version 6;
 - the [date](#dates) of what the passage tells, if it has one, which
   puts it on the timeline. From version 5;
 - what happened, in a few words, after its date, if it has one:
@@ -830,15 +837,58 @@ writes it in: Binder doesn't convert between calendars.
 CSV file: date, start, end, what happened, the passage, its source and
 page, the people, places and topics.
 
+## Passages
+
+Plato is cited by the pages of Stephanus's edition of 1578, Aristotle by
+Bekker's of 1831, a play by act, scene and line: `Rep. 514a` is the same
+place in every edition and translation. Binder calls such a place a
+passage. Passages are part of version 6 of the format.
+
+An item's `numbering` says what its passages are numbered in:
+
+| `numbering` | A passage in it     | Used for                                         |
+| ----------- | ------------------- | ------------------------------------------------ |
+| `stephanus` | `514a`              | Plato, Plutarch's Moralia                        |
+| `bekker`    | `1094a1`            | Aristotle                                        |
+| `akademie`  | `4:421`             | Kant, by volume and page of the Akademie edition |
+| `ab`        | `A51/B75`           | Kant's first Critique                            |
+| `at`        | `AT VII 25`         | Descartes, by Adam and Tannery's edition         |
+| `dk`        | `DK 22 B 12`        | The Presocratics, by Diels and Kranz             |
+| `section`   | `§ 243`             | Works in numbered sections                       |
+| `decimal`   | `4.1212`            | Wittgenstein's Tractatus                         |
+| `book`      | `2.37.1`            | Works in books, chapters and sections or lines   |
+| `summa`     | `I-II, q. 94, a. 2` | Aquinas's Summa                                  |
+| `act`       | `3.1.56`            | Plays                                            |
+| `verse`     | `John 13:34`        | The Bible, the Qur'an                            |
+| `pages`     | `p. 223`            | A work cited by the pages of its own edition     |
+
+Without the property, Binder goes by the item's authors and title: it
+knows the works of Plato, Aristotle, Kant and some hundred other
+authors. The property is there only when you chose another one.
+
+A passage is one place, `514a`, a range, `518c–d`, or several with
+commas between them, `514a, 517b`. In a range the end says only what
+differs from the start.
+
+`numbers` holds the numbers you checked, filled in or corrected in the
+item's file, and the first and last one in it. Each is the number, `@`,
+the page or chapter it is on, `:`, and how far down that page it stands,
+from 0 to 1; on a page with two columns the second goes from 1 to 2. In a
+web page or a chapter it is how far into the text it stands. Binder reads
+the other numbers from the file when you open it, and keeps to these.
+They go when the item gets another file. The passages of the highlights
+stay: they are the same in every edition.
+
 ## What Binder can rebuild
 
 `.binder/` holds what Binder works out from the files in the binder, so
 it doesn't have to again. Deleting it loses nothing: Binder builds it
 again. Leave it out when you share or back up a binder.
 
-| File                | What it holds                                                                                                                              |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `.binder/text.json` | The text of each PDF, e-book and kept web page, by page (by chapter in an e-book), for search. Each file's text is kept with its checksum. |
+| File                   | What it holds                                                                                                                              |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `.binder/numbers.json` | What stands in the margins of scans whose [passages](#passages) Binder looked for, by file with its size.                                  |
+| `.binder/text.json`    | The text of each PDF, e-book and kept web page, by page (by chapter in an e-book), for search. Each file's text is kept with its checksum. |
 
 The assistant finds passages in this text: Binder cuts each page into
 passages of a few sentences and looks them up on your computer, so it

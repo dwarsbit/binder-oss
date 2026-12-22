@@ -267,14 +267,20 @@ function OpenBinder({ id, account }: { id: string; account: Account }) {
     return () => window.removeEventListener("beforeunload", onLeave);
   }, [store]);
 
-  // A citation's "Open in Binder" names the item: binder.<domain>/projects/<id>?item=<path>.
-  const [openItem] = useState(
-    () => new URLSearchParams(window.location.search).get("item") ?? undefined,
-  );
+  // A citation's "Open in Binder" names the item: binder.<domain>/projects/<id>?item=<path>,
+  // and "Open at 514a" the passage: &ref=514a.
+  const [{ openItem, openRef }] = useState(() => {
+    const asked = new URLSearchParams(window.location.search);
+    return {
+      openItem: asked.get("item") ?? undefined,
+      openRef: asked.get("ref") ?? undefined,
+    };
+  });
   useEffect(() => {
     if (!openItem) return;
     const address = new URL(window.location.href);
     address.searchParams.delete("item");
+    address.searchParams.delete("ref");
     window.history.replaceState(
       null,
       "",
@@ -309,6 +315,7 @@ function OpenBinder({ id, account }: { id: string; account: Account }) {
         store={store}
         status={status}
         openItem={openItem}
+        openRef={openRef}
         mover={mover}
         onOpenPage={(page) => window.open(pageAddress(page), "_blank", "noopener")}
         onSwitchBinder={() => go(ADDRESS.list)}

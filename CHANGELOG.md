@@ -2,6 +2,10 @@
 
 ## 0.27.0 (unreleased)
 
+- **Passage numbers**: cite Plato by Stephanus pages, Aristotle by Bekker numbers and Kant by the Akademie edition, whatever edition you read. Binder knows the numbering of hundreds of works by their author and title. Change it under **Numbering** in the item's details, where **Cite as** holds the short title, such as Rep.
+- **Reader**: Binder reads the numbers in the margins of a PDF, also of a scan, and the ones between brackets in EPUBs and saved web pages. You check two of them against the page, then every highlight has its passage, such as 514a. Where a number is missing, a passage says only what is sure.
+- **Reader**: type a passage such as 520c in **Find** to go to it. A highlight's passage opens the same place in your other editions of the work.
+- **Highlights**: add or change the passage of a highlight yourself, also for poems, plays, the Bible and works cited by section. Notes, topic pages and copied quotes name the passage instead of the page.
 - **Phone app**: **Copy** and **Report** under each answer of the assistant. In a binder someone shared with you, tap its name to leave or report it.
 - **Phone app**: saving a link or a DOI now fetches its open-access PDF or keeps the web page.
 - **Phone app**: before your first question, Binder asks if it may go to Mistral, which runs the assistant's model in the EU, and says what Mistral gets. **Send questions to Mistral** in **Settings** turns it off again.

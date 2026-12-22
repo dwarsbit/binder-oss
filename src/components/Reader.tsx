@@ -1,4 +1,5 @@
 import {
+  BookOpen,
   CalendarPlus,
   CalendarRange,
   ArrowLeft,
@@ -35,7 +36,6 @@ import {
   CATEGORIES,
   categoryLabel,
   oneLine,
-  hasPlace,
   missingHighlights,
   placeMark,
   unitOf,
@@ -78,6 +78,17 @@ import { EventDialog, type EventChanges } from "./EventDialog";
 import { NameQuestions, type NameQuestion } from "./NameQuestions";
 import { dateText, parseDate } from "@/lib/dates";
 import { t } from "@scholarkit/i18n";
+import type { Mark } from "@scholarkit/passages/margins";
+import type { Numbering } from "@/lib/numbering";
+import {
+  numberId,
+  NumbersBar,
+  NumbersPanel,
+  PassageJump,
+  usePassageNumbers,
+  type ReaderNumbering,
+} from "./PassageNumbers";
+import { PassageField, PlaceMark } from "./PlaceMark";
 
 /** Where the reader goes: a page, a highlight, a passage, or a text to find. */
 export interface ReaderTarget {
@@ -86,6 +97,8 @@ export interface ReaderTarget {
   find: string | null;
   /** The words of a passage, from a link the assistant wrote. */
   passage: string | null;
+  /** A passage in the work's own numbers, such as `514a`: gone to once they are read. */
+  ref?: string | null;
   /** Counts the requests: the same place asked for twice is gone to twice. */
   nonce: number;
 }
@@ -124,6 +137,8 @@ const PASSAGE = "passage";
 /** Proposed highlights are drawn under their id with this before it. */
 const PROPOSED = "proposed:";
 
+const NO_MARKS: Mark[] = [];
+
 /** Draws the highlights and what is found on one page of the source. */
 function paintMarks(
   page: Element,
@@ -131,6 +146,7 @@ function paintMarks(
   highlights: Marked[],
   finding: Finding | null,
   pageNumber: number | null,
+  numbers: Mark[] = NO_MARKS,
 ) {
   let layer = page.querySelector(":scope > .marks");
   if (!layer) {
@@ -156,6 +172,29 @@ function paintMarks(
       layer.append(mark);
     });
   };
+  // The work's own numbers: a tint behind each, beside the text or in brackets in it.
+  const inText = new Map<string, number>();
+  for (const number of numbers) {
+    if (number.page !== (pageNumber ?? 1)) continue;
+    if (number.inline) {
+      const nth = inText.get(number.read) ?? 0;
+      inText.set(number.read, nth + 1);
+      add(
+        rangeOf(textRoot, `[${number.read}]`, nth, map),
+        "number-mark",
+        numberId(number),
+      );
+    } else if (number.box) {
+      const mark = document.createElement("div");
+      mark.className = "number-mark number-beside";
+      mark.style.left = `${number.box.left * 100}%`;
+      mark.style.top = `${number.box.top * 100}%`;
+      mark.style.width = `${number.box.width * 100}%`;
+      mark.style.height = `${number.box.height * 100}%`;
+      mark.dataset.highlight = numberId(number);
+      layer.append(mark);
+    }
+  }
   for (const highlight of highlights) {
     if (highlight.page !== pageNumber) continue;
     add(
@@ -203,6 +242,8 @@ interface SourceProps {
   zoom: number;
   highlights: Marked[];
   finding: Finding | null;
+  /** The work's own numbers on the pages, once checked. */
+  numbers?: Mark[];
   /** Where to go, once: a page and maybe a highlight or the match shown. */
   request: Request | null;
   scroller: React.RefObject<HTMLDivElement | null>;
@@ -323,8 +364,8 @@ function PdfSource(props: SourceProps) {
         });
         if (cancelled) return;
         shell.replaceChildren(canvas, text);
-        const { highlights, finding, request } = latest.current;
-        paintMarks(shell, text, highlights, finding, n);
+        const { highlights, finding, request, numbers } = latest.current;
+        paintMarks(shell, text, highlights, finding, n, numbers);
         if (request && request.id !== done.current && waiting.current === n) {
           if (reach(shell, request)) done.current = request.id;
         }
@@ -379,9 +420,10 @@ function PdfSource(props: SourceProps) {
     for (const n of drawn.current.keys()) {
       const shell = shells.current[n - 1];
       const text = shell?.querySelector(".textLayer");
-      if (shell && text) paintMarks(shell, text, props.highlights, props.finding, n);
+      if (shell && text)
+        paintMarks(shell, text, props.highlights, props.finding, n, props.numbers);
     }
-  }, [props.highlights, props.finding]);
+  }, [props.highlights, props.finding, props.numbers]);
 
   // Going to a page: there at once, then to the highlight or match once drawn.
   useEffect(() => {
@@ -478,7 +520,14 @@ function HtmlSource(props: SourceProps) {
     const text = article.current;
     if (!shell || !text) return;
     const paint = () => {
-      paintMarks(shell, text, latest.current.highlights, latest.current.finding, null);
+      paintMarks(
+        shell,
+        text,
+        latest.current.highlights,
+        latest.current.finding,
+        null,
+        latest.current.numbers,
+      );
       const wanted = latest.current.request;
       if (wanted && wanted.id !== done.current && reach(shell, wanted))
         done.current = wanted.id;
@@ -487,7 +536,7 @@ function HtmlSource(props: SourceProps) {
     const observer = new ResizeObserver(paint);
     observer.observe(text);
     return () => observer.disconnect();
-  }, [kept, highlights, finding, zoom, request]);
+  }, [kept, highlights, finding, zoom, request, props.numbers]);
 
   return (
     <div ref={page} className="html-page" style={{ fontSize: `${16 * zoom}px` }}>
@@ -784,6 +833,7 @@ function EpubSource(
         latest.current.highlights,
         latest.current.finding,
         chapter,
+        latest.current.numbers,
       );
       const wanted = latest.current.request;
       if (
@@ -798,7 +848,7 @@ function EpubSource(
     const observer = new ResizeObserver(paint);
     observer.observe(text);
     return () => observer.disconnect();
-  }, [shown, chapter, highlights, finding, zoom, request]);
+  }, [shown, chapter, highlights, finding, zoom, request, props.numbers]);
 
   if (!book || book === "locked") return null;
   return (
@@ -1124,9 +1174,7 @@ function ProposedCard({
       <div className="flex items-center gap-1 text-2xs text-muted-foreground">
         <span className={cn("category-dot", `dot-${highlight.category}`)} />
         <span className="px-1">{categoryLabel(highlight.category)}</span>
-        {hasPlace(highlight.page, unit) && (
-          <span className="tabular-nums">{placeMark(unit, highlight.page)}</span>
-        )}
+        <PlaceMark highlight={highlight} unit={unit} />
         <span className="flex-1" />
         <button
           type="button"
@@ -1195,7 +1243,14 @@ function HighlightCard({
   onOpenTopic,
   event,
   onOpenName,
+  numbering,
+  onPassage,
+  editions,
 }: {
+  /** The numbering the highlight's passage is in, and what changes it. */
+  numbering?: Numbering;
+  onPassage?: (passage: string | null) => void;
+  editions?: ReaderNumbering["editions"];
   /** What the event box needs; absent where the highlight can't change. */
   event?: {
     people: string[];
@@ -1248,10 +1303,35 @@ function HighlightCard({
           }))}
           onChange={onCategory}
         />
-        {hasPlace(highlight.page, unit) && (
-          <span className="tabular-nums">{placeMark(unit, highlight.page)}</span>
-        )}
+        <PlaceMark highlight={highlight} unit={unit}>
+          {numbering && onPassage && !readOnly && (
+            <PassageField
+              passage={highlight.ref}
+              numbering={numbering}
+              onChange={onPassage}
+            />
+          )}
+        </PlaceMark>
         <span className="flex-1" />
+        {highlight.ref &&
+          editions?.map((edition) => (
+            <button
+              key={edition.title}
+              type="button"
+              className="card-button"
+              aria-label={t("Open {passage} in “{title}”", {
+                passage: highlight.ref ?? "",
+                title: edition.title,
+              })}
+              title={t("Open {passage} in “{title}”", {
+                passage: highlight.ref ?? "",
+                title: edition.title,
+              })}
+              onClick={() => edition.onOpen(highlight.ref ?? "")}
+            >
+              <BookOpen className="size-3.5" aria-hidden />
+            </button>
+          ))}
         {!readOnly && (
           <>
             {event && (
@@ -1426,6 +1506,8 @@ export interface ReaderProps {
    * or zoom; a selection offers its menu under it, clear of the system's own.
    */
   phone?: boolean;
+  /** The numbers the work is cited by; absent when it is cited by its pages. */
+  numbering?: ReaderNumbering;
   /** Puts a selection in the item's notes as a quote, without highlighting it. */
   onQuote?: (selection: { text: string; page: number | null }) => void;
 }
@@ -1510,6 +1592,14 @@ export function Reader(props: ReaderProps) {
     };
   }, [file, readBytes]);
   const data = bytes?.file === file ? bytes.data : undefined;
+  const numbers = usePassageNumbers({
+    file,
+    data,
+    doc: pdfDoc,
+    source: props.numbering,
+    highlights,
+  });
+  const [checking, setChecking] = useState(false);
 
   // The highlights the file doesn't have where they say, as after the file was replaced.
   const marksKey = highlights
@@ -1623,10 +1713,25 @@ export function Reader(props: ReaderProps) {
     setCurrent(at);
     go({ page: matches[at].page, highlight: null, find: true });
   };
+  /** Goes to one of the work's own numbers, and clears the find box. */
+  const goNumber = (mark: Mark) => {
+    setQuery("");
+    go({ page: paged ? mark.page : null, highlight: numberId(mark), find: false });
+  };
+  const typedPassage = query.trim() ? numbers.find(query) : null;
+  const [jumping, setJumping] = useState(true);
+  // A passage asked for from outside, once the numbers are read.
+  const [passageSeen, setPassageSeen] = useState<number | null>(null);
+  const wanted = target?.ref && target.nonce !== passageSeen ? target.ref : null;
+  if (wanted && target && numbers.marks.length) {
+    setPassageSeen(target.nonce);
+    const mark = numbers.find(wanted);
+    if (mark) goNumber(mark);
+  }
   // The first match is shown once the pages' text is read.
   const matchKey = matches.length ? `${query}|${matches.length}` : "";
   const [shownKey, setShownKey] = useState("");
-  if (matchKey && matchKey !== shownKey) {
+  if (matchKey && matchKey !== shownKey && !(typedPassage && jumping)) {
     setShownKey(matchKey);
     go({ page: matches[0].page, highlight: null, find: true });
   }
@@ -1713,6 +1818,10 @@ export function Reader(props: ReaderProps) {
     setMenu(null);
   };
 
+  // Before they are checked too, while the panel asks about them.
+  const shownNumbers = numbers.checked || checking ? numbers.marks : undefined;
+  const pagePassage = paged ? numbers.ofPage(page) : null;
+
   return (
     <div className="reader" data-phone={props.phone || undefined}>
       <div className="reader-bar" onPointerDown={(event) => event.stopPropagation()}>
@@ -1738,9 +1847,13 @@ export function Reader(props: ReaderProps) {
             onChange={(event) => {
               setQuery(event.target.value);
               setCurrent(0);
+              setJumping(true);
             }}
             onKeyDown={(event) => {
-              if (event.key === "Enter") {
+              if (event.key === "Enter" && typedPassage && jumping) {
+                event.preventDefault();
+                goNumber(typedPassage);
+              } else if (event.key === "Enter") {
                 event.preventDefault();
                 showMatch(shownMatch + (event.shiftKey ? -1 : 1));
               } else if (event.key === "Escape") {
@@ -1748,6 +1861,15 @@ export function Reader(props: ReaderProps) {
               }
             }}
           />
+          {typedPassage && jumping && (
+            <PassageJump
+              text={query.trim()}
+              place={paged ? placeMark(unit, typedPassage.page) : ""}
+              matches={texts ? matches.length : null}
+              onGo={() => goNumber(typedPassage)}
+              onFind={() => setJumping(false)}
+            />
+          )}
           {query.trim() && (
             <>
               <span className="flex-none text-2xs text-muted-foreground tabular-nums">
@@ -1793,6 +1915,21 @@ export function Reader(props: ReaderProps) {
             onChapter={(chapter) => go({ page: chapter, highlight: null, find: false })}
           />
         )}
+        {pagePassage &&
+          (props.numbering?.onNumbers && !props.phone ? (
+            <button
+              type="button"
+              className="flex-none rounded-[5px] px-1 font-medium text-foreground tabular-nums hover:bg-muted"
+              title={t("Check the numbers")}
+              onClick={() => setChecking(true)}
+            >
+              {pagePassage}
+            </button>
+          ) : (
+            <span className="flex-none font-medium text-foreground tabular-nums">
+              {pagePassage}
+            </span>
+          ))}
         {paged && pages > 0 && (
           <span className="flex-none tabular-nums" aria-live="polite">
             {epub
@@ -1853,6 +1990,14 @@ export function Reader(props: ReaderProps) {
               }}
             />
           )}
+          {props.numbering && !props.phone && !problem && !checking && (
+            <NumbersBar
+              numbers={numbers}
+              source={props.numbering}
+              pdf={pdf}
+              onCheck={() => setChecking(true)}
+            />
+          )}
           {problem ? (
             <p className="p-6 text-[13px] text-muted-foreground">{problem}</p>
           ) : data === undefined ? (
@@ -1868,6 +2013,7 @@ export function Reader(props: ReaderProps) {
               bytes={data}
               zoom={zoom}
               highlights={marks}
+              numbers={shownNumbers}
               finding={finding}
               request={request}
               scroller={scroller}
@@ -1912,6 +2058,7 @@ export function Reader(props: ReaderProps) {
               bytes={data}
               zoom={zoom}
               highlights={marks}
+              numbers={shownNumbers}
               finding={finding}
               request={request}
               scroller={scroller}
@@ -1925,6 +2072,7 @@ export function Reader(props: ReaderProps) {
               bytes={data}
               zoom={zoom}
               highlights={marks}
+              numbers={shownNumbers}
               finding={finding}
               request={request}
               scroller={scroller}
@@ -1934,7 +2082,22 @@ export function Reader(props: ReaderProps) {
             />
           )}
         </div>
-        <aside className="reader-panel" aria-label={t("Highlights and notes")}>
+        {checking && props.numbering && numbers.marks.length > 0 && (
+          <NumbersPanel
+            numbers={numbers}
+            source={props.numbering}
+            doc={pdfDoc}
+            unit={unit}
+            paged={paged}
+            onGo={goNumber}
+            onClose={() => setChecking(false)}
+          />
+        )}
+        <aside
+          className="reader-panel"
+          aria-label={t("Highlights and notes")}
+          hidden={checking && numbers.marks.length > 0}
+        >
           <section className="reader-highlights" aria-label={t("Highlights")}>
             <h2 className="panel-heading">
               {t("Highlights")}
@@ -1977,6 +2140,13 @@ export function Reader(props: ReaderProps) {
                         : undefined
                     }
                     onOpenName={props.onOpenName}
+                    numbering={props.numbering?.numbering}
+                    onPassage={
+                      props.numbering?.onPassage
+                        ? (passage) => props.numbering?.onPassage?.(h.id, passage)
+                        : undefined
+                    }
+                    editions={props.numbering?.editions}
                   />
                 ))}
               </ul>

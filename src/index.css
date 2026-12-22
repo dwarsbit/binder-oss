@@ -938,6 +938,173 @@ textarea.page-title {
 .drag-grip {
   opacity: 0.4;
 }
+/* A detail as wide as what is typed in it. */
+.prop-fit {
+  flex: none;
+  max-width: 100%;
+  field-sizing: content;
+}
+/* A highlight's passage in the work's own numbers, and the field to change it. */
+.passage-add {
+  opacity: 0;
+}
+.highlight-card:hover .passage-add,
+.passage-add:focus-visible {
+  opacity: 1;
+}
+.passage-input {
+  width: 92px;
+  height: 22px;
+  border: 1px solid var(--ring);
+  border-radius: 5px;
+  background: var(--background);
+  padding: 0 6px;
+  color: var(--foreground);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+}
+.passage-input[aria-invalid="true"] {
+  border-color: var(--destructive);
+}
+/* The work's own numbers on the page, once they are checked. */
+.number-mark {
+  position: absolute;
+  border-radius: 3px;
+  background: color-mix(in oklch, var(--tint) 22%, transparent);
+  mix-blend-mode: multiply;
+}
+.number-beside {
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--tint) 22%, transparent);
+}
+/* Under the find box: going to a passage, or finding what was typed. */
+.reader-find {
+  position: relative;
+}
+.passage-jump {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 40;
+  width: max(100%, 260px);
+  padding: 4px;
+  font-size: 13px;
+}
+.passage-jump button {
+  display: flex;
+  width: 100%;
+  height: 28px;
+  align-items: center;
+  gap: 8px;
+  border-radius: 5px;
+  padding: 0 8px;
+  color: var(--foreground);
+  text-align: left;
+}
+.passage-jump button[aria-selected="true"],
+.passage-jump button:hover {
+  background: var(--accent);
+}
+.passage-jump button[aria-selected="true"] {
+  color: var(--tint-foreground);
+  font-weight: 500;
+}
+.passage-jump small {
+  flex: none;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 400;
+}
+/* Checking the numbers Binder read, in place of the highlights and notes. */
+.numbers-panel {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  border-left: 1px solid var(--border);
+  background: var(--background);
+  padding-top: 6px;
+  font-size: 13px;
+}
+.numbers-body {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+  padding: 4px 16px 16px;
+}
+.numbers-missing {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-weight: 600;
+}
+.number-card {
+  flex: none;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.number-crop {
+  position: relative;
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border);
+  background: white;
+  color: oklch(20% 0 0);
+  text-align: left;
+}
+.number-crop canvas {
+  display: block;
+  width: 100%;
+}
+.number-frame {
+  position: absolute;
+  border: 2px solid var(--primary);
+  border-radius: 5px;
+}
+.number-words {
+  display: block;
+  overflow: hidden;
+  padding: 8px 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.number-words mark {
+  border-radius: 3px;
+  background: color-mix(in oklch, var(--primary) 18%, transparent);
+  color: inherit;
+}
+.number-row {
+  display: flex;
+  min-height: 38px;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+}
+.number-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-color: var(--tint-edge);
+  background: var(--tint-soft);
+  color: var(--tint-foreground);
+}
+.numbers-foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid var(--border);
+  background: var(--sidebar);
+  padding: 8px 16px;
+}
+.reader-panel[hidden] {
+  display: none;
+}
 .highlight-text {
   display: -webkit-box;
   width: 100%;

@@ -1,17 +1,21 @@
 import type { Project } from "@scholarkit/editor/lib/paths";
 import { readPage, writePage } from "@scholarkit/editor/lib/page-file";
 import { t } from "@scholarkit/i18n";
-import type { Item } from "@/lib/binder";
 import {
-  hasPlace,
+  BINDER_FILE,
+  PASSAGES_FORMAT,
+  writeBinderFormat,
+  type Item,
+} from "@/lib/binder";
+import {
   highlightsPathOf,
   newHighlightId,
-  placeMark,
   readHighlights,
   unitOf,
   writeHighlights,
   type Highlight,
 } from "@/lib/highlights";
+import { citedPlace, numberingOf, printedScheme } from "@/lib/numbering";
 import { highlightsOf } from "@/lib/phone";
 import { Reader } from "../Reader";
 
@@ -49,22 +53,18 @@ export function PhoneReader({
   const change = (next: (list: Highlight[]) => Highlight[]) => {
     const path = highlightsPathOf(item.path);
     const before = project.pages[path];
-    write(
-      path,
-      writeHighlights(item.path, next(readHighlights(before).highlights), before, unit),
-    );
+    const list = next(readHighlights(before).highlights);
+    if (list.some((h) => h.ref)) {
+      const binder = project.pages[BINDER_FILE];
+      const marked = writeBinderFormat(binder, PASSAGES_FORMAT);
+      if (marked !== binder) write(BINDER_FILE, marked);
+    }
+    write(path, writeHighlights(item.path, list, before, unit));
   };
+  const numbering = numberingOf(item);
 
   /** "Okafor 2021, p. 4": where a quote comes from. */
-  const label = (highlight: Highlight) =>
-    [
-      [item.authors[0]?.split(",")[0].trim() || item.title, item.year]
-        .filter(Boolean)
-        .join(" "),
-      hasPlace(highlight.page, unit) ? placeMark(unit, highlight.page) : "",
-    ]
-      .filter(Boolean)
-      .join(", ");
+  const label = (highlight: Highlight) => citedPlace(item, highlight);
 
   /** Puts a passage at the end of the item's notes, as a quote with where it is from. */
   const addQuote = (highlight: Highlight) => {
@@ -99,6 +99,27 @@ export function PhoneReader({
       }
       onRemoveHighlight={(id) => change((list) => list.filter((h) => h.id !== id))}
       topics={[]}
+      // The numbers are checked on a computer; here they give new highlights their passage.
+      numbering={
+        numbering
+          ? {
+              numbering,
+              scheme: item.numbers.length ? printedScheme(item) : null,
+              numbers: item.numbers,
+              editions: [],
+              ...(readOnly
+                ? {}
+                : {
+                    onPassages: (passages) =>
+                      change((list) =>
+                        list.map((h) =>
+                          passages[h.id] && !h.ref ? { ...h, ref: passages[h.id] } : h,
+                        ),
+                      ),
+                  }),
+            }
+          : undefined
+      }
       quoteOf={(highlight) => ({
         html: `<blockquote><p>“${highlight.text}” ${label(highlight)}</p></blockquote>`,
         text: `> “${highlight.text}” (${label(highlight)})`,

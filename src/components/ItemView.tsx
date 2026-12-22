@@ -1,4 +1,5 @@
 import {
+  Check,
   ArrowLeft,
   BookOpen,
   Globe,
@@ -20,6 +21,7 @@ import { Editor } from "@scholarkit/editor/components/Editor";
 import { Backlinks } from "@scholarkit/editor/components/PageLinks";
 import { Select } from "@scholarkit/editor/components/Select";
 import { cn } from "@scholarkit/editor/lib/cn";
+import { citePassage } from "@scholarkit/passages";
 import type { Backlink } from "@scholarkit/editor/lib/links";
 import { baseName } from "@scholarkit/editor/lib/paths";
 import {
@@ -34,6 +36,15 @@ import {
 } from "@/lib/binder";
 import { dateText, parseDate, readTypedDate } from "@/lib/dates";
 import { READING } from "@/lib/items";
+import {
+  exampleOf,
+  numberingOf,
+  numberingOptions,
+  numbersFound,
+  PAGES,
+  printedScheme,
+} from "@/lib/numbering";
+import { knownWork } from "@scholarkit/passages/works";
 import { KindIcon } from "./KindIcon";
 import { StatusDot } from "./StatusDot";
 import { TopicField } from "./TopicPicker";
@@ -47,7 +58,10 @@ function TextField({
   onCommit,
   action,
   readOnly = false,
+  fit = false,
 }: {
+  /** As wide as what is in it, with the action right after it. */
+  fit?: boolean;
   label: string;
   value: string;
   placeholder?: string;
@@ -70,7 +84,7 @@ function TextField({
       <dt>{label}</dt>
       <dd>
         <input
-          className="prop-input min-w-0 flex-1"
+          className={cn("prop-input min-w-0", fit ? "prop-fit" : "flex-1")}
           aria-label={label}
           value={draft}
           readOnly={readOnly}
@@ -496,6 +510,7 @@ export function ItemView({ focusRef, focusEndRef, titleRef, ...props }: ItemView
     ? []
     : offered.filter((field) => !isFilled(field) && !ALWAYS.includes(field));
   const shown = offered.filter((field) => !folded.includes(field));
+  const numbering = numberingOf(item);
   /** Where a detail's Open button goes: the DOI, the arXiv or PubMed page, the address. */
   const linkOf = (field: keyof typeof LABELS): string => {
     switch (field) {
@@ -856,6 +871,91 @@ export function ItemView({ focusRef, focusEndRef, titleRef, ...props }: ItemView
                   </dd>
                 </>
               )}
+              {!isOwnWriting(item.kind) &&
+                item.kind !== "interview" &&
+                (numbering ||
+                  item.numbering ||
+                  (!props.readOnly && folded.length === 0)) && (
+                  <>
+                    <dt>{t("Numbering")}</dt>
+                    <dd>
+                      <Select
+                        className="prop-input w-auto"
+                        listClassName="numbering-list"
+                        aria-label={t("Numbering")}
+                        title={t(
+                          "What passages in this work are cited by, whatever the edition",
+                        )}
+                        disabled={props.readOnly}
+                        value={numbering?.scheme ?? PAGES}
+                        options={numberingOptions()}
+                        onChange={(value) => {
+                          const known =
+                            knownWork(item.authors, props.title)?.scheme ?? PAGES;
+                          props.onChange({
+                            numbering: value === known ? null : value,
+                            // The numbers read were in the other numbering.
+                            numbers: null,
+                          });
+                        }}
+                      />
+                    </dd>
+                    {numbering && (
+                      <TextField
+                        fit
+                        label={t("Cite as")}
+                        value={numbering.cite}
+                        placeholder={t("Its short title, such as Rep.")}
+                        readOnly={props.readOnly}
+                        onCommit={(value) => {
+                          const known = numberingOf({ ...item, citeAs: "" })?.cite;
+                          props.onChange({ "cite-as": value === known ? null : value });
+                        }}
+                        action={
+                          numbering.cite && (
+                            <span className="flex-none px-1 text-muted-foreground">
+                              {citePassage(
+                                {
+                                  numbering: numbering.scheme,
+                                  shorthand: numbering.cite,
+                                },
+                                exampleOf(numbering),
+                              )?.short ?? ""}
+                            </span>
+                          )
+                        }
+                      />
+                    )}
+                    {item.file && printedScheme(item) && (
+                      <>
+                        <dt>{t("Numbers found")}</dt>
+                        <dd>
+                          {item.numbers.length > 0 ? (
+                            <>
+                              <span className="tabular-nums">{numbersFound(item)}</span>
+                              <span className="inline-flex items-center gap-1 px-1 text-tint-foreground">
+                                <Check className="size-3" aria-hidden />
+                                {t("Checked")}
+                              </span>
+                            </>
+                          ) : props.readOnly || !props.onRead ? (
+                            <span className="text-muted-foreground">
+                              {t("Not checked yet")}
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              className={cn(LINK_BUTTON, "-ml-1.5")}
+                              onClick={props.onRead}
+                            >
+                              {t("Read the source to find them")}
+                            </button>
+                          )}
+                        </dd>
+                      </>
+                    )}
+                  </>
+                )}
               {item.recording && (
                 <>
                   <dt>{t("Recording")}</dt>

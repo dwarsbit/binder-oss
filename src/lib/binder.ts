@@ -16,7 +16,7 @@ import { highlightsPathOf, readHighlights } from "./highlights";
  */
 
 /** The newest version of the format this Binder reads and writes. */
-export const FORMAT = 5;
+export const FORMAT = 6;
 /**
  * The version a binder keeps until it gets its first topic: Binder 0.9
  * and older read it, and can't read the highlights of version 2.
@@ -30,6 +30,8 @@ export const PICTURE_TEXT_FORMAT = 3;
 export const INTERVIEWS_FORMAT = 4;
 /** The version that brought people, places and dates: the timeline. */
 export const TIMELINE_FORMAT = 5;
+/** The version that brought passages: the numbers a work is cited by, whatever the edition. */
+export const PASSAGES_FORMAT = 6;
 /** The file that makes a folder a binder and holds its research question. */
 export const BINDER_FILE = "binder.md";
 /** The folder new items are written to. */
@@ -111,6 +113,18 @@ export interface Item {
   recording: string | null;
   /** The `zotero://select/…` link of the item in Zotero. */
   zotero: string;
+  /**
+   * How the work's passages are numbered, whatever the edition: a scheme's id, `pages` for a
+   * work cited by its pages, or empty when not said, for Binder to know by author and title.
+   */
+  numbering: string;
+  /** What citations call the work: `Rep.`; empty when not said. */
+  citeAs: string;
+  /**
+   * The numbers you checked or corrected in the file, as `514a @ 223:0.12`: the number, its
+   * page and how far down the page it is.
+   */
+  numbers: string[];
   tags: string[];
   /** The topics the item is on as a whole. */
   topics: string[];
@@ -159,6 +173,9 @@ const KEYS = [
   "recording",
   "zotero",
   "zotero-version",
+  "numbering",
+  "cite-as",
+  "numbers",
   "tags",
   "topics",
   "people",
@@ -172,6 +189,7 @@ type Key = (typeof KEYS)[number];
 const LIST_KEYS = new Set<Key>([
   "authors",
   "speakers",
+  "numbers",
   "tags",
   "topics",
   "people",
@@ -230,6 +248,9 @@ export function readItem(path: string, source: string): Item {
     file: fileText ? join(parentOf(path), fileText) : null,
     recording: recordingText ? join(parentOf(path), recordingText) : null,
     zotero: text(properties, "zotero"),
+    numbering: text(properties, "numbering").toLowerCase(),
+    citeAs: text(properties, "cite-as"),
+    numbers: list(properties, "numbers"),
     tags: list(properties, "tags"),
     topics: list(properties, "topics"),
     highlightTopics: [],

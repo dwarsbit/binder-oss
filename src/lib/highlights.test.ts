@@ -7,6 +7,7 @@ import {
   isHighlightsPath,
   newHighlightId,
   placeHref,
+  placeText,
   placeOfHref,
   readHighlights,
   retargetFileLinks,
@@ -60,6 +61,39 @@ reviewed: true
 
 - A line of my own
 `);
+  });
+
+  it("keeps the passage in the work's own numbers", () => {
+    const passage: Highlight = {
+      id: "p1",
+      category: "quote",
+      page: 223,
+      ref: "A51/B75",
+      text: "Thoughts without content are empty.",
+      date: "1781",
+      event: "First edition",
+    };
+    const onPage: Highlight = {
+      id: "p2",
+      category: "claim",
+      page: null,
+      ref: "I-II, q. 94, a. 2",
+      text: "Good is to be done.",
+    };
+    const source = writeHighlights("items/A.md", [passage, onPage]);
+    expect(source).toContain(
+      "- **Quote** · p. 223 · ref. A51/B75 · 1781 · First edition · “Thoughts",
+    );
+    expect(source).toContain("- **Claim** · ref. I-II, q. 94, a. 2 · “Good");
+    expect(readHighlights(source).highlights).toEqual([passage, onPage]);
+    expect(placeText(passage, "page")).toBe("A51/B75 · p. 223");
+    expect(placeText(onPage, "page")).toBe("I-II, q. 94, a. 2");
+    // An event called “ref.” of its own is still an event.
+    const event = "- **Event** · p. 1 · 1574 · ref. to Leiden · “Text” ^e1";
+    expect(readHighlights(event).highlights[0]).toMatchObject({
+      date: "1574",
+      event: "ref. to Leiden",
+    });
   });
 
   it("names the file after the item and leaves it out of the items", () => {

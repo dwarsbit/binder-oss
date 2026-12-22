@@ -167,10 +167,14 @@ interface DrawnPage {
   scale: number;
 }
 
-async function drawPage(doc: PdfDocument, n: number): Promise<DrawnPage | null> {
+export async function drawPage(
+  doc: PdfDocument,
+  n: number,
+  dpi = DPI,
+): Promise<DrawnPage | null> {
   const page = await doc.getPage(n);
   const natural = page.getViewport({ scale: 1 });
-  const scale = Math.min(DPI / 72, MAX_SIDE / Math.max(natural.width, natural.height));
+  const scale = Math.min(dpi / 72, MAX_SIDE / Math.max(natural.width, natural.height));
   const viewport = page.getViewport({ scale });
   const canvas = document.createElement("canvas");
   canvas.width = Math.floor(viewport.width);

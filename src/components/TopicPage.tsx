@@ -13,15 +13,9 @@ import { ContextMenu, type MenuAt } from "@scholarkit/editor/components/ContextM
 import { Editor } from "@scholarkit/editor/components/Editor";
 import { Select } from "@scholarkit/editor/components/Select";
 import { cn } from "@scholarkit/editor/lib/cn";
+import { PlaceMark } from "./PlaceMark";
 import { authorsShort, kindLabel, type Item } from "@/lib/binder";
-import {
-  CATEGORIES,
-  hasPlace,
-  placeMark,
-  unitOf,
-  type Category,
-  type Highlight,
-} from "@/lib/highlights";
+import { CATEGORIES, unitOf, type Category, type Highlight } from "@/lib/highlights";
 import type { TopicContents, TopicFile } from "@/lib/topics";
 import { ListName } from "./FilterBar";
 import { KindIcon } from "./KindIcon";
@@ -170,11 +164,7 @@ function TopicCard({
       <div className="flex items-center gap-1 text-2xs text-muted-foreground">
         <span className={cn("category-dot ml-1", `dot-${highlight.category}`)} />
         <span className="px-1 font-medium text-foreground">{category?.label}</span>
-        {hasPlace(highlight.page, unitOf(item.file)) && (
-          <span className="tabular-nums">
-            {placeMark(unitOf(item.file), highlight.page)}
-          </span>
-        )}
+        <PlaceMark highlight={highlight} unit={unitOf(item.file)} />
         {showSource && (
           <span className="min-w-0 truncate">
             ·{" "}

@@ -19,8 +19,7 @@ import { exportReferences } from "./export";
 import {
   CATEGORIES,
   highlightsPathOf,
-  hasPlace,
-  placeMark,
+  placeText,
   readHighlights,
   unitOf,
   writeHighlights,
@@ -397,7 +396,7 @@ export function topicMarkdown(
           ? highlights
               .map(
                 (h) =>
-                  `- **${categoryName(h)}**${hasPlace(h.page, unitOf(item.file)) ? ` · ${placeMark(unitOf(item.file), h.page)}` : ""} · “${h.text}”`,
+                  `- **${categoryName(h)}**${placeText(h, unitOf(item.file)) ? ` · ${placeText(h, unitOf(item.file))}` : ""} · “${h.text}”`,
               )
               .join("\n")
           : words.noHighlights,

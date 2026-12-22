@@ -286,11 +286,25 @@ export function binderKit(host: BinderHost, numbers: Numbering): Toolkit<BinderC
   };
   const unitOf = (item: Item) =>
     item.file && /\.epub$/i.test(item.file) ? "chapter" : "page";
-  /** Where a highlight is: "page 4", "chapter 3", or "t. 03:44" in an interview's transcript. */
-  const highlightPlace = (item: Item, n: number) =>
-    item.file && isTranscriptPath(item.file)
-      ? placeMark("time", n)
-      : `${unitOf(item)} ${n}`;
+  /**
+   * Where a highlight is, after a comma: "page 4", "chapter 3", "t. 03:44" in an interview's
+   * transcript, and before it the passage in the work's own numbers, such as 514a.
+   */
+  const highlightPlace = (
+    item: Item,
+    { page, ref }: { page: number | null; ref?: string },
+  ) =>
+    [
+      ref,
+      page === null
+        ? ""
+        : item.file && isTranscriptPath(item.file)
+          ? placeMark("time", page)
+          : `${unitOf(item)} ${page}`,
+    ]
+      .filter(Boolean)
+      .map((place) => `, ${place}`)
+      .join("");
 
   /** The item at a path the model gave, when the assistant may look at it. */
   const itemAt = (args: ToolArgs): Item => {
@@ -399,7 +413,7 @@ export function binderKit(host: BinderHost, numbers: Numbering): Toolkit<BinderC
           .highlights(item.path)
           .map(
             (h) =>
-              `- [${h.id}] (${h.category}${h.page !== null ? `, ${highlightPlace(item, h.page)}` : ""}) ${h.text}${h.topics?.length ? ` {topics: ${h.topics.join(", ")}}` : ""}`,
+              `- [${h.id}] (${h.category}${highlightPlace(item, h)}) ${h.text}${h.topics?.length ? ` {topics: ${h.topics.join(", ")}}` : ""}`,
           );
         const notes = item.markdown.trim();
         let out = `${properties.join("\n")}\n\nNotes:\n${notes || "(none)"}`;
@@ -866,6 +880,7 @@ export function binderKit(host: BinderHost, numbers: Numbering): Toolkit<BinderC
             title: string;
             quote: string;
             page: number | null;
+            ref?: string;
             id: string | null;
             people: string[];
             places: string[];
@@ -889,6 +904,7 @@ export function binderKit(host: BinderHost, numbers: Numbering): Toolkit<BinderC
                 title: h.event ?? "",
                 quote: h.text,
                 page: h.page,
+                ref: h.ref,
                 id: h.id,
                 people: h.people ?? [],
                 places: h.places ?? [],
@@ -905,7 +921,7 @@ export function binderKit(host: BinderHost, numbers: Numbering): Toolkit<BinderC
             const line = [
               entry.edtf,
               entry.title || "(no title)",
-              `${item.path}${entry.id ? `#${entry.id}` : ""} "${item.title}"${entry.page !== null ? `, ${highlightPlace(item, entry.page)}` : ""}`,
+              `${item.path}${entry.id ? `#${entry.id}` : ""} "${item.title}"${highlightPlace(item, entry)}`,
               entry.people.length ? `people: ${entry.people.join(", ")}` : "",
               entry.places.length ? `places: ${entry.places.join(", ")}` : "",
               entry.topics.length ? `topics: ${entry.topics.join(", ")}` : "",
@@ -980,7 +996,7 @@ export function binderKit(host: BinderHost, numbers: Numbering): Toolkit<BinderC
           const head = `${item.path} | "${item.title}"${whole ? " | names them as a whole" : ""}`;
           const lines = marks.map(
             (h) =>
-              `  - [${h.id}] (${h.date ? `${h.date}${h.event ? `, ${h.event}` : ""}` : h.category}${h.page !== null ? `, ${highlightPlace(item, h.page)}` : ""}) ${h.text}`,
+              `  - [${h.id}] (${h.date ? `${h.date}${h.event ? `, ${h.event}` : ""}` : h.category}${highlightPlace(item, h)}) ${h.text}`,
           );
           sources.push([head, ...lines].join("\n"));
         }
@@ -1173,8 +1189,7 @@ export function binderKit(host: BinderHost, numbers: Numbering): Toolkit<BinderC
           if (!marks.length && !whole) continue;
           const head = `${item.path} | "${item.title}" | ${[authorsShort(item.authors), item.year].filter(Boolean).join(" ")}${whole ? " | on the topic as a whole" : ""}`;
           const lines = marks.map(
-            (h) =>
-              `  - [${h.id}] (${h.category}${h.page !== null ? `, ${highlightPlace(item, h.page)}` : ""}) ${h.text}`,
+            (h) => `  - [${h.id}] (${h.category}${highlightPlace(item, h)}) ${h.text}`,
           );
           sources.push(
             [head, ...(lines.length ? lines : ["  (no highlights on it yet)"])].join(

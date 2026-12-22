@@ -12,13 +12,7 @@ import {
   type Status,
 } from "@/lib/binder";
 import { citationOf, copyCitation } from "@/lib/export";
-import {
-  categoryLabel,
-  hasPlace,
-  placeMark,
-  unitOf,
-  type Highlight,
-} from "@/lib/highlights";
+import { categoryLabel, placeText, unitOf, type Highlight } from "@/lib/highlights";
 import { fullByline, highlightsOf } from "@/lib/phone";
 
 /** The statuses the item page switches between; Set aside is in its menu. */
@@ -188,8 +182,8 @@ export function PhoneItem({
                     onClick={() => setChosen(highlight)}
                   >
                     <span>{highlight.text}</span>
-                    {hasPlace(highlight.page, unit) && (
-                      <small>{placeMark(unit, highlight.page)}</small>
+                    {placeText(highlight, unit) && (
+                      <small>{placeText(highlight, unit)}</small>
                     )}
                   </button>
                 </li>

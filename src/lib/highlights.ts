@@ -37,6 +37,11 @@ export interface Highlight {
    * its turn starts, in seconds from 0; null on a web page.
    */
   page: number | null;
+  /**
+   * The passage in the work's own numbers, whatever the edition: `514a`, `1103a14–18`. Absent
+   * when the work has none or they aren't known.
+   */
+  ref?: string;
   /** The highlighted text, on one line. */
   text: string;
   /** The topics it is on, by name; absent or empty when none. */
@@ -60,7 +65,7 @@ export const itemPathOfHighlights = (path: string) =>
   path.replace(/\.highlights\.md$/i, ".md");
 
 const LINE =
-  /^[-*] \*\*([A-Za-z]+)\*\*(?: · (?:(?:p|ch)\. (\d+)|t\. (\d{1,2}:\d{2}(?::\d{2})?)))?(?: · ((?:-?\d{4}|\.\.)[\dX?~%./-]*))?(?: · ([^“·\s][^“·]*?))? · “(.*)”(?: · ((?:\[\[[^\]]+\]\][ \t]*)+))? \^([A-Za-z0-9]+)\s*$/;
+  /^[-*] \*\*([A-Za-z]+)\*\*(?: · (?:(?:p|ch)\. (\d+)|t\. (\d{1,2}:\d{2}(?::\d{2})?)))?(?: · ref\. ([^·“”]+?))?(?: · ((?:-?\d{4}|\.\.)[\dX?~%./-]*))?(?: · ([^“·\s][^“·]*?))? · “(.*)”(?: · ((?:\[\[[^\]]+\]\][ \t]*)+))? \^([A-Za-z0-9]+)\s*$/;
 
 /** The folders of people and places, as links name them: `[[people/Louis de Boisot]]`. */
 export const PEOPLE = "people";
@@ -97,6 +102,11 @@ export const unitOf = (file: string | null | undefined): Unit =>
 /** A place as the files and quotes write it, in English: “p. 4”, “ch. 3”, “t. 03:44”. */
 export const placeMark = (unit: Unit, n: number) =>
   unit === "time" ? `t. ${formatTime(n)}` : `${unit === "chapter" ? "ch." : "p."} ${n}`;
+/** Where a highlight is, as the interface shows it: “514a · p. 223”, “514a” on a web page. */
+export const placeText = (h: Pick<Highlight, "page" | "ref">, unit: Unit) =>
+  [h.ref, hasPlace(h.page, unit) ? placeMark(unit, h.page) : ""]
+    .filter(Boolean)
+    .join(" · ");
 /** A place's key in a link: `page`, `chapter`, or `t` in a transcript. */
 const placeKey = (unit: Unit) => (unit === "time" ? "t" : unit);
 
@@ -123,17 +133,18 @@ export function readHighlightLines(markdown: string): {
     const found = LINE.exec(line);
     const category = found?.[1].toLowerCase() as Category | undefined;
     if (found && category && CATEGORIES.some((entry) => entry.id === category)) {
-      const { topics, people, places } = namesOfLinks(found[7]);
+      const { topics, people, places } = namesOfLinks(found[8]);
       highlights.push({
-        id: found[8],
+        id: found[9],
         category,
         page: found[2] ? Number(found[2]) : found[3] ? parseTime(found[3]) : null,
-        text: found[6],
+        text: found[7],
         ...(topics.length ? { topics } : {}),
         ...(people.length ? { people } : {}),
         ...(places.length ? { places } : {}),
-        ...(found[4] ? { date: found[4] } : {}),
-        ...(found[5] ? { event: found[5].trim() } : {}),
+        ...(found[4] ? { ref: found[4].trim() } : {}),
+        ...(found[5] ? { date: found[5] } : {}),
+        ...(found[6] ? { event: found[6].trim() } : {}),
       });
     } else if (line.trim()) {
       other.push(line);
@@ -149,6 +160,9 @@ export const hasPlace = (n: number | null | undefined, unit: Unit): n is number 
 /** An event's title as a line can hold it: one line, without `·` or `“`. */
 export const eventTitle = (text: string) => oneLine(text.replace(/[·“”]/g, " "));
 
+/** A passage as a line can hold it: one line, without `·` or `“`. */
+const refText = (text: string) => oneLine(text.replace(/[·“”]/g, " "));
+
 /** A highlight as a line of its file. */
 export function highlightLine(h: Highlight, unit: Unit = "page"): string {
   const links = [
@@ -159,6 +173,8 @@ export function highlightLine(h: Highlight, unit: Unit = "page"): string {
   const date = h.date?.trim();
   const event = date && h.event ? eventTitle(h.event) : "";
   return `- **${fileLabel(h.category)}**${hasPlace(h.page, unit) ? ` · ${placeMark(unit, h.page)}` : ""}${
+    h.ref && refText(h.ref) ? ` · ref. ${refText(h.ref)}` : ""
+  }${
     date ? ` · ${date}` : ""
   }${event ? ` · ${event}` : ""} · “${oneLine(h.text)}”${links.length ? ` · ${links.join(" ")}` : ""} ^${h.id}`;
 }
