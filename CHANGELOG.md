@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.28.0 (unreleased)
+## 0.28.0 (2026-12-22)
 
 - **Research question**: it now stands on one line under the binder's name, or **Add research question** when there is none yet. Click it to write more down in one place: the question, a description, the sub-questions and the keywords. The assistant reads all of them when it answers and when it reads a source for you, and people you share the binder with can open them too.
 - **Find a paper**: your binder's keywords show as searches you can click.
