@@ -2,6 +2,7 @@
 
 ## 0.27.0 (unreleased)
 
+- **Reader**: the citation check in Cursive and Polemic opens a source at the passage it compared your sentence with. The passage is marked, and a line above the source says which app asked.
 - **Concepts**: follow a term through your sources. **Track a term…** under **Concepts** takes the term with its spellings, endings and translations, such as virtue, vertue, aretē and virtù, and the phrases to leave out, such as “by virtue of”. Binder counts each form as you type and shows words in your sources that are spelled almost the same. A concept's page shows every use as its sentence, in the order the sources were written, with a chart of the uses per decade or century and room for your notes. Click a use to open it in its source.
 - **Concepts**: write the senses a term has, up to eight, and give each use its sense. The chart then shows the senses per decade or century, **By sense** lists the uses of each sense, and **Words it appears with** shows which words stand in a sentence with the term in the early, middle and late sources.
 - **Concepts**: **Export as Markdown…** and **Export as CSV…** in a concept's menu save its senses and every use with its source, page, date and sense.

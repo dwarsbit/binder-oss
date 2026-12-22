@@ -1442,6 +1442,8 @@ export interface ReaderProps {
   /** An interview's recording: where to play it from, above the transcript. */
   recording?: string | null;
   highlights: Highlight[];
+  /** A line under the bar that says where the reader was opened from. */
+  notice?: React.ReactNode;
   /** Highlights the assistant proposes, to keep or dismiss. */
   proposed: Highlight[];
   onKeepProposed: (ids: string[] | "all") => void;
@@ -1969,6 +1971,7 @@ export function Reader(props: ReaderProps) {
         </div>
         {props.actions}
       </div>
+      {props.notice}
       <div className="reader-body">
         <div
           ref={scroller}

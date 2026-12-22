@@ -1,5 +1,6 @@
 import type { TeamAi } from "@scholarkit/assistant";
 import {
+  BookOpenCheck,
   Eye,
   LayoutGrid,
   List,
@@ -8,6 +9,7 @@ import {
   Sparkles,
   Tag,
   Upload,
+  X,
 } from "lucide-react";
 import { EmptyState } from "@scholarkit/editor/components/EmptyState";
 import {
@@ -244,6 +246,7 @@ import {
   placeHighlights,
   placeHref,
   placeOfHref,
+  type AddressPlace,
   readHighlights,
   retargetFileLinks,
   unitOf,
@@ -591,6 +594,7 @@ export default function App({
   homeHref,
   onPlans,
   openItem,
+  openAt,
   openRef,
   mover,
   onOpenPage,
@@ -627,6 +631,8 @@ export default function App({
   onPlans?: () => void;
   /** The item to show once the binder is open, by its path: a citation's "Open in Binder". */
   openItem?: string;
+  /** The passage of that item's source to show, when a citation check asked for one. */
+  openAt?: AddressPlace | null;
   /** The passage of it a citation names, `514a`: its source opens there. */
   openRef?: string;
   /** Moves items to the account's other binders, where this binder is in the account. */
@@ -1875,6 +1881,9 @@ export default function App({
     if (path !== selected) open(path);
   };
 
+  /** The app whose citation check opened the passage shown, until its line is closed. */
+  const [checkedFrom, setCheckedFrom] = useState<string | null>(null);
+
   /** Opens an item's source in the reader, at a page, a highlight or a text to find. */
   const readSource = (
     path: string,
@@ -1901,7 +1910,8 @@ export default function App({
     if (!(openItem in project.pages)) return;
     showItem(openItem);
     const asked = itemsOf(project).find((entry) => entry.path === openItem);
-    if (openRef && asked?.file && isReadable(asked.file))
+    if (!asked?.file || !isReadable(asked.file)) return;
+    if (openRef)
       readSource(openItem, {
         page: null,
         highlight: null,
@@ -1909,6 +1919,16 @@ export default function App({
         passage: null,
         ref: openRef,
       });
+    else if (openAt) {
+      // A citation check in another app asked for the passage it went by.
+      readSource(openItem, {
+        page: openAt.page,
+        highlight: null,
+        find: null,
+        passage: openAt.text,
+      });
+      setCheckedFrom(openAt.from);
+    }
     // showItem reads the view as it is now: run once, when the binder is first there.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project, openItem]);
@@ -4354,6 +4374,27 @@ export default function App({
           .run();
       }}
       target={reading.target}
+      notice={
+        checkedFrom && reading.target.passage ? (
+          <div className="reader-notice" role="status">
+            <BookOpenCheck className="size-4 flex-none" />
+            <span className="min-w-0 flex-1">
+              {t(
+                "From the citation check in {app}. The marked passage is the one the check went by. Read around it before you change your text.",
+                { app: checkedFrom },
+              )}
+            </span>
+            <button
+              type="button"
+              className="grid size-6 flex-none place-items-center rounded-md hover:bg-muted hover:text-foreground"
+              aria-label={t("Close")}
+              onClick={() => setCheckedFrom(null)}
+            >
+              <X className="size-3.5" />
+            </button>
+          </div>
+        ) : null
+      }
       actions={askButton}
       readOnly={Boolean(readOnly)}
       onAsk={(selected) => {

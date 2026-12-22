@@ -816,6 +816,21 @@ textarea.page-title {
   font-size: 12px;
   color: var(--muted-foreground);
 }
+.reader-notice {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in oklab, var(--primary) 7%, transparent);
+  padding: 6px 12px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--foreground);
+}
+.reader-notice > svg {
+  color: var(--primary);
+}
 .reader-find {
   display: flex;
   width: min(300px, 34%);

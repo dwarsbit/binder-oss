@@ -7,6 +7,7 @@ import {
   isHighlightsPath,
   newHighlightId,
   placeHref,
+  placeInAddress,
   placeText,
   placeOfHref,
   readHighlights,
@@ -332,5 +333,23 @@ describe("highlights in a new file", () => {
     );
     expect([...missing]).toEqual(["b"]);
     expect(missingHighlights([mark("a", 1, "Reading on paper.")], [""]).size).toBe(0);
+  });
+});
+
+describe("a passage in a binder's address", () => {
+  it("reads the page, the words and the app a citation check names", () => {
+    expect(
+      placeInAddress(
+        "?item=items%2FOn+Liberty.md&page=6&text=even+opinions&from=cursive",
+      ),
+    ).toEqual({ page: 6, text: "even opinions", from: "Cursive" });
+    expect(
+      placeInAddress("?item=items%2FOn+Liberty.md&chapter=3&text=even+opinions&from=x"),
+    ).toEqual({ page: 3, text: "even opinions", from: "Scholarkit" });
+  });
+
+  it("names no passage without an item or its words", () => {
+    expect(placeInAddress("?item=items%2FOn+Liberty.md")).toBeNull();
+    expect(placeInAddress("?text=even+opinions")).toBeNull();
   });
 });

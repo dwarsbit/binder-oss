@@ -17,6 +17,7 @@ import {
   StartPage,
 } from "@scholarkit/editor/components/StartPage";
 import { BINDER_FILE, writeBinderInfo } from "@/lib/binder";
+import { placeInAddress } from "@/lib/highlights";
 import {
   BinderServer,
   browserTransport,
@@ -276,11 +277,13 @@ function OpenBinder({ id, account }: { id: string; account: Account }) {
       openRef: asked.get("ref") ?? undefined,
     };
   });
+  // A citation check names the passage too: &page=<n> or &chapter=<n>, &text=<its words>, &from=<app>.
+  const [openAt] = useState(() => placeInAddress(window.location.search));
   useEffect(() => {
     if (!openItem) return;
     const address = new URL(window.location.href);
-    address.searchParams.delete("item");
-    address.searchParams.delete("ref");
+    for (const name of ["item", "ref", "page", "chapter", "text", "from"])
+      address.searchParams.delete(name);
     window.history.replaceState(
       null,
       "",
@@ -316,6 +319,7 @@ function OpenBinder({ id, account }: { id: string; account: Account }) {
         status={status}
         openItem={openItem}
         openRef={openRef}
+        openAt={openAt}
         mover={mover}
         onOpenPage={(page) => window.open(pageAddress(page), "_blank", "noopener")}
         onSwitchBinder={() => go(ADDRESS.list)}

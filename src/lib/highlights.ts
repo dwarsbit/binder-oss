@@ -385,3 +385,34 @@ export function placeHighlights(
   });
   return { highlights: placed, moved, missing };
 }
+
+/** The passage a citation check asks Binder to show, and the app that asked. */
+export interface AddressPlace {
+  /** The page of a PDF or the chapter of an EPUB. */
+  page: number | null;
+  text: string;
+  /** The app's name, as people read it. */
+  from: string;
+}
+
+const CHECKING_APPS: Record<string, string> = {
+  cursive: "Cursive",
+  polemic: "Polemic",
+};
+
+/**
+ * The passage named in a binder's address by a citation check in another app:
+ * `?item=<path>&page=<n>&text=<its words>&from=<app>`, with `chapter` in
+ * place of `page` in an EPUB. Null when the address names no passage.
+ */
+export function placeInAddress(search: string): AddressPlace | null {
+  const params = new URLSearchParams(search);
+  const text = params.get("text")?.trim();
+  if (!params.get("item") || !text) return null;
+  const page = Number(params.get("page") ?? params.get("chapter"));
+  return {
+    page: Number.isInteger(page) && page > 0 ? page : null,
+    text,
+    from: CHECKING_APPS[params.get("from") ?? ""] ?? "Scholarkit",
+  };
+}

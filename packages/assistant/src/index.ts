@@ -104,3 +104,57 @@ export type {
   ToolSpec,
   TurnOptions,
 } from "./types";
+export {
+  CitationPanel,
+  VerdictPill,
+  type CitationMark,
+  type CitationModel,
+  type CitationPanelProps,
+  type Rewording,
+} from "./citations/CitationPanel";
+export {
+  citedIn,
+  countCited,
+  familyName,
+  kindOf,
+  workLabel,
+  type CitedWork,
+} from "./citations/cited";
+export { citationsInMarkdown } from "./citations/markdown";
+export {
+  quoteVerdict,
+  runCheck,
+  type Judgement,
+  type RunOptions,
+} from "./citations/run";
+export { readKept, writeKept, type KeptCheck } from "./citations/store";
+export {
+  evidenceIn,
+  judgeWith,
+  readVerdict,
+  suggestWith,
+  verdictMessages,
+} from "./citations/verdict";
+export {
+  CITED,
+  claimsOf,
+  pageOf,
+  quotesIn,
+  sentencesOf,
+  withoutCited,
+} from "./citations/text";
+export {
+  groupOf,
+  type CantReason,
+  type CheckAnswer,
+  type CheckedQuote,
+  type CheckedSource,
+  type CheckRequest,
+  type CheckResponse,
+  type Cited,
+  type CitationResult,
+  type CitedSource,
+  type FoundCitation,
+  type Passage as CitationPassage,
+  type Verdict,
+} from "./citations/types";
