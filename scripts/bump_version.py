@@ -2,9 +2,9 @@
 
 Usage: python scripts/bump_version.py X.Y.Z
 
-Updates package.json, src-tauri/tauri.conf.json, src-tauri/Cargo.toml
-and src-tauri/Cargo.lock, and dates the "## X.Y.Z (unreleased)" heading
-in CHANGELOG.md (which must exist).
+Updates package.json, src-tauri/tauri.conf.json, src-tauri/Cargo.toml,
+src-tauri/Cargo.lock and the iPhone project, and dates the
+"## X.Y.Z (unreleased)" heading in CHANGELOG.md (which must exist).
 """
 
 import datetime
@@ -49,6 +49,20 @@ def main(version):
         "src-tauri/Cargo.lock",
         r'^(name = "binder"\nversion = )".*"$',
         rf'\g<1>"{version}"',
+    )
+    # Tauri sets the iPhone app's version while it builds, but not its extension's, and Apple
+    # wants the two to match.
+    replace(
+        "src-tauri/ios/Share/Info.plist",
+        r"(<key>CFBundle(?:ShortVersionString|Version)</key>\n\t<string>)[^<]*",
+        rf"\g<1>{version}",
+        count=2,
+    )
+    replace(
+        "src-tauri/gen/apple/project.yml",
+        r'^( +CFBundle(?:ShortVersionString|Version): )"?[\d.]+"?$',
+        rf'\g<1>"{version}"',
+        count=4,
     )
     print(f"Version set to {version}")
 
