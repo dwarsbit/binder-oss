@@ -1,5 +1,6 @@
 import {
   FileText,
+  Landmark,
   Library,
   Link2,
   Loader2,
@@ -40,9 +41,10 @@ import {
   type Turn,
 } from "@/lib/transcript";
 import { t, tn } from "@scholarkit/i18n";
+import { SourceTab, type SourceTabProps } from "./SourceTab";
 import { ZoteroPanel } from "./ZoteroPanel";
 
-export type AddTab = "reference" | "find" | "zotero" | "interview" | "note";
+export type AddTab = "reference" | "find" | "source" | "zotero" | "interview" | "note";
 
 /** An interview to add: its name, when it took place, and its transcript's turns. */
 export interface NewInterview {
@@ -64,6 +66,7 @@ export function lastAddTab(): AddTab {
     if (
       tab === "reference" ||
       tab === "find" ||
+      tab === "source" ||
       tab === "zotero" ||
       tab === "interview" ||
       tab === "note"
@@ -113,8 +116,9 @@ function readReference(text: string, freePdfs: boolean) {
 }
 
 /**
- * Adds to the binder, in five tabs: a reference by its link, DOI, ISBN,
+ * Adds to the binder, in six tabs: a reference by its link, DOI, ISBN,
  * arXiv or PubMed ID, or a file; a paper found by its title or authors;
+ * an old book, newspaper, letter or picture from an open collection;
  * works from Zotero; an interview from its transcript; a thought or a note.
  */
 export function AddDialog({
@@ -126,6 +130,10 @@ export function AddDialog({
   searchPapers,
   paperSearchAccess,
   onAddPaper,
+  sources,
+  onAddSource,
+  sourceInBinder,
+  onOpenLink,
   zoteroInBinder,
   onAddFromZotero,
   onAddInterview,
@@ -148,6 +156,11 @@ export function AddDialog({
   paperSearchAccess?: () => Promise<unknown>;
   /** Adds a paper a search found. Rejects with why not. */
   onAddPaper: (paper: FoundPaper) => Promise<void>;
+  /** The open collections, through the account; absent without one. */
+  sources?: SourceTabProps["sources"];
+  onAddSource: SourceTabProps["onAdd"];
+  sourceInBinder: SourceTabProps["inBinder"];
+  onOpenLink: SourceTabProps["onOpenLink"];
   zoteroInBinder: (library: string, key: string) => boolean;
   onAddFromZotero: (
     library: ZoteroLibrary,
@@ -172,6 +185,11 @@ export function AddDialog({
   const tabs: Array<[AddTab, string, ReactNode]> = [
     ["reference", t("Reference"), <Link2 key="r" className="size-3.5" aria-hidden />],
     ["find", t("Find a paper"), <Search key="f" className="size-3.5" aria-hidden />],
+    [
+      "source",
+      t("Find a source"),
+      <Landmark key="s" className="size-3.5" aria-hidden />,
+    ],
     ["zotero", t("Zotero"), <Library key="z" className="size-3.5" aria-hidden />],
     ["interview", t("Interview"), <Mic key="i" className="size-3.5" aria-hidden />],
     ["note", t("Note"), <PenLine key="n" className="size-3.5" aria-hidden />],
@@ -179,11 +197,11 @@ export function AddDialog({
 
   return (
     <Dialog title={t("Add to binder")} onClose={onClose}>
-      <div className="dialog-wider">
+      <div className={tab === "source" ? "dialog-source" : "dialog-wider"}>
         <div
           role="tablist"
           aria-label={t("What to add")}
-          className="mt-3 flex rounded-md bg-muted p-0.5"
+          className="mt-3 flex overflow-x-auto rounded-md bg-muted p-0.5 max-md:[&_svg]:hidden"
         >
           {tabs.map(([id, label, icon]) => (
             <button
@@ -193,7 +211,7 @@ export function AddDialog({
               aria-selected={tab === id}
               onClick={() => choose(id)}
               className={cn(
-                "flex h-7 flex-1 items-center justify-center gap-1.5 rounded-[5px] text-[13px]",
+                "flex h-7 flex-auto items-center justify-center gap-1.5 rounded-[5px] px-1.5 text-[13px] whitespace-nowrap",
                 tab === id
                   ? "bg-background font-medium text-foreground shadow-sm"
                   : "text-muted-foreground hover:text-foreground",
@@ -221,6 +239,14 @@ export function AddDialog({
               onSettings={() => onSettings("paper-search")}
               onPlans={onPlans}
               onClose={onClose}
+            />
+          )}
+          {tab === "source" && (
+            <SourceTab
+              sources={sources}
+              onAdd={onAddSource}
+              inBinder={sourceInBinder}
+              onOpenLink={onOpenLink}
             />
           )}
           {tab === "zotero" && (

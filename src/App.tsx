@@ -222,6 +222,8 @@ import {
   viewTitle,
   type View,
 } from "@/lib/items";
+import { isOpenRights, itemOfSource, rightsOf, sourceIdOf } from "@/lib/sources";
+import type { SourceDetails } from "@scholarkit/contracts";
 import { sameDoi } from "@/lib/doi";
 import { pdfDois } from "@/lib/pdf";
 import {
@@ -756,6 +758,8 @@ export default function App({
   const [keeping, setKeeping] = useState(false);
   // Items Binder is looking for a free PDF for, and the DOIs it found none for.
   const [findingPdf, setFindingPdf] = useState<ReadonlySet<string>>(new Set());
+  /** The items a scan from an open collection is coming in for. */
+  const [gettingScan, setGettingScan] = useState<ReadonlySet<string>>(new Set());
   const [noFreePdf, setNoFreePdf] = useState<ReadonlySet<string>>(new Set());
   // The open item's title and path as links last knew them.
   const linked = useRef<{ path: string; title: string } | null>(null);
@@ -1615,6 +1619,90 @@ export default function App({
     const path = await addItem(itemOfReference(foundWork(work, [])));
     if (path && paper.doi) void findFreePdf(path, paper.doi, { quiet: true });
     if (show) showAdded(path);
+  };
+
+  /** The item with this address, if the binder has it. */
+  const itemAt = (url: string) => items.find((entry) => entry.url === url);
+
+  /**
+   * Adds a source from an open collection. The item is there at once; its scan, which can take
+   * a while, comes next to it as `scan` settles.
+   */
+  const addSource = async (source: SourceDetails, withScan: boolean) => {
+    const there = itemAt(source.url);
+    if (there)
+      throw new Error(
+        t("This source is in the binder already: “{title}”.", { title: there.title }),
+      );
+    // A date of its own puts the source on the timeline.
+    if (source.dated) markFormat(TIMELINE_FORMAT);
+    const path = await addItem(itemOfSource(source));
+    return { scan: path && withScan ? saveScan(path, source) : null };
+  };
+
+  /** Saves the scan of a source as its item's file. */
+  const saveScan = async (path: string, source: SourceDetails) => {
+    const scan = source.scan;
+    const current = fresh.current;
+    if (!scan || !store.sources || !current) return;
+    const target = ownFilePath(current, path, scan.extension, null);
+    if (!target)
+      throw new Error(
+        t("Another file is named “{name}” already.", {
+          name: baseName(path.replace(/\.md$/i, scan.extension)),
+        }),
+      );
+    const toggle = (on: boolean) =>
+      setGettingScan((paths) => {
+        const next = new Set(paths);
+        if (on) next.add(path);
+        else next.delete(path);
+        return next;
+      });
+    toggle(true);
+    try {
+      await store.sources.save(scan.path, target);
+      // The item may have been renamed or deleted while the scan came in.
+      const now = pathNow(path);
+      const text = fresh.current?.pages[now];
+      if (text === undefined || readItem(now, text).file) {
+        await store.remove(target);
+        return;
+      }
+      const file = ownFilePath(fresh.current!, now, scan.extension, null) ?? target;
+      if (file !== target) await store.rename(target, file);
+      attachFile(now, file);
+    } catch (error) {
+      throw new Error(
+        t("The scan wasn’t saved. {error}", { error: messageOf(error) }),
+        {
+          cause: error,
+        },
+      );
+    } finally {
+      toggle(false);
+    }
+  };
+
+  /** Gets the scan of a source that was added without it. */
+  const findScan = async (entry: Item) => {
+    const id = sourceIdOf(entry.url);
+    if (!id || !store.sources) return;
+    setGettingScan((paths) => new Set(paths).add(entry.path));
+    try {
+      const source = await store.sources.details(id);
+      if (!source?.scan) throw new Error(t("The collection has no scan to add."));
+      await saveScan(entry.path, source);
+      setProblem(null);
+    } catch (error) {
+      setProblem(messageOf(error));
+    } finally {
+      setGettingScan((paths) => {
+        const next = new Set(paths);
+        next.delete(entry.path);
+        return next;
+      });
+    }
   };
 
   /**
@@ -4220,6 +4308,7 @@ export default function App({
           store.fetchWeb &&
           item.url &&
           !item.file &&
+          !sourceIdOf(item.url) &&
           /^https?:\/\//i.test(item.url)
             ? () => void keepWebPage(item)
             : undefined
@@ -4231,6 +4320,16 @@ export default function App({
             : undefined
         }
         findingPdf={findingPdf.has(item.path)}
+        onFindScan={
+          !readOnly &&
+          store.sources &&
+          !item.file &&
+          sourceIdOf(item.url) &&
+          isOpenRights(rightsOf(item.rights))
+            ? () => void findScan(item)
+            : undefined
+        }
+        gettingScan={gettingScan.has(item.path)}
         noFreePdf={Boolean(itemDoi && noFreePdf.has(itemDoi.toLowerCase()))}
         onChooseFile={
           !readOnly && takesFile(item.kind) ? () => void chooseFile(item) : undefined
@@ -5331,6 +5430,10 @@ export default function App({
           searchPapers={store.searchPapers}
           paperSearchAccess={store.paperSearchAccess}
           onAddPaper={addPaper}
+          sources={store.sources}
+          onAddSource={addSource}
+          sourceInBinder={(url) => itemAt(url) !== undefined}
+          onOpenLink={openExternal}
           zoteroInBinder={inBinder}
           onAddFromZotero={addFromZotero}
           onAddInterview={addInterview}

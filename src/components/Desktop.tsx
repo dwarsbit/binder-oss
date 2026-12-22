@@ -177,11 +177,20 @@ async function openSession(
   // Free PDFs, paper search and the assistant on our model go through the account's server,
   // whether the binder syncs or not.
   if (signedIn) {
+    // Pictures and scans of sources come from the server by their own signed addresses.
+    const address = await invoke<string>("account_server").catch(() => "");
+    const onServer = (path: string) => `${address.replace(/\/$/, "")}${path}`;
     session.appStore = {
       ...store,
       openAccessPdfs: (doi) => server.openAccessPdfs(doi),
       findPlaces: (name) => server.findPlaces(name),
       searchPapers: (q) => server.searchPapers(q),
+      sources: {
+        search: (query) => server.searchSources(query),
+        details: (source) => server.sourceDetails(source),
+        image: onServer,
+        save: async (scan, path) => store.download?.(onServer(scan), path),
+      },
       related: (query) => server.related(query),
       suggestions: (request) => server.suggestions(request),
       paperSearchAccess: () => server.paperSearchAccess(),

@@ -7,6 +7,10 @@ import type {
   PlaceLookupResponse,
   RelatedQuery,
   RelatedResponse,
+  SourceDetails,
+  SourceDetailsResponse,
+  SourceSearchQuery,
+  SourceSearchResponse,
   SuggestionsRequest,
   SuggestionsResponse,
 } from "@scholarkit/contracts";
@@ -46,6 +50,9 @@ export interface WebFile {
   contentType: string;
   bytes: ArrayBuffer;
 }
+
+/** A search for sources, without the filters that aren't set. */
+export type SourceQuery = Pick<SourceSearchQuery, "q"> & Partial<SourceSearchQuery>;
 
 /** A media type without its parameters: "text/html; charset=utf-8" is "text/html". */
 const mediaTypeOf = (header: string) => header.split(";")[0].trim().toLowerCase();
@@ -239,6 +246,65 @@ export class BinderServer extends AccountServer {
     return this.call<SuggestionsResponse>("POST", "/api/lookup/suggestions", {
       json: request,
     });
+  }
+
+  /** Sources in open collections (GET /api/lookup/sources), on every plan. */
+  searchSources(query: SourceQuery): Promise<SourceSearchResponse> {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(query))
+      if (value !== undefined && value !== "") params.set(key, String(value));
+    return this.sourceCall(`/api/lookup/sources?${params.toString()}`);
+  }
+
+  /** One source, with its scan when it may be added; null when there is none any more. */
+  async sourceDetails(id: string): Promise<SourceDetails | null> {
+    try {
+      const answer = await this.sourceCall<SourceDetailsResponse>(
+        `/api/lookup/source?id=${encodeURIComponent(id)}`,
+      );
+      return answer.source;
+    } catch (error) {
+      if (error instanceof ServerError && error.status === 404) return null;
+      throw error;
+    }
+  }
+
+  private async sourceCall<T>(path: string): Promise<T> {
+    try {
+      return await this.call<T>("GET", path);
+    } catch (error) {
+      if (!(error instanceof ServerError)) throw error;
+      const message = {
+        401: t("Sign in to your Scholarkit account to search for sources."),
+        429: t("Too many searches at once. Wait a moment."),
+        502: t("The collections didn't answer. Try again later."),
+      }[error.status];
+      throw message ? new ServerError(error.status, error.code, message) : error;
+    }
+  }
+
+  /** The bytes of a scan, from the address its details gave. Same origin only. */
+  async sourceScan(path: string): Promise<Blob> {
+    let response: Response;
+    try {
+      response = await fetch(path, { credentials: "same-origin" });
+      if (response.ok) return await response.blob();
+    } catch {
+      throw new ServerError(
+        0,
+        "offline",
+        t("The server can't be reached. Check your connection."),
+      );
+    }
+    const error = (await response.json().catch(() => null)) as {
+      error?: string;
+      message?: string;
+    } | null;
+    throw new ServerError(
+      response.status,
+      error?.error ?? "error",
+      error?.message || t("The server answered {status}.", { status: response.status }),
+    );
   }
 
   /** Fetches a web address on the server. Same origin only, signed in by the session cookie. */

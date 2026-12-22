@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.28.0 (unreleased)
+
+- **Find a source**: search old books, newspapers, letters and pictures in the Internet Archive from **Add to binder**, on every plan. Words are found in their old spellings too, such as Gvillavme for Guillaume. Narrow the results by period, language and type, or to the sources with a scan to add.
+- **Find a source**: each source says who holds it and what its collection says about the rights. A scan that is marked as open goes into your binder with one click. For another, Binder keeps the reference and links to where you read it.
+- **Items**: a source you found shows **Held by**, **Collection** and **Rights** in its details, and stands on the timeline at its own date. **Get the scan** fetches a scan you didn't add at first.
+- **Desktop app**: large files from the web have five minutes to arrive, instead of 30 seconds.
+
 ## 0.27.0 (2026-12-22)
 
 - **Reader**: the citation check in Cursive and Polemic opens a source at the passage it compared your sentence with. The passage is marked, and a line above the source says which app asked.

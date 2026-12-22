@@ -326,6 +326,12 @@ export function serverStore(
     searchMeaning: (query) => server.searchBinderMeaning(id, query),
     recognizeOnServer: (path, hash) => server.recognize(id, path, hash),
     searchPapers: (q) => server.searchPapers(q),
+    sources: {
+      search: (query) => server.searchSources(query),
+      details: (source) => server.sourceDetails(source),
+      image: (path) => path,
+      save: async (scan, path) => writeFile(path, await server.sourceScan(scan)),
+    },
     related: (query) => server.related(query),
     suggestions: (request) => server.suggestions(request),
     paperSearchAccess: () => server.paperSearchAccess(),

@@ -111,7 +111,7 @@ function valueOf(group: Group, filters: Filters): string {
 }
 
 /** A box under a chip that closes on Escape and on a click elsewhere. */
-function Popover({
+export function Popover({
   onClose,
   align = "left",
   className,
@@ -152,7 +152,7 @@ function Popover({
   );
 }
 
-function Option({
+export function Option({
   on,
   round = false,
   onClick,

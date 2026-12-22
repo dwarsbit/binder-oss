@@ -48,6 +48,7 @@ import { knownWork } from "@scholarkit/passages/works";
 import { KindIcon } from "./KindIcon";
 import { StatusDot } from "./StatusDot";
 import { TopicField } from "./TopicPicker";
+import { isOpenRights, rightsOf, rightsText } from "@/lib/sources";
 import { t, tn } from "@scholarkit/i18n";
 
 /** A text property, changed when the field is left or Enter is pressed. */
@@ -369,6 +370,9 @@ export interface ItemViewProps {
   /** Looks for a free PDF of the work by its DOI; absent where Binder can't. */
   onFindPdf?: () => void;
   findingPdf?: boolean;
+  /** Gets the scan of a source from an open collection, for one without its file. */
+  onFindScan?: () => void;
+  gettingScan?: boolean;
   /** Whether a free PDF was looked for and none was found. */
   noFreePdf?: boolean;
   /**
@@ -511,6 +515,7 @@ export function ItemView({ focusRef, focusEndRef, titleRef, ...props }: ItemView
     : offered.filter((field) => !isFilled(field) && !ALWAYS.includes(field));
   const shown = offered.filter((field) => !folded.includes(field));
   const numbering = numberingOf(item);
+  const statedRights = rightsOf(item.rights);
   /** Where a detail's Open button goes: the DOI, the arXiv or PubMed page, the address. */
   const linkOf = (field: keyof typeof LABELS): string => {
     switch (field) {
@@ -746,7 +751,10 @@ export function ItemView({ focusRef, focusEndRef, titleRef, ...props }: ItemView
                 </>
               )}
               {!item.file &&
-                (props.onChooseFile || props.onFindPdf || props.onKeep) && (
+                (props.onChooseFile ||
+                  props.onFindPdf ||
+                  props.onFindScan ||
+                  props.onKeep) && (
                   <>
                     <dt>{t("File")}</dt>
                     <dd>
@@ -771,6 +779,19 @@ export function ItemView({ focusRef, focusEndRef, titleRef, ...props }: ItemView
                           {props.gettingFile
                             ? t("Getting the PDF from Zotero…")
                             : t("Get the PDF from Zotero")}
+                        </button>
+                      )}
+                      {(props.onFindScan || props.gettingScan) && (
+                        <button
+                          type="button"
+                          className={LINK_BUTTON}
+                          disabled={props.gettingScan}
+                          onClick={props.onFindScan}
+                        >
+                          <FileDown className="size-3" aria-hidden />
+                          {props.gettingScan
+                            ? t("Getting the scan…")
+                            : t("Get the scan")}
                         </button>
                       )}
                       {props.onFindPdf &&
@@ -1043,6 +1064,36 @@ export function ItemView({ focusRef, focusEndRef, titleRef, ...props }: ItemView
                       readOnly={Boolean(props.readOnly)}
                       onChange={(dated) => props.onChange({ dated })}
                     />
+                  </dd>
+                </>
+              )}
+              {item.heldBy && (
+                <>
+                  <dt>{t("Held by")}</dt>
+                  <dd>
+                    <span className="min-w-0 truncate" title={item.heldBy}>
+                      {item.heldBy}
+                    </span>
+                  </dd>
+                </>
+              )}
+              {item.collection && (
+                <>
+                  <dt>{t("Collection")}</dt>
+                  <dd>{item.collection}</dd>
+                </>
+              )}
+              {item.rights && (
+                <>
+                  <dt>{t("Rights")}</dt>
+                  <dd>
+                    <span
+                      className={cn(
+                        isOpenRights(statedRights) && "font-medium text-success",
+                      )}
+                    >
+                      {statedRights ? rightsText(statedRights) : item.rights}
+                    </span>
                   </dd>
                 </>
               )}

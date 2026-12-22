@@ -671,6 +671,10 @@ textarea.page-title {
 .confirm:has(.dialog-wider) {
   width: min(42rem, calc(100vw - 2rem));
 }
+/* Find a source: its results and the chosen one next to each other. */
+.confirm:has(.dialog-source) {
+  width: min(54rem, calc(100vw - 2rem));
+}
 .accept-bar {
   display: flex;
   flex-wrap: wrap;

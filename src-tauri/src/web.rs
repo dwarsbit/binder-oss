@@ -24,10 +24,14 @@ pub struct Fetched {
     pub html: String,
 }
 
-fn client() -> Result<reqwest::Client, String> {
+/// How long a page may take, and a file: a scan of a book can be 50 MB, from a slow archive.
+const PAGE_TIMEOUT: Duration = Duration::from_secs(30);
+const FILE_TIMEOUT: Duration = Duration::from_secs(300);
+
+fn client(timeout: Duration) -> Result<reqwest::Client, String> {
     reqwest::Client::builder()
         .user_agent(concat!("Binder/", env!("CARGO_PKG_VERSION")))
-        .timeout(Duration::from_secs(30))
+        .timeout(timeout)
         .build()
         .map_err(|e| e.to_string())
 }
@@ -47,11 +51,11 @@ pub fn media_type_of(header: &str) -> String {
         .to_ascii_lowercase()
 }
 
-async fn get(url: &str) -> Result<reqwest::Response, String> {
+async fn get(url: &str, timeout: Duration) -> Result<reqwest::Response, String> {
     if !fetchable(url) {
         return Err("Only web addresses can be fetched.".into());
     }
-    let response = client()?.get(url.trim()).send().await.map_err(|_| {
+    let response = client(timeout)?.get(url.trim()).send().await.map_err(|_| {
         "The page couldn't be reached. Check the address and your connection.".to_string()
     })?;
     if !response.status().is_success() {
@@ -64,7 +68,7 @@ async fn get(url: &str) -> Result<reqwest::Response, String> {
 /// anything else only its media type comes back.
 #[tauri::command]
 pub async fn web_fetch(url: String) -> Result<Fetched, String> {
-    let response = get(&url).await?;
+    let response = get(&url, PAGE_TIMEOUT).await?;
     let final_url = response.url().to_string();
     let content_type = media_type_of(
         response
@@ -113,7 +117,7 @@ pub async fn web_download(
 ) -> Result<(), String> {
     crate::projects::check_open(&app, &dir)?;
     let target = resolve(&dir, &path)?;
-    let response = get(&url).await?;
+    let response = get(&url, FILE_TIMEOUT).await?;
     if response
         .content_length()
         .is_some_and(|n| n as usize > FILE_MAX)

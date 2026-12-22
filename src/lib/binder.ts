@@ -109,6 +109,12 @@ export interface Item {
   /** The PubMed ID. */
   pmid: string;
   url: string;
+  /** The library, archive or museum that holds a source from an open collection. */
+  heldBy: string;
+  /** The collection it was found in, such as `Internet Archive`. */
+  collection: string;
+  /** What the collection says about the rights in it, such as `Public domain`. */
+  rights: string;
   /** The original file, as a path in the binder. */
   file: string | null;
   /** An interview's recording, as a path in the binder, kept next to the item. */
@@ -171,6 +177,9 @@ const KEYS = [
   "arxiv",
   "pmid",
   "url",
+  "held-by",
+  "collection",
+  "rights",
   "file",
   "recording",
   "zotero",
@@ -247,6 +256,9 @@ export function readItem(path: string, source: string): Item {
     arxiv: text(properties, "arxiv"),
     pmid: text(properties, "pmid"),
     url: text(properties, "url"),
+    heldBy: text(properties, "held-by"),
+    collection: text(properties, "collection"),
+    rights: text(properties, "rights"),
     file: fileText ? join(parentOf(path), fileText) : null,
     recording: recordingText ? join(parentOf(path), recordingText) : null,
     zotero: text(properties, "zotero"),
@@ -343,6 +355,12 @@ export interface NewItem {
   arxiv?: string;
   pmid?: string;
   url?: string;
+  /** Who holds a source from an open collection, where it was found and the rights in it. */
+  heldBy?: string;
+  collection?: string;
+  rights?: string;
+  /** When the item itself was written or printed, as an EDTF date. */
+  dated?: string;
   /** The original file's name, next to the item. */
   file?: string;
   zotero?: string;
@@ -391,6 +409,10 @@ export function newItemSource(item: NewItem, added = today()): string {
     arxiv: item.arxiv ?? null,
     pmid: item.pmid ?? null,
     url: item.url ?? null,
+    "held-by": item.heldBy ?? null,
+    collection: item.collection ?? null,
+    rights: item.rights ?? null,
+    dated: item.dated ?? null,
     file: item.file ?? null,
     zotero: item.zotero ?? null,
     "zotero-version":

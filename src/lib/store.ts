@@ -10,6 +10,8 @@ import type {
   LookedUpPlace,
   RelatedQuery,
   RelatedResponse,
+  SourceDetails,
+  SourceSearchResponse,
   SuggestionsRequest,
   SuggestionsResponse,
 } from "@scholarkit/contracts";
@@ -19,6 +21,7 @@ import type { MeaningResults, SearchQuery, SearchResults } from "@scholarkit/sea
 import type { SearchIndexBackend } from "@scholarkit/search/indexed";
 import type { VectorBackend, VectorSource } from "@scholarkit/search/vectors";
 import type { SystemRead, SystemReader } from "./ocr";
+import type { SourceQuery } from "./server";
 
 /**
  * Where a binder is kept: a folder on disk in the desktop app, the
@@ -95,6 +98,11 @@ export interface BinderStore {
   related?(query: RelatedQuery): Promise<RelatedResponse>;
   /** Suggestions for the whole binder, from its papers' IDs: Pro. Only with a Scholarkit account. */
   suggestions?(request: SuggestionsRequest): Promise<SuggestionsResponse>;
+  /**
+   * Find a source: old books, newspapers, letters and pictures from open collections, as the
+   * Scholarkit server finds them. Only with a Scholarkit account, on every plan.
+   */
+  sources?: SourceStore;
   /** How papers may be searched for, before any search; rejects with the notice a search would give. */
   paperSearchAccess?(): Promise<unknown>;
   /** The OpenAlex key kept with the account, for paper search on any plan. */
@@ -105,6 +113,17 @@ export interface BinderStore {
   usage?(): Promise<Usage | null>;
   /** The assistant's memory in this binder. Only with a Scholarkit account. */
   assistantMemory?: MemoryHere;
+}
+
+/** The open collections, through the Scholarkit server. */
+export interface SourceStore {
+  search(query: SourceQuery): Promise<SourceSearchResponse>;
+  /** One source with its scan, when it may be added; null when the collection has it no more. */
+  details(id: string): Promise<SourceDetails | null>;
+  /** Where a source's small picture is shown from. */
+  image(path: string): string;
+  /** Saves a scan into the binder, from the address its details gave. */
+  save(scan: string, path: string): Promise<void>;
 }
 
 /** An OpenAlex key kept with the Scholarkit account; only its last four characters come back. */
