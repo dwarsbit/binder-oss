@@ -30,7 +30,8 @@ permissions:
 jobs:
   ios:
     name: iPhone
-    runs-on: macos-26
+    # Its iOS 27 SDK is what Apple asks for from April 2027.
+    runs-on: xcode-27
     timeout-minutes: 60
     env:
       HAS_KEY: ${{ secrets.APPLE_API_KEY_P8 != '' }}
