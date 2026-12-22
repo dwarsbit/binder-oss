@@ -1,3 +1,5 @@
+import type { TagSort } from "./binder";
+
 /** Small things this window remembers; the app works without them. */
 function remember(key: string, value: string): void {
   try {
@@ -45,6 +47,23 @@ export function loadSidebarWidth(): number {
 }
 export const saveSidebarWidth = (width: number) =>
   remember("binder.sidebar-width", String(Math.round(width)));
+
+/** The groups of the sidebar that can be closed. */
+export type SidebarGroupId = "lists" | "topics" | "tags";
+const GROUPS: SidebarGroupId[] = ["lists", "topics", "tags"];
+
+/** The sidebar's closed groups. All are open at first. */
+export function loadClosedGroups(): SidebarGroupId[] {
+  const closed = recall("binder.sidebar-closed")?.split(",") ?? [];
+  return GROUPS.filter((group) => closed.includes(group));
+}
+export const saveClosedGroups = (groups: SidebarGroupId[]) =>
+  remember("binder.sidebar-closed", groups.join(","));
+
+/** How the sidebar sorts the tags. From A to Z at first. */
+export const loadTagSort = (): TagSort =>
+  recall("binder.tag-sort") === "used" ? "used" : "name";
+export const saveTagSort = (sort: TagSort) => remember("binder.tag-sort", sort);
 
 /** The format the last export was in. */
 export const loadExportFormat = () => recall("binder.export-format");

@@ -2,6 +2,9 @@
 
 ## 0.28.0 (unreleased)
 
+- **Sidebar**: drag your lists to put them in order, as you do with topics. The order is kept in the binder. The list or topic you drag now follows the pointer, and a dashed slot shows where it lands.
+- **Sidebar**: click **Lists**, **Topics** or **Tags** to close that group, and again to open it. Binder remembers on each device which groups you closed.
+- **Tags**: sort the tags in the sidebar from A to Z or by most used, with the button next to **Tags**.
 - **Find a source**: search old books, newspapers, letters and pictures in the Internet Archive from **Add to binder**, on every plan. Words are found in their old spellings too, such as Gvillavme for Guillaume. Narrow the results by period, language and type, or to the sources with a scan to add.
 - **Find a source**: each source says who holds it and what its collection says about the rights. A scan that is marked as open goes into your binder with one click. For another, Binder keeps the reference and links to where you read it.
 - **Items**: a source you found shows **Held by**, **Collection** and **Rights** in its details, and stands on the timeline at its own date. **Get the scan** fetches a scan you didn't add at first.

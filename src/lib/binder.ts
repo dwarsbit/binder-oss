@@ -693,6 +693,19 @@ export function tagCounts(items: Item[]): Array<{ tag: string; count: number }> 
     .sort((a, b) => a.tag.localeCompare(b.tag));
 }
 
+/** Tags from A to Z, or the most used first. */
+export type TagSort = "name" | "used";
+
+/** The tags in this order; as many uses, then from A to Z. */
+export function sortTags<T extends { tag: string; count: number }>(
+  tags: T[],
+  sort: TagSort,
+): T[] {
+  return [...tags].sort(
+    (a, b) => (sort === "used" ? b.count - a.count : 0) || a.tag.localeCompare(b.tag),
+  );
+}
+
 /** A Zotero item's link, as `zotero` keeps it. `library` is `local`, `users/…` or `groups/…`. */
 export function zoteroLink(library: string, key: string): string {
   const group = /^groups\/(\d+)$/.exec(library);

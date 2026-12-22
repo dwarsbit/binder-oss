@@ -12,6 +12,7 @@ import {
   readBinderInfo,
   readItem,
   setProperties,
+  sortTags,
   tagCounts,
   thoughtTitle,
   writeBinderAssistant,
@@ -279,6 +280,17 @@ describe("tags and Zotero", () => {
       { tag: "paper", count: 1 },
       { tag: "survey", count: 2 },
     ]);
+  });
+
+  it("sorts tags from A to Z or by use", () => {
+    const tags = [
+      { tag: "survey", count: 2 },
+      { tag: "paper", count: 1 },
+      { tag: "laptops", count: 1 },
+    ];
+    const names = (sort: "name" | "used") => sortTags(tags, sort).map((t) => t.tag);
+    expect(names("name")).toEqual(["laptops", "paper", "survey"]);
+    expect(names("used")).toEqual(["survey", "laptops", "paper"]);
   });
 
   it("links to Zotero items", () => {

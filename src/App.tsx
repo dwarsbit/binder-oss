@@ -111,6 +111,7 @@ import {
   freeListName,
   inList,
   addInterviewsList,
+  orderLists,
   readLists,
   writeLists,
   type Filters,
@@ -3149,6 +3150,10 @@ export default function App({
     showView({ kind: "list", name: copy });
   };
 
+  /** Puts the lists in the sidebar in this order. */
+  const reorderLists = (names: string[]) =>
+    changeLists((current) => orderLists(current, names));
+
   const deleteList = (name: string) => {
     changeLists((current) => current.filter((entry) => entry.name !== name));
     if (view.kind === "list" && view.name === name) showView({ kind: "inbox" });
@@ -5117,6 +5122,7 @@ export default function App({
           count: items.filter((other) => inList(other, entry)).length,
         }))}
         onNewList={readOnly ? undefined : newList}
+        onOrderLists={readOnly ? undefined : reorderLists}
         topics={topics.map((entry) => ({
           name: entry.name,
           count: entry.highlights + entry.items,

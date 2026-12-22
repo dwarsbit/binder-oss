@@ -1,4 +1,6 @@
 import {
+  ArrowDownAZ,
+  ArrowDownWideNarrow,
   CalendarRange,
   FolderOpen,
   Inbox,
@@ -21,8 +23,18 @@ import { dragWindow, shortcut } from "@scholarkit/editor/lib/platform";
 import { startPointerDrag } from "@scholarkit/editor/lib/pointer-drag";
 import { HomeMark } from "@scholarkit/editor/components/AppShell";
 import { messageOf } from "@scholarkit/editor/components/Dialog";
+import { showMenu } from "@scholarkit/menu";
+import { sortTags } from "@/lib/binder";
 import { viewKey, type View } from "@/lib/items";
+import {
+  loadClosedGroups,
+  loadTagSort,
+  saveClosedGroups,
+  saveTagSort,
+  type SidebarGroupId,
+} from "@/lib/prefs";
 import { Mark } from "./Mark";
+import { OrderedRows, SidebarGroup } from "./SidebarGroup";
 import { t } from "@scholarkit/i18n";
 
 /** Opens the right-click menu of a sidebar row. */
@@ -45,6 +57,8 @@ export interface SidebarProps {
   lists: Array<{ name: string; count: number }>;
   /** Starts a list, where the binder can be changed. */
   onNewList?: () => void;
+  /** Puts the lists in this order, where the binder can be changed. */
+  onOrderLists?: (names: string[]) => void;
   /** The topics, in their order, with how much is on each. */
   topics: Array<{ name: string; count: number; group: string }>;
   /** Makes a topic by this name, where the binder can be changed. */
@@ -224,7 +238,6 @@ function NavRow({
   badge,
   active = false,
   onClick,
-  onPointerDown,
   onContextMenu,
 }: {
   icon: React.ReactNode;
@@ -235,7 +248,6 @@ function NavRow({
   badge?: string;
   active?: boolean;
   onClick: () => void;
-  onPointerDown?: (event: React.PointerEvent<HTMLButtonElement>) => void;
   onContextMenu?: (event: React.MouseEvent) => void;
 }) {
   return (
@@ -243,7 +255,6 @@ function NavRow({
       type="button"
       aria-current={active ? "page" : undefined}
       onClick={onClick}
-      onPointerDown={onPointerDown}
       onContextMenu={onContextMenu}
       className={cn("row w-full gap-2 px-2 text-left", active && "row-active")}
     >
@@ -332,10 +343,46 @@ function NewTopic({ onDone }: { onDone: (name: string | null) => void }) {
   );
 }
 
+/** A button at the end of a group's name. */
+function GroupButton({
+  label,
+  icon,
+  active = false,
+  onClick,
+}: {
+  label: string;
+  icon: React.ReactNode;
+  active?: boolean;
+  onClick: (event: React.MouseEvent<HTMLButtonElement>) => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      aria-current={active ? "page" : undefined}
+      onClick={onClick}
+      className={cn(
+        "grid size-6 flex-none place-items-center rounded-md hover:bg-accent hover:text-foreground",
+        active && "bg-accent text-tint-foreground",
+      )}
+    >
+      {icon}
+    </button>
+  );
+}
+
+/** Whether a group of the sidebar is open, and what opens and closes it. */
+interface GroupState {
+  open: boolean;
+  setOpen: (open: boolean) => void;
+}
+
 /** The topics in the sidebar, by group: a drag puts one elsewhere in its group's order. */
 function Topics({
   topics,
   active,
+  group,
   onView,
   onNewTopic,
   onOrderTopics,
@@ -343,121 +390,72 @@ function Topics({
 }: {
   topics: Array<{ name: string; count: number; group: string }>;
   active: string;
+  group: GroupState;
   onView: (view: View) => void;
   onMenu?: ViewMenu;
   onNewTopic?: (name: string) => void;
   onOrderTopics?: (names: string[]) => void;
 }) {
-  const grouped = topics.some((topic) => topic.group);
-  /** The places a topic can be dragged to: among the topics of its own group. */
-  const within = (index: number, to: number) => {
-    const group = topics[index].group;
-    const first = topics.findIndex((topic) => topic.group === group);
-    let last = first;
-    while (last + 1 < topics.length && topics[last + 1].group === group) last++;
-    return Math.min(Math.max(to, first), last + 1);
-  };
   const [adding, setAdding] = useState(false);
-  const [dragged, setDragged] = useState<{ name: string; to: number } | null>(null);
-  const rows = useRef<HTMLDivElement>(null);
   if (topics.length === 0 && !onNewTopic) return null;
-
-  /** Where in the order the pointer is: before the row it is over, or after the last. */
-  const placeAt = (y: number) => {
-    const buttons = [...(rows.current?.querySelectorAll("button") ?? [])];
-    const at = buttons.findIndex((button) => {
-      const box = button.getBoundingClientRect();
-      return y < box.top + box.height / 2;
-    });
-    return at < 0 ? buttons.length : at;
-  };
-  const names = topics.map((topic) => topic.name);
+  const grouped = topics.some((topic) => topic.group);
   return (
-    <nav aria-label={t("Topics")} className="mt-3 flex flex-col gap-px">
-      <h2 className="flex h-7 items-center pr-1 pl-2 text-2xs font-normal text-muted-foreground">
-        <span className="flex-1">{t("Topics")}</span>
-        {topics.length > 0 && (
-          <button
-            type="button"
-            aria-label={t("All topics side by side")}
-            title={t("All topics side by side")}
-            aria-current={active === "topics" ? "page" : undefined}
-            onClick={() => onView({ kind: "topics" })}
-            className={cn(
-              "grid size-6 place-items-center rounded-md hover:bg-accent hover:text-foreground",
-              active === "topics" && "bg-accent text-tint-foreground",
-            )}
-          >
-            <LayoutGrid className={ICON} aria-hidden />
-          </button>
-        )}
-        {onNewTopic && (
-          <button
-            type="button"
-            aria-label={t("New topic")}
-            title={t("New topic")}
-            onClick={() => setAdding(true)}
-            className="grid size-6 place-items-center rounded-md hover:bg-accent hover:text-foreground"
-          >
-            <Plus className={ICON} aria-hidden />
-          </button>
-        )}
-      </h2>
-      <div ref={rows} className="relative flex flex-col gap-px">
-        {topics.map((topic, index) => (
-          <div key={topic.name} className="relative">
-            {grouped && topic.group !== topics[index - 1]?.group && (
-              <p className="truncate px-2 pt-1.5 pb-0.5 text-2xs text-muted-foreground/80">
-                {topic.group || t("Other")}
-              </p>
-            )}
-            {dragged && dragged.to === index && (
-              <span className="absolute -top-px right-2 left-2 h-0.5 rounded-full bg-tint" />
-            )}
-            <NavRow
-              icon={<Layers className={ICON} aria-hidden />}
-              label={topic.name}
-              count={topic.count}
-              active={active === `topic:${topic.name}`}
-              onClick={() => onView({ kind: "topic", name: topic.name })}
-              onContextMenu={
-                onMenu
-                  ? (event) => onMenu(event, { kind: "topic", name: topic.name })
-                  : undefined
-              }
-              onPointerDown={
-                onOrderTopics && topics.length > 1
-                  ? (event) => {
-                      if (event.button !== 0) return;
-                      startPointerDrag(event, {
-                        onStart: (move) =>
-                          setDragged({
-                            name: topic.name,
-                            to: within(index, placeAt(move.clientY)),
-                          }),
-                        onMove: (move) =>
-                          setDragged({
-                            name: topic.name,
-                            to: within(index, placeAt(move.clientY)),
-                          }),
-                        onDrop: (drop) => {
-                          const to = within(index, placeAt(drop.clientY));
-                          const next = names.filter((name) => name !== topic.name);
-                          next.splice(to > index ? to - 1 : to, 0, topic.name);
-                          if (next.join("\n") !== names.join("\n")) onOrderTopics(next);
-                        },
-                        onEnd: () => setDragged(null),
-                      });
-                    }
-                  : undefined
-              }
+    <SidebarGroup
+      title={t("Topics")}
+      count={topics.length}
+      open={group.open}
+      onToggle={() => group.setOpen(!group.open)}
+      buttons={
+        <>
+          {topics.length > 0 && (
+            <GroupButton
+              label={t("All topics side by side")}
+              icon={<LayoutGrid className={ICON} aria-hidden />}
+              active={active === "topics"}
+              onClick={() => onView({ kind: "topics" })}
             />
-          </div>
-        ))}
-        {dragged && dragged.to === topics.length && (
-          <span className="absolute right-2 -bottom-px left-2 h-0.5 rounded-full bg-tint" />
+          )}
+          {onNewTopic && (
+            <GroupButton
+              label={t("New topic")}
+              icon={<Plus className={ICON} aria-hidden />}
+              onClick={() => {
+                group.setOpen(true);
+                setAdding(true);
+              }}
+            />
+          )}
+        </>
+      }
+    >
+      <OrderedRows
+        rows={topics}
+        onOrder={onOrderTopics}
+        caption={
+          grouped
+            ? (name) => (
+                <p className="truncate px-2 pt-1.5 pb-0.5 text-2xs text-muted-foreground/80">
+                  {name || t("Other")}
+                </p>
+              )
+            : undefined
+        }
+      >
+        {(topic) => (
+          <NavRow
+            icon={<Layers className={ICON} aria-hidden />}
+            label={topic.name}
+            count={topic.count}
+            active={active === `topic:${topic.name}`}
+            onClick={() => onView({ kind: "topic", name: topic.name })}
+            onContextMenu={
+              onMenu
+                ? (event) => onMenu(event, { kind: "topic", name: topic.name })
+                : undefined
+            }
+          />
         )}
-      </div>
+      </OrderedRows>
       {adding && onNewTopic && (
         <NewTopic
           onDone={(name) => {
@@ -466,7 +464,75 @@ function Topics({
           }}
         />
       )}
-    </nav>
+    </SidebarGroup>
+  );
+}
+
+/** The tags in the sidebar, from A to Z or the most used first. */
+function Tags({
+  tags,
+  active,
+  group,
+  onView,
+}: {
+  tags: Array<{ tag: string; count: number }>;
+  active: string;
+  group: GroupState;
+  onView: (view: View) => void;
+}) {
+  const [sort, setSort] = useState(loadTagSort);
+  if (tags.length === 0) return null;
+  const choose = (wanted: typeof sort) => () => {
+    setSort(wanted);
+    saveTagSort(wanted);
+  };
+  const Icon = sort === "used" ? ArrowDownWideNarrow : ArrowDownAZ;
+  return (
+    <SidebarGroup
+      title={t("Tags")}
+      count={tags.length}
+      open={group.open}
+      onToggle={() => group.setOpen(!group.open)}
+      buttons={
+        group.open &&
+        tags.length > 1 && (
+          <GroupButton
+            label={t("Sort tags")}
+            icon={<Icon className={ICON} aria-hidden />}
+            onClick={(event) => {
+              const box = event.currentTarget.getBoundingClientRect();
+              showMenu({
+                x: box.left,
+                y: box.bottom + 4,
+                entries: [
+                  {
+                    label: t("A to Z"),
+                    checked: sort === "name",
+                    onSelect: choose("name"),
+                  },
+                  {
+                    label: t("Most used"),
+                    checked: sort === "used",
+                    onSelect: choose("used"),
+                  },
+                ],
+              });
+            }}
+          />
+        )
+      }
+    >
+      {sortTags(tags, sort).map(({ tag, count }) => (
+        <NavRow
+          key={tag}
+          icon={<Tag className={ICON} aria-hidden />}
+          label={tag}
+          count={count}
+          active={active === `tag:${tag}`}
+          onClick={() => onView({ kind: "tag", tag })}
+        />
+      ))}
+    </SidebarGroup>
   );
 }
 
@@ -479,6 +545,17 @@ const ICON = "size-3.5";
 /** The binder: its name and research question, the lists, the topics and the tags. */
 export function Sidebar(props: SidebarProps) {
   const active = viewKey(props.view);
+  const [closed, setClosed] = useState(loadClosedGroups);
+  const group = (id: SidebarGroupId): GroupState => ({
+    open: !closed.includes(id),
+    setOpen: (open) => {
+      const next = closed.filter((other) => other !== id);
+      if (!open) next.push(id);
+      setClosed(next);
+      saveClosedGroups(next);
+    },
+  });
+  const lists = group("lists");
   return (
     <aside className="sidebar" aria-label={t("Binder")}>
       <div
@@ -580,65 +657,60 @@ export function Sidebar(props: SidebarProps) {
           )}
         </nav>
 
-        <nav aria-label={t("Saved lists")} className="mt-3 flex flex-col gap-px">
-          <h2 className="flex h-7 items-center pr-1 pl-2 text-2xs font-normal text-muted-foreground">
-            <span className="flex-1">{t("Lists")}</span>
-            {props.onNewList && (
-              <button
-                type="button"
-                aria-label={t("New list")}
-                title={t("New list")}
-                onClick={props.onNewList}
-                className="grid size-6 place-items-center rounded-md hover:bg-accent hover:text-foreground"
-              >
-                <Plus className={ICON} aria-hidden />
-              </button>
+        <SidebarGroup
+          title={t("Lists")}
+          label={t("Saved lists")}
+          count={props.lists.length}
+          open={lists.open}
+          onToggle={() => lists.setOpen(!lists.open)}
+          buttons={
+            props.onNewList && (
+              <GroupButton
+                label={t("New list")}
+                icon={<Plus className={ICON} aria-hidden />}
+                onClick={() => {
+                  lists.setOpen(true);
+                  props.onNewList?.();
+                }}
+              />
+            )
+          }
+        >
+          <OrderedRows rows={props.lists} onOrder={props.onOrderLists}>
+            {(list) => (
+              <NavRow
+                icon={<ListFilter className={ICON} aria-hidden />}
+                label={list.name}
+                count={list.count}
+                active={active === `list:${list.name}`}
+                onClick={() => props.onView({ kind: "list", name: list.name })}
+                onContextMenu={
+                  props.onViewMenu
+                    ? (event) =>
+                        props.onViewMenu?.(event, { kind: "list", name: list.name })
+                    : undefined
+                }
+              />
             )}
-          </h2>
-          {props.lists.map((list) => (
-            <NavRow
-              key={list.name}
-              icon={<ListFilter className={ICON} aria-hidden />}
-              label={list.name}
-              count={list.count}
-              active={active === `list:${list.name}`}
-              onClick={() => props.onView({ kind: "list", name: list.name })}
-              onContextMenu={
-                props.onViewMenu
-                  ? (event) =>
-                      props.onViewMenu?.(event, { kind: "list", name: list.name })
-                  : undefined
-              }
-            />
-          ))}
-        </nav>
+          </OrderedRows>
+        </SidebarGroup>
 
         <Topics
           topics={props.topics}
           active={active}
+          group={group("topics")}
           onView={props.onView}
           onMenu={props.onViewMenu}
           onNewTopic={props.onNewTopic}
           onOrderTopics={props.onOrderTopics}
         />
 
-        {props.tags.length > 0 && (
-          <nav aria-label={t("Tags")} className="mt-3 flex flex-col gap-px">
-            <h2 className="flex h-7 items-center px-2 text-2xs font-normal text-muted-foreground">
-              {t("Tags")}
-            </h2>
-            {props.tags.map(({ tag, count }) => (
-              <NavRow
-                key={tag}
-                icon={<Tag className={ICON} aria-hidden />}
-                label={tag}
-                count={count}
-                active={active === `tag:${tag}`}
-                onClick={() => props.onView({ kind: "tag", tag })}
-              />
-            ))}
-          </nav>
-        )}
+        <Tags
+          tags={props.tags}
+          active={active}
+          group={group("tags")}
+          onView={props.onView}
+        />
       </div>
 
       <div className="flex-none border-t pt-1">

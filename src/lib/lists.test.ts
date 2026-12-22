@@ -6,6 +6,7 @@ import {
   defaultLists,
   freeListName,
   inList,
+  orderLists,
   readLists,
   writeLists,
   type SavedList,
@@ -183,6 +184,24 @@ other: kept
     expect(passes({ author: "okafor" })).toEqual(["Screen or paper"]);
     expect(passes({ publishedIn: "higher education" })).toEqual(["Screen or paper"]);
     expect(passes({ kind: ["article"], status: ["reading"] })).toEqual([]);
+  });
+
+  it("go in the order you put them in", () => {
+    const named = (name: string) => ({ ...list({}), name });
+    const lists = [named("A"), named("B"), named("New"), named("C")];
+    const names = orderLists(lists, ["C", "Gone", "A", "B"]).map((l) => l.name);
+    expect(names).toEqual(["C", "A", "B", "New"]);
+  });
+
+  it("keep their order in binder.md", () => {
+    const names = ["Books and chapters", "Added this week"];
+    const written = writeLists(undefined, orderLists(defaultLists(), names));
+    expect(readLists(written).map((l) => l.name)).toEqual([
+      "Books and chapters",
+      "Added this week",
+      "Ready to read",
+      "Missing a PDF",
+    ]);
   });
 
   it("get a name no other list has", () => {

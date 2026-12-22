@@ -286,6 +286,15 @@ export function freeListName(
   }
 }
 
+/** The lists in the order of these names; lists not among them go last, as they were. */
+export function orderLists(lists: SavedList[], names: string[]): SavedList[] {
+  const rank = (list: SavedList) => {
+    const at = names.indexOf(list.name);
+    return at < 0 ? names.length : at;
+  };
+  return [...lists].sort((a, b) => rank(a) - rank(b));
+}
+
 /**
  * `binder.md` with the Interviews list after its saved lists, for a
  * binder's first interview; null when it has no lists of its own yet, or
