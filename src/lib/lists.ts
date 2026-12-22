@@ -96,19 +96,78 @@ export function defaultLists(interviews = false): SavedList[] {
   ];
 }
 
-const LISTS_LINE = /^lists:[ \t]*(.*)$/;
 /** A line of a block under a key: indented, or a dash. */
 const IN_BLOCK = /^(?:[ \t]+\S|-(?:[ \t]|$))/;
 
-/** Where the `lists` lines are among the front matter's lines: the key and the block under it. */
-function findLists(lines: string[]): { at: number; end: number } | null {
-  const at = lines.findIndex((line) => LISTS_LINE.test(line));
+/** Where a key's lines are among the front matter's lines: the key and the block under it. */
+function findBlock(lines: string[], key: string): { at: number; end: number } | null {
+  const at = lines.findIndex((line) => new RegExp(`^${key}:(?:[ \\t]|$)`).test(line));
   if (at < 0) return null;
   let end = at + 1;
   while (end < lines.length && (IN_BLOCK.test(lines[end]) || !lines[end].trim())) end++;
   // Blank lines after the block belong to what follows.
   while (end > at + 1 && !lines[end - 1].trim()) end--;
   return { at, end };
+}
+
+/**
+ * The entries of a key in `binder.md` whose value is a list of entries with
+ * properties of their own: each entry's lines, the dash and the indent taken
+ * off. Null when the key isn't there.
+ */
+export function readEntries(
+  source: string | undefined,
+  key: string,
+): string[][] | null {
+  const lines = readPage(source ?? "").properties.split(/\r?\n/);
+  const found = findBlock(lines, key);
+  if (!found) return null;
+  const entries: string[][] = [];
+  let indent = 0;
+  for (const line of lines.slice(found.at + 1, found.end)) {
+    const dash = /^([ \t]*)-(?:[ \t]+|$)(.*)$/.exec(line);
+    if (dash && (entries.length === 0 || dash[1].length <= indent)) {
+      indent = dash[1].length;
+      entries.push(dash[2] ? [dash[2]] : []);
+    } else {
+      entries.at(-1)?.push(line.trim());
+    }
+  }
+  return entries;
+}
+
+/** `binder.md` with these entries under a key. Its other lines stay as written. */
+export function writeEntries(
+  source: string | undefined,
+  key: string,
+  entries: Property[][],
+): string {
+  const page = readPage(source ?? "");
+  let lines = page.properties ? page.properties.split(/\r?\n/) : [];
+  if (!lines.some((line) => /^binder:/.test(line)))
+    lines = [`binder: ${FIRST_FORMAT}`, ...lines];
+  const block = entries.length
+    ? [
+        `${key}:`,
+        ...entries.flatMap((entry) =>
+          formatProperties(entry)
+            .split("\n")
+            .map((line, at) =>
+              at === 0 ? `  - ${line}` : line ? `    ${line}` : line,
+            ),
+        ),
+      ]
+    : [`${key}: []`];
+  const found = findBlock(lines, key);
+  if (found) {
+    lines = [...lines.slice(0, found.at), ...block, ...lines.slice(found.end)];
+  } else {
+    // After the last top-level line, before any blank lines at the end.
+    let place = lines.length;
+    while (place > 0 && !lines[place - 1].trim()) place--;
+    lines = [...lines.slice(0, place), ...block, ...lines.slice(place)];
+  }
+  return writePage({ ...page, properties: lines.join("\n") });
 }
 
 const number = (property: Property | undefined): number | undefined => {
@@ -162,33 +221,18 @@ function readList(lines: string[]): SavedList | null {
 
 /** The saved lists in `binder.md`, or the ones a binder starts with: with interviews, their list too. */
 export function readLists(source: string | undefined, interviews = false): SavedList[] {
-  const lines = readPage(source ?? "").properties.split(/\r?\n/);
-  const found = findLists(lines);
-  if (!found) return defaultLists(interviews);
-  const block = lines.slice(found.at + 1, found.end);
+  const entries = readEntries(source, "lists");
+  if (!entries) return defaultLists(interviews);
   const lists: SavedList[] = [];
-  let entry: string[] | null = null;
-  let indent = 0;
-  const done = () => {
-    const list = entry && readList(entry);
+  for (const entry of entries) {
+    const list = readList(entry);
     if (list && !lists.some((other) => other.name === list.name)) lists.push(list);
-  };
-  for (const line of block) {
-    const dash = /^([ \t]*)-(?:[ \t]+|$)(.*)$/.exec(line);
-    if (dash && (entry === null || dash[1].length <= indent)) {
-      done();
-      indent = dash[1].length;
-      entry = dash[2] ? [dash[2]] : [];
-    } else if (entry) {
-      entry.push(line.trim() ? line.trim() : "");
-    }
   }
-  done();
   return lists;
 }
 
-/** A list's lines under `lists:`. */
-function writeList(list: SavedList): string[] {
+/** A list's properties under `lists:`. */
+function propertiesOf(list: SavedList): Property[] {
   const { filters } = list;
   const properties: Property[] = [{ kind: "text", key: "name", value: list.name }];
   for (const filter of FILTERS) {
@@ -205,29 +249,12 @@ function writeList(list: SavedList): string[] {
       properties.push({ kind: "text", key, value });
     }
   }
-  return formatProperties([...properties, ...list.unknown])
-    .split("\n")
-    .map((line, index) => (index === 0 ? `  - ${line}` : line ? `    ${line}` : line));
+  return [...properties, ...list.unknown];
 }
 
 /** `binder.md` with these saved lists. Its other lines stay as written. */
-export function writeLists(source: string | undefined, lists: SavedList[]): string {
-  const page = readPage(source ?? "");
-  let lines = page.properties ? page.properties.split(/\r?\n/) : [];
-  if (!lines.some((line) => /^binder:/.test(line)))
-    lines = [`binder: ${FIRST_FORMAT}`, ...lines];
-  const block = lists.length ? ["lists:", ...lists.flatMap(writeList)] : ["lists: []"];
-  const found = findLists(lines);
-  if (found) {
-    lines = [...lines.slice(0, found.at), ...block, ...lines.slice(found.end)];
-  } else {
-    // After the last top-level line, before any blank lines at the end.
-    let place = lines.length;
-    while (place > 0 && !lines[place - 1].trim()) place--;
-    lines = [...lines.slice(0, place), ...block, ...lines.slice(place)];
-  }
-  return writePage({ ...page, properties: lines.join("\n") });
-}
+export const writeLists = (source: string | undefined, lists: SavedList[]): string =>
+  writeEntries(source, "lists", lists.map(propertiesOf));
 
 /** A date as `YYYY-MM-DD`, in the local time zone. */
 const day = (date: Date) =>
@@ -301,7 +328,7 @@ export function orderLists(lists: SavedList[], names: string[]): SavedList[] {
  * already has a list of interviews.
  */
 export function addInterviewsList(source: string | undefined): string | null {
-  if (!findLists(readPage(source ?? "").properties.split(/\r?\n/))) return null;
+  if (!readEntries(source, "lists")) return null;
   const lists = readLists(source);
   if (lists.some((list) => list.filters.kind?.includes("interview"))) return null;
   const list = interviewsList();

@@ -856,7 +856,7 @@ export function TimelinePage(props: {
           />
         ) : entries.length === 0 ? (
           <EmptyState
-            illustration="calendar"
+            illustration="timeline"
             title={t("Nothing on the timeline yet")}
             help={t(
               "Give a highlight a date and it shows here, with the passage it rests on: in the reader, click the calendar on its card. A source with a date of its own, such as a letter, shows here too.",

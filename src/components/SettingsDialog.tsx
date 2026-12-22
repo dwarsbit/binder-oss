@@ -56,7 +56,9 @@ import {
   PRIMARY_BUTTON,
   QUIET_BUTTON,
 } from "@scholarkit/editor/components/Dialog";
+import { useWritingSection } from "@scholarkit/editor/components/WritingSettings";
 import { t, tn } from "@scholarkit/i18n";
+import type { WritingChecks } from "@scholarkit/writing";
 import {
   Settings,
   SettingsModal,
@@ -719,6 +721,7 @@ export function SettingsDialog({
   memory,
   binderName,
   onPlans,
+  writing,
   recognition,
   meaning,
 }: {
@@ -744,6 +747,8 @@ export function SettingsDialog({
   binderName?: string;
   /** Opens the plans. */
   onPlans?: () => void;
+  /** The spelling and grammar checks, for the Writing section. */
+  writing?: WritingChecks;
   /** Recognizing the text of scans and pictures in the background. */
   recognition?: RecognitionControls;
   /** Search by meaning, on Plus and Pro: for a binder in your account. */
@@ -751,6 +756,7 @@ export function SettingsDialog({
 }) {
   const [section, setSection] = useState(start);
   const mode = useTheme(theme);
+  const writingSection = useWritingSection(writing);
   const sections: SectionDef[] = [
     {
       id: "general",
@@ -999,6 +1005,7 @@ export function SettingsDialog({
         },
       ],
     },
+    writingSection,
     {
       id: "search",
       own: true,

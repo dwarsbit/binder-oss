@@ -45,6 +45,8 @@ import {
   printedScheme,
 } from "@/lib/numbering";
 import { knownWork } from "@scholarkit/passages/works";
+import { LINK_BUTTON } from "./buttons";
+import { FileCard } from "./FileCard";
 import { KindIcon } from "./KindIcon";
 import { StatusDot } from "./StatusDot";
 import { TopicField } from "./TopicPicker";
@@ -108,9 +110,6 @@ function TextField({
 
 const READ_BUTTON =
   "inline-flex h-6 flex-none items-center gap-1.5 rounded-[5px] border border-primary-edge bg-primary-fill px-2.5 text-xs font-medium text-primary-foreground hover:bg-primary-fill/85";
-
-const LINK_BUTTON =
-  "inline-flex h-6 flex-none items-center gap-1 rounded-[5px] px-1.5 text-xs font-medium text-tint-foreground hover:bg-tint-soft";
 
 const RELATED_BUTTON =
   "inline-flex h-6 flex-none items-center gap-1.5 rounded-[5px] border bg-card px-2 text-xs font-medium text-foreground hover:bg-muted";
@@ -358,6 +357,8 @@ export interface ItemViewProps {
   onChange: (changes: ItemChanges) => void;
   onMarkdown: (markdown: string) => void;
   onOpenFile: (path: string) => void;
+  /** How many highlights are in the item's file. */
+  highlights: number;
   onOpenLink: (url: string) => void;
   /** Opens the item's file in the reader; absent when it can't be read there. */
   onRead?: () => void;
@@ -495,6 +496,7 @@ function FileDrop({
 
 export function ItemView({ focusRef, focusEndRef, titleRef, ...props }: ItemViewProps) {
   const { item } = props;
+  const file = item.file;
   const scroller = useRef<HTMLDivElement>(null);
   useEffect(() => {
     scroller.current?.scrollTo({ top: 0 });
@@ -649,6 +651,18 @@ export function ItemView({ focusRef, focusEndRef, titleRef, ...props }: ItemView
               onDone={props.onTitleDone}
               onEnter={() => focusRef.current?.()}
             />
+            {file && (
+              <FileCard
+                item={item}
+                file={file}
+                highlights={props.highlights}
+                onOpen={() => props.onOpenFile(file)}
+                onRead={props.onRead}
+                onEditInRapport={props.onEditInRapport}
+                onReplace={props.onChooseFile}
+                onRemove={props.onRemoveFile}
+              />
+            )}
             <dl className="item-props">
               <dt>{t("Kind")}</dt>
               <dd>
@@ -828,70 +842,6 @@ export function ItemView({ focusRef, focusEndRef, titleRef, ...props }: ItemView
                     </dd>
                   </>
                 )}
-              {item.file && (
-                <>
-                  <dt>{item.kind === "interview" ? t("Transcript") : t("File")}</dt>
-                  <dd>
-                    <span className="min-w-0 truncate" title={item.file}>
-                      {baseName(item.file)}
-                    </span>
-                    {item.kind === "interview" ? (
-                      <>
-                        {props.onRead && (
-                          <button
-                            type="button"
-                            className={LINK_BUTTON}
-                            onClick={props.onRead}
-                          >
-                            <BookOpen className="size-3" aria-hidden />
-                            {t("Read")}
-                          </button>
-                        )}
-                        {props.onEditInRapport && (
-                          <button
-                            type="button"
-                            className={LINK_BUTTON}
-                            onClick={props.onEditInRapport}
-                          >
-                            <ExternalLink className="size-3" aria-hidden />
-                            {t("Edit in Rapport")}
-                          </button>
-                        )}
-                      </>
-                    ) : (
-                      <>
-                        <button
-                          type="button"
-                          className={LINK_BUTTON}
-                          onClick={() => item.file && props.onOpenFile(item.file)}
-                        >
-                          <ExternalLink className="size-3" aria-hidden />
-                          {t("Open")}
-                        </button>
-                        {props.onChooseFile && (
-                          <button
-                            type="button"
-                            className={LINK_BUTTON}
-                            onClick={props.onChooseFile}
-                          >
-                            <Upload className="size-3" aria-hidden />
-                            {t("Replace…")}
-                          </button>
-                        )}
-                        {props.onRemoveFile && (
-                          <button
-                            type="button"
-                            className={cn(LINK_BUTTON, "text-muted-foreground")}
-                            onClick={props.onRemoveFile}
-                          >
-                            {t("Remove")}
-                          </button>
-                        )}
-                      </>
-                    )}
-                  </dd>
-                </>
-              )}
               {!isOwnWriting(item.kind) &&
                 item.kind !== "interview" &&
                 (numbering ||

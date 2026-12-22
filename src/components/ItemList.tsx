@@ -1,5 +1,6 @@
 import { Sparkles } from "lucide-react";
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { cn } from "@scholarkit/editor/lib/cn";
 import { startPointerDrag } from "@scholarkit/editor/lib/pointer-drag";
 import {
@@ -12,6 +13,7 @@ import {
 } from "@/lib/binder";
 import { READING } from "@/lib/items";
 import { KindIcon } from "./KindIcon";
+import { OrderedRows } from "./OrderedRows";
 import { t } from "@scholarkit/i18n";
 
 /** Opens an item's right-click menu. */
@@ -83,8 +85,9 @@ function Row({
 }
 
 /**
- * Items as a list, newest first. With `groups`, the reading list: a
- * heading for each status and its items under it.
+ * Items as a list, in the order given. With `groups`, the reading list: a
+ * heading for each status and its items under it. With `onOrder`, dragging
+ * an item puts it in another place, in its group.
  */
 export function ItemList({
   items,
@@ -96,6 +99,7 @@ export function ItemList({
   onMenu,
   proposals,
   reading = null,
+  onOrder,
 }: {
   items: Item[];
   selected: string | null;
@@ -109,28 +113,31 @@ export function ItemList({
   proposals?: Set<string>;
   /** The item the assistant is reading. */
   reading?: string | null;
+  /** Puts these items, all of the list or of one group, in this order, by their paths. */
+  onOrder?: (paths: string[]) => void;
 }) {
   if (items.length === 0) {
     return <div className="px-2.5 py-2 text-[13px] text-muted-foreground">{empty}</div>;
   }
-  if (!groups) {
-    return (
-      <div className="flex flex-col gap-px">
-        {items.map((item) => (
-          <Row
-            key={item.path}
-            item={item}
-            selected={item.path === selected}
-            showStatus={showStatus}
-            proposal={proposals?.has(item.path) ?? false}
-            reading={item.path === reading}
-            onOpen={onOpen}
-            onMenu={onMenu}
-          />
-        ))}
-      </div>
-    );
-  }
+  const rows = (list: Item[], withStatus: boolean) => (
+    <OrderedRows
+      rows={list.map((item) => ({ name: item.path, item }))}
+      onOrder={onOrder}
+    >
+      {({ item }) => (
+        <Row
+          item={item}
+          selected={item.path === selected}
+          showStatus={withStatus}
+          proposal={proposals?.has(item.path) ?? false}
+          reading={item.path === reading}
+          onOpen={onOpen}
+          onMenu={onMenu}
+        />
+      )}
+    </OrderedRows>
+  );
+  if (!groups) return rows(items, showStatus);
   return (
     <div className="flex flex-col gap-3">
       {READING.map((status) => {
@@ -149,18 +156,7 @@ export function ItemList({
                 {inStatus.length}
               </span>
             </h2>
-            {inStatus.map((item) => (
-              <Row
-                key={item.path}
-                item={item}
-                selected={item.path === selected}
-                showStatus={false}
-                proposal={proposals?.has(item.path) ?? false}
-                reading={item.path === reading}
-                onOpen={onOpen}
-                onMenu={onMenu}
-              />
-            ))}
+            {rows(inStatus, false)}
           </section>
         );
       })}
@@ -168,56 +164,121 @@ export function ItemList({
   );
 }
 
-/** The column under the pointer, by its status. */
+/** What a card on the board says. */
+function CardText({ item }: { item: Item }) {
+  return (
+    <>
+      <span className="item-title">{item.title}</span>
+      <span className="item-meta">
+        {[kindLabel(item.kind), authorsShort(item.authors), item.year]
+          .filter(Boolean)
+          .join(" · ")}
+      </span>
+      {item.tags.length > 0 && (
+        <span className="flex flex-wrap gap-1">
+          {item.tags.map((tag) => (
+            <span key={tag} className="chip">
+              {tag}
+            </span>
+          ))}
+        </span>
+      )}
+    </>
+  );
+}
+
+/**
+ * The status of the column the pointer is in, also in the space below its cards.
+ * Between two columns it is the nearest one, and outside the board there is none.
+ */
 const columnAt = (x: number, y: number): Status | null => {
-  const column = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-status]");
-  return (column?.dataset.status as Status | undefined) ?? null;
+  const board = document.elementFromPoint(x, y)?.closest(".board");
+  if (!board) return null;
+  let nearest: Status | null = null;
+  let distance = Infinity;
+  for (const column of board.querySelectorAll<HTMLElement>("[data-status]")) {
+    const { left, right } = column.getBoundingClientRect();
+    const away = Math.max(left - x, x - right, 0);
+    if (away < distance) {
+      nearest = column.dataset.status as Status;
+      distance = away;
+    }
+  }
+  return nearest;
 };
+
+interface LiftedCard {
+  path: string;
+  over: Status | null;
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
 
 /**
  * The reading list as a board: a column for each status. Dragging a card changes its
- * status, where the binder can be changed.
+ * status, where the binder can be changed. The dragged card comes loose and follows the
+ * pointer, and a dashed slot shows where it lands.
  */
 export function Board({
   items,
   onOpen,
   onStatus,
   onMenu,
+  arrange = (list) => list,
 }: {
   items: Item[];
   onOpen: (path: string) => void;
   onStatus?: (path: string, status: Status) => void;
   onMenu?: ItemMenu;
+  /** Puts items in the order the board shows them, for a card on its way to another column. */
+  arrange?: (items: Item[]) => Item[];
 }) {
-  const [drag, setDrag] = useState<{ path: string; over: Status | null } | null>(null);
+  const [lifted, setLifted] = useState<LiftedCard | null>(null);
 
   const press = (event: React.PointerEvent, item: Item) => {
     if (!onStatus || event.button !== 0 || event.pointerType === "touch") return;
-    let over: Status | null = null;
+    const card = event.currentTarget.getBoundingClientRect();
+    const [x, y] = [event.clientX - card.left, event.clientY - card.top];
+    const at = (move: PointerEvent): LiftedCard => ({
+      path: item.path,
+      over: columnAt(move.clientX, move.clientY),
+      left: move.clientX - x,
+      top: move.clientY - y,
+      width: card.width,
+      height: card.height,
+    });
     startPointerDrag(event, {
-      onStart: () => setDrag({ path: item.path, over: null }),
-      onMove: (move) => {
-        over = columnAt(move.clientX, move.clientY);
-        setDrag({ path: item.path, over });
-      },
-      onDrop: () => {
+      onMove: (move) => setLifted(at(move)),
+      onDrop: (drop) => {
+        const { over } = at(drop);
         if (over && over !== item.status) onStatus(item.path, over);
       },
-      onEnd: () => setDrag(null),
+      onEnd: () => setLifted(null),
     });
   };
 
+  const dragged = lifted && items.find((item) => item.path === lifted.path);
+  // The dragged card's slot is where it lands when let go now.
+  const over = lifted?.over;
+  const shown =
+    dragged && over && over !== dragged.status
+      ? arrange(
+          items.map((item) => (item === dragged ? { ...item, status: over } : item)),
+        )
+      : items;
   return (
     <div className="board">
       {READING.map((status) => {
-        const inStatus = items.filter((item) => item.status === status);
+        const inStatus = shown.filter((item) => item.status === status);
         return (
           <section
             key={status}
             aria-label={statusLabel(status)}
             className="board-column"
             data-status={status}
-            data-over={drag?.over === status ? "true" : undefined}
+            data-over={lifted?.over === status ? "true" : undefined}
           >
             <h2 className="flex h-6 items-center gap-2 px-1 text-xs font-semibold">
               <span className={cn("status-dot", `status-${status}`)} />
@@ -226,36 +287,41 @@ export function Board({
                 {inStatus.length}
               </span>
             </h2>
-            {inStatus.map((item) => (
-              <button
-                key={item.path}
-                type="button"
-                className="board-card"
-                data-dragging={drag?.path === item.path ? "true" : undefined}
-                onPointerDown={(event) => press(event, item)}
-                onClick={() => onOpen(item.path)}
-                onContextMenu={onMenu ? (event) => onMenu(event, item) : undefined}
-              >
-                <span className="item-title">{item.title}</span>
-                <span className="item-meta">
-                  {[kindLabel(item.kind), authorsShort(item.authors), item.year]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </span>
-                {item.tags.length > 0 && (
-                  <span className="flex flex-wrap gap-1">
-                    {item.tags.map((tag) => (
-                      <span key={tag} className="chip">
-                        {tag}
-                      </span>
-                    ))}
-                  </span>
-                )}
-              </button>
-            ))}
+            {inStatus.map((item) =>
+              item.path === dragged?.path ? (
+                <div
+                  key={item.path}
+                  className="flex-none rounded-lg border border-dashed border-tint/50 bg-tint-soft"
+                  style={{ height: lifted?.height }}
+                />
+              ) : (
+                <button
+                  key={item.path}
+                  type="button"
+                  className="board-card"
+                  onPointerDown={(event) => press(event, item)}
+                  onClick={() => onOpen(item.path)}
+                  onContextMenu={onMenu ? (event) => onMenu(event, item) : undefined}
+                >
+                  <CardText item={item} />
+                </button>
+              ),
+            )}
           </section>
         );
       })}
+      {lifted &&
+        dragged &&
+        createPortal(
+          <div
+            inert
+            className="board-card board-card-lifted"
+            style={{ left: lifted.left, top: lifted.top, width: lifted.width }}
+          >
+            <CardText item={dragged} />
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.29.0 (unreleased)
+
+- **Spelling**: Binder has its own spelling check, in the browser and in the desktop app. Right-click a word with a red underline for corrections, to add it to your dictionary or to ignore it in this binder. It used your system's check, which marked English words as wrong when it expected another language and showed no corrections.
+- **Spelling**: write in more than one language. Each paragraph is checked in the language it is written in: English, Dutch, German, French, Spanish or Italian. Choose the languages you write in under **Settings → Writing**, or set one with a right-click under **Spelling language**.
+- **Grammar and style**: with a Scholarkit account, on every plan, LanguageTool marks grammar and style in blue. Right-click for the fix, or to turn a rule off. It is on in the browser. In the desktop app you turn it on under **Settings → Writing**, because it sends the text it checks to our server.
+- **Board**: the card you drag now follows the pointer, and a dashed slot shows where it lands. You can also let go of it in the empty space below a column.
+- **Timeline**: an empty timeline shows a drawing of a timeline with two events on it, instead of a calendar.
+- **Notes**: an argument map or a table that doesn't fit the width of your text takes the full width of the page, so you see more of it without scrolling sideways. Smaller ones stay as wide as the text.
+- **Lists**: put the items of a list in your own order. Drag an item to its place, or right-click it and choose **Move in this list**. New items land on top until you place them. The button at the top of the list switches between **Newest first** and **By hand**, and keeps your order. The order is kept in the binder, so everyone you share it with sees the same one.
+- **Reading list**: order the sources within each status the same way. The board shows the same order, and **Next item** now follows the list as you see it, status by status.
+- **Phone app**: lists and statuses you put in order show in that order.
+- **Items**: an item's file has its own card under the title, with what kind of file it is and how many highlights it has. **Open** is on the card, and **Replace…** and **Remove…** are in the menu at its end. A long file name now stays on one line, where it used to push the buttons into the details around it.
+- **Your binders**: in the browser, Binder's start page now lists all your binders, with the last edited first and a search field. The **⋯** menu next to one renames, deletes or leaves it, as on the Scholarkit home. **New binder** opens the form in front of the list.
+- **Scholarkit home**: **New binder** opens the form there, and **Create** takes you to the new binder in Binder.
+- **Notes**: a block you drag by its grip follows the pointer, and a dashed slot shows where it lands. Before, only a thin line showed.
+- **Phone app**: on the iPhone, the top of the screen stays in place when the keyboard opens. The whole page slid up under the clock.
+- **Phone app**: tapping a field no longer zooms in on the page on the iPhone.
+
 ## 0.28.0 (2026-12-22)
 
 - **Research question**: it now stands on one line under the binder's name, or **Add research question** when there is none yet. Click it to write more down in one place: the question, a description, the sub-questions and the keywords. The assistant reads all of them when it answers and when it reads a source for you, and people you share the binder with can open them too.

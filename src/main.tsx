@@ -49,6 +49,7 @@ async function start() {
     { watchNewVersion },
     sample,
     store,
+    { writingChecks },
   ] = await Promise.all([
     import("./App"),
     import("./components/Desktop"),
@@ -60,6 +61,7 @@ async function start() {
     import("@scholarkit/updates/web/new-version"),
     import("./lib/sample"),
     import("./lib/store"),
+    import("./lib/writing"),
   ]);
   const { DOWNLOAD_URL, updater } = updates;
   // The browser build says when a newer one is served (development builds have no name).
@@ -92,7 +94,10 @@ async function start() {
       {newVersion && <NewVersionCard watcher={newVersion} save={saveBeforeReload} />}
     </>
   ) : (
-    <App store={store.browserStore(sample.SAMPLE_BINDER, sample.SAMPLE_FILES)} />
+    <App
+      store={store.browserStore(sample.SAMPLE_BINDER, sample.SAMPLE_FILES)}
+      writing={writingChecks("demo")}
+    />
   );
 
   // The desktop app checks for a new version soon after it starts, and once a day after that.

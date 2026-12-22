@@ -29,6 +29,7 @@ import { AppLoading } from "@scholarkit/editor/components/AppShell";
 import { cn } from "@scholarkit/editor/lib/cn";
 import { t } from "@scholarkit/i18n";
 import { BINDER_FILE, itemsOf, statusLabel, type Item } from "@/lib/binder";
+import { readItemOrders } from "@/lib/item-order";
 import { readLists } from "@/lib/lists";
 import {
   itemsInTab,
@@ -205,13 +206,14 @@ export function PhoneBinder({
       ),
     [project],
   );
+  const orders = useMemo(() => readItemOrders(project?.pages[BINDER_FILE]), [project]);
   const chips = useMemo(() => libraryChips(items, lists), [items, lists]);
   // A list that went away elsewhere: back to everything.
   const chosen = chips.some((chip) => chip.id === filter) ? filter : "all";
 
   const inTab = useMemo(
-    () => (tab === "ask" ? [] : itemsInTab(items, tab, chosen, lists)),
-    [items, tab, chosen, lists],
+    () => (tab === "ask" ? [] : itemsInTab(items, tab, chosen, lists, orders)),
+    [items, tab, chosen, lists, orders],
   );
   const shown = useMemo(
     () => (project && query.trim() ? searchItems(project, inTab, query) : inTab),

@@ -1,6 +1,7 @@
 import {
   AppSwitcher,
   FeedbackProvider,
+  ProjectsPage,
   SupportProvider,
   systemDetails,
   UpgradeProvider,
@@ -9,6 +10,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import App from "@/App";
 import {
   BUTTON,
+  Dialog,
   messageOf,
   PRIMARY_BUTTON,
 } from "@scholarkit/editor/components/Dialog";
@@ -26,6 +28,7 @@ import {
   type Account,
   type ServerProject,
 } from "@/lib/server";
+import { writingChecks } from "@/lib/writing";
 import { serverStore } from "@/lib/server-store";
 import { ShareDialog } from "@scholarkit/editor/components/ShareDialog";
 import { Mark } from "./Mark";
@@ -33,16 +36,15 @@ import { AccountMenu } from "./AccountMenu";
 import { People, useOthers } from "./People";
 import { AppLoading } from "@scholarkit/editor/components/AppShell";
 import { webAddresses } from "@/lib/web-address";
+import { useProjectStart } from "@scholarkit/account-menu/starts";
 import {
   accountPage,
-  dashboardPage,
   pageAddress,
   signInPage,
   unavailablePage,
 } from "@scholarkit/account-menu/addresses";
 import { ServerError } from "@scholarkit/editor/lib/account";
 import { t } from "@scholarkit/i18n";
-import { rich } from "@scholarkit/i18n/react";
 import { saveBeforeSwitch } from "@/lib/languages";
 import { setPaperSearch, setWorkLookup } from "@scholarkit/editor/references/lookup";
 import {
@@ -92,11 +94,15 @@ function go(path: string) {
   window.dispatchEvent(new PopStateEvent("popstate"));
 }
 
-/** Writes a new binder's details and waits until the server has them. */
+/**
+ * Writes a new binder's details and waits until the server has them. A binder that has them
+ * already stays as it is.
+ */
 async function fill(id: string, question: string) {
   const store = serverStore(server, id);
   try {
-    await store.load();
+    const { pages } = await store.load();
+    if (pages[BINDER_FILE] !== undefined) return;
     const saved = new Promise<void>((resolve, reject) => {
       const timer = setTimeout(
         () => reject(new Error(t("The binder couldn't be saved. Try again."))),
@@ -115,17 +121,13 @@ async function fill(id: string, question: string) {
   }
 }
 
-/** A new binder, made in the account. The Scholarkit home lists the binders. */
-function NewBinder({ account }: { account: Account }) {
+/** A new binder, made in the account: its name and research question. */
+function BinderForm() {
   const [name, setName] = useState("");
   const [question, setQuestion] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const nameInput = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    document.title = t("New binder · Binder");
-  }, []);
 
   const create = async () => {
     setBusy(true);
@@ -141,63 +143,116 @@ function NewBinder({ account }: { account: Account }) {
   };
 
   return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        // An empty name has nothing to create: point at the field.
+        if (name.trim() === "") nameInput.current?.focus();
+        else void create();
+      }}
+    >
+      <input
+        ref={nameInput}
+        autoFocus
+        value={name}
+        onChange={(event) => setName(event.target.value)}
+        placeholder={t("Name, such as Thesis")}
+        aria-label={t("Binder name")}
+        maxLength={120}
+        className={START_INPUT}
+      />
+      <textarea
+        value={question}
+        onChange={(event) => setQuestion(event.target.value)}
+        rows={2}
+        placeholder={t("Your research question, if you have one yet")}
+        aria-label={t("Research question")}
+        className="mt-2 w-full resize-none rounded-md border bg-background px-2.5 py-2 text-[13px] leading-normal outline-none focus:border-ring"
+      />
+      {problem && (
+        <p className="mt-2 text-xs text-destructive" role="alert">
+          {problem}
+        </p>
+      )}
+      <StartFooter
+        create={
+          <button type="submit" disabled={busy} className={PRIMARY_BUTTON}>
+            {t("Create")}
+          </button>
+        }
+      />
+    </form>
+  );
+}
+
+/** The page of an account with no binders yet: the form for the first one. */
+function FirstBinder({ account }: { account: Account }) {
+  useEffect(() => {
+    document.title = t("New binder · Binder");
+  }, []);
+  return (
     <StartPage
       mark={<Mark className="size-11" />}
       title={t("New binder")}
       guide="https://scholarkit.app/docs/binder/getting-started/"
       corner={switcher}
       account={accountMenu(account)}
-      below={rich("Your binders are on <0>the Scholarkit home</0>.", [
-        (text) => (
-          <a
-            href={dashboardPage()}
-            className="text-foreground underline underline-offset-2 hover:no-underline"
-          >
-            {text}
-          </a>
-        ),
-      ])}
     >
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          // An empty name has nothing to create: point at the field.
-          if (name.trim() === "") nameInput.current?.focus();
-          else void create();
-        }}
-      >
-        <input
-          ref={nameInput}
-          autoFocus
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          placeholder={t("Name, such as Thesis")}
-          aria-label={t("Binder name")}
-          maxLength={120}
-          className={START_INPUT}
-        />
-        <textarea
-          value={question}
-          onChange={(event) => setQuestion(event.target.value)}
-          rows={2}
-          placeholder={t("Your research question, if you have one yet")}
-          aria-label={t("Research question")}
-          className="mt-2 w-full resize-none rounded-md border bg-background px-2.5 py-2 text-[13px] leading-normal outline-none focus:border-ring"
-        />
-        {problem && (
-          <p className="mt-2 text-xs text-destructive" role="alert">
-            {problem}
-          </p>
-        )}
-        <StartFooter
-          create={
-            <button type="submit" disabled={busy} className={PRIMARY_BUTTON}>
-              {t("Create")}
-            </button>
-          }
-        />
-      </form>
+      <BinderForm />
     </StartPage>
+  );
+}
+
+/** The account's binders, and New binder. */
+const Binders = ({ account }: { account: Account }) => (
+  <ProjectsPage
+    appName="Binder"
+    kind="binder"
+    client={server}
+    userId={account.id}
+    mark={<Mark className="size-9" />}
+    corner={switcher}
+    account={accountMenu(account)}
+    hrefOf={ADDRESS.of}
+    onOpen={(id) => go(ADDRESS.of(id))}
+    start={<FirstBinder account={account} />}
+    dialog={(close) => (
+      <Dialog title={t("New binder")} onClose={close} className="new-project">
+        <div className="mt-3">
+          <BinderForm />
+        </div>
+      </Dialog>
+    )}
+  />
+);
+
+/**
+ * A binder at its address. One just made on the Scholarkit home gets its details first; only its
+ * owner can write them, and only when it has none.
+ */
+function BinderAt({ id, account }: { id: string; account: Account }) {
+  const start = useProjectStart(id, async ({ question = "" }) => {
+    const { role } = await server.project(id);
+    if (role === "owner") await fill(id, question);
+  });
+  if (start === "ready") return <OpenBinder id={id} account={account} />;
+  const problem = start === "filling" ? null : start.problem;
+  return (
+    <AppLoading
+      mark={<Mark className="size-[22px]" />}
+      failed={problem !== null}
+      status={problem ?? t("Opening Binder…")}
+    >
+      {problem !== null && (
+        <button
+          type="button"
+          className={BUTTON}
+          onClick={() => window.location.reload()}
+        >
+          {t("Try again")}
+        </button>
+      )}
+    </AppLoading>
   );
 }
 
@@ -208,6 +263,7 @@ const closing = new WeakMap<object, ReturnType<typeof setTimeout>>();
 /** One binder of the account, open. */
 function OpenBinder({ id, account }: { id: string; account: Account }) {
   const store = useMemo(() => serverStore(server, id), [id]);
+  const writing = useMemo(() => writingChecks(id, server.checkGrammar), [id]);
   const [info, setInfo] = useState<ServerProject | null>(null);
   const [saved, setSaved] = useState(true);
   const [sharing, setSharing] = useState(false);
@@ -320,6 +376,7 @@ function OpenBinder({ id, account }: { id: string; account: Account }) {
       <App
         onPlans={() => window.location.assign(accountPage("/account#plan"))}
         store={store}
+        writing={writing}
         status={status}
         openItem={openItem}
         openRef={openRef}
@@ -362,7 +419,7 @@ function OpenBinder({ id, account }: { id: string; account: Account }) {
 }
 
 /**
- * Binder in the browser, on the Scholarkit server: a new binder at
+ * Binder in the browser, on the Scholarkit server: the account's binders at
  * /projects, one binder at /projects/<id>. Signed
  * out, it goes to the server's sign-in page and comes back.
  */
@@ -463,9 +520,9 @@ export function Web() {
           shouldAsk={() => server.shouldAskRating("binder")}
         >
           {id ? (
-            <OpenBinder key={id} id={id} account={account} />
+            <BinderAt key={id} id={id} account={account} />
           ) : (
-            <NewBinder account={account} />
+            <Binders account={account} />
           )}
         </FeedbackProvider>
       </SupportProvider>

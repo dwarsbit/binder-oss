@@ -42,6 +42,7 @@
     "@scholarkit/search": "workspace:*",
     "@scholarkit/settings": "workspace:*",
     "@scholarkit/updates": "workspace:*",
+    "@scholarkit/writing": "workspace:*",
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-barcode-scanner": "^2.5.3",
     "@tiptap/core": "^3.35.2",

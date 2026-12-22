@@ -34,7 +34,8 @@ import {
 } from "@/lib/prefs";
 import { Mark } from "./Mark";
 import { QuestionDialog } from "./QuestionDialog";
-import { OrderedRows, SidebarGroup } from "./SidebarGroup";
+import { OrderedRows } from "./OrderedRows";
+import { SidebarGroup } from "./SidebarGroup";
 import { t } from "@scholarkit/i18n";
 
 /** Opens the right-click menu of a sidebar row. */

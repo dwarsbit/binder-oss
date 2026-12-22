@@ -12,6 +12,7 @@ import {
 import { highlightsPathOf, readHighlights, type Highlight } from "./highlights";
 import { inList, type SavedList } from "./lists";
 import { inView } from "./items";
+import { inOrder, type ItemOrders } from "./item-order";
 
 /** The phone's tabs: the inbox, everything in the binder, and your own notes. */
 export type PhoneTab = "inbox" | "library" | "notes";
@@ -25,12 +26,16 @@ export type LibraryFilter = "all" | `status:${Status}` | `list:${string}`;
 /** The statuses the Library's chips offer, in the reading list's order. */
 const LIBRARY_STATUSES: Status[] = ["to-read", "reading", "processed", "set-aside"];
 
-/** The items a tab shows, newest first: the Library through its chip. */
+/**
+ * The items a tab shows, newest first: the Library through its chip. A list or a status with
+ * an order of its own shows in that order.
+ */
 export function itemsInTab(
   items: Item[],
   tab: PhoneTab,
   filter: LibraryFilter = "all",
   lists: SavedList[] = [],
+  orders: ItemOrders = new Map(),
 ): Item[] {
   const sorted = sortItems(items);
   if (tab === "inbox") return sorted.filter((item) => inView(item, { kind: "inbox" }));
@@ -38,10 +43,17 @@ export function itemsInTab(
   if (filter === "all") return sorted;
   if (filter.startsWith("status:")) {
     const status = filter.slice("status:".length);
-    return sorted.filter((item) => item.status === status);
+    return inOrder(
+      sorted.filter((item) => item.status === status),
+      orders.get(filter),
+    );
   }
   const list = lists.find((entry) => `list:${entry.name}` === filter);
-  return list ? sorted.filter((item) => inList(item, list)) : [];
+  if (!list) return [];
+  return inOrder(
+    sorted.filter((item) => inList(item, list)),
+    orders.get(filter),
+  );
 }
 
 /** The Library's chips: All with its count, the statuses in use, then the saved lists. */

@@ -595,8 +595,15 @@ button.chip:hover {
     0 1px 3px oklch(14.5% 0.008 326 / 10%),
     0 0 0 1px var(--tint-edge);
 }
-.board-card[data-dragging="true"] {
-  opacity: 0.4;
+/* Cards don't light up under a drag passing over them. */
+.pointer-dragging .board-card {
+  pointer-events: none;
+}
+/* The dragged card, loose from its column. */
+.board-card-lifted {
+  position: fixed;
+  z-index: 50;
+  box-shadow: var(--pop-shadow);
 }
 
 /* ---------- An item: its properties over its notes ---------- */
@@ -605,6 +612,50 @@ textarea.page-title {
   resize: none;
   overflow: hidden;
   field-sizing: content;
+}
+/* An item's file, under its title. */
+.file-card {
+  container-type: inline-size;
+  margin: 0 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 13px;
+}
+.file-card-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px;
+}
+.file-card-icon {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  place-items: center;
+  margin-right: 6px;
+  border-radius: 6px;
+  background: var(--tint-soft);
+  color: var(--tint-foreground);
+}
+/* A long name loses its middle: the first part is cut, the second always shows. */
+.file-card-name {
+  display: flex;
+  font-weight: 500;
+  white-space: pre;
+}
+.file-card-name > :first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.file-card-name > :last-child {
+  flex: none;
+}
+/* In a narrow window the buttons keep their icons and give the name their words' place. */
+@container (max-width: 380px) {
+  .file-card-label {
+    display: none;
+  }
 }
 .item-props {
   display: grid;

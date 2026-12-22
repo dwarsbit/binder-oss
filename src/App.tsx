@@ -30,6 +30,7 @@ import {
 import { AssistantPanel } from "@/components/AssistantPanel";
 import { ExportDialog } from "@/components/ExportDialog";
 import { Board, ItemList } from "@/components/ItemList";
+import { SortItems } from "@/components/SortItems";
 import { ItemView } from "@/components/ItemView";
 import { MoveDialog, type ItemMover, type MoveTarget } from "@/components/MoveDialog";
 import { Reader, type ReaderTarget } from "@/components/Reader";
@@ -112,11 +113,24 @@ import {
   inList,
   addInterviewsList,
   orderLists,
+  readEntries,
   readLists,
   writeLists,
   type Filters,
   type SavedList,
 } from "@/lib/lists";
+import {
+  copyOrderedList,
+  isByHand,
+  orderedIn,
+  orderKeyOf,
+  placeItems,
+  readItemOrders,
+  renameOrderedItem,
+  renameOrderedList,
+  setByHand,
+} from "@/lib/item-order";
+import { moved } from "@/lib/reorder";
 import type { Editor as TiptapEditor } from "@tiptap/core";
 import { HEADER_BUTTON, PRIMARY_BUTTON } from "@scholarkit/editor/components/Dialog";
 import { Editor } from "@scholarkit/editor/components/Editor";
@@ -424,6 +438,7 @@ import {
 } from "@/lib/suggestions";
 import { authorsOf, openEpub } from "@/lib/epub";
 import { t, tn } from "@scholarkit/i18n";
+import type { WritingChecks } from "@scholarkit/writing";
 import { openContextMenu, type MenuItem } from "@scholarkit/menu";
 import { copyCitation, isExportable } from "@/lib/export";
 
@@ -605,6 +620,7 @@ export default function App({
   onOpenPage,
   onActivated,
   ai,
+  writing,
 }: {
   store: BinderStore;
   /** Opens another binder, where the app can. */
@@ -648,6 +664,8 @@ export default function App({
   onActivated?: () => void;
   /** What the binder's team allows for AI; missing when no team shares it. */
   ai?: TeamAi;
+  /** The spelling and grammar checks of this binder. */
+  writing?: WritingChecks;
 }) {
   // Read-only, nothing reaches the binder, whatever asks to change it.
   const locked = useRef(Boolean(readOnly));
@@ -861,9 +879,15 @@ export default function App({
     view.kind === "list"
       ? (lists.find((entry) => entry.name === view.name) ?? null)
       : null;
+  const orders = useMemo(() => readItemOrders(project?.pages[BINDER_FILE]), [project]);
   const shown = useMemo(
-    () => items.filter((item) => inView(item, view, lists)),
-    [items, view, lists],
+    () =>
+      orderedIn(
+        view,
+        items.filter((item) => inView(item, view, lists)),
+        orders,
+      ),
+    [items, view, lists, orders],
   );
   const counts = useMemo(() => viewCounts(items), [items]);
   const tags = useMemo(() => tagCounts(items), [items]);
@@ -1156,6 +1180,13 @@ export default function App({
         setFilesVersion((n) => n + 1);
       }
     }
+    // It keeps its place in the lists you put in order.
+    const binder = next.pages[BINDER_FILE];
+    const kept = renameOrderedItem(binder, selected, path);
+    if (binder !== undefined && kept !== binder) {
+      next = { ...next, pages: { ...next.pages, [BINDER_FILE]: kept } };
+      void persist(store.writePage(BINDER_FILE, kept));
+    }
     commit(next);
     setSelected(path);
     next = relink(next, current.pages, selected, path);
@@ -1321,6 +1352,30 @@ export default function App({
           focusWhenShown(`[data-tag-input="${CSS.escape(item.path)}"]`);
         },
       });
+    }
+    const key = orderKeyOf(view, item);
+    if (edit && key) {
+      // On the reading list, an item moves among those with its status.
+      const paths = shown
+        .filter((other) => orderKeyOf(view, other) === key)
+        .map((other) => other.path);
+      const at = paths.indexOf(item.path);
+      const last = paths.length - 1;
+      const to = (label: string, place: number, disabled: boolean): MenuItem => ({
+        label,
+        disabled,
+        onSelect: () => orderItems(moved(paths, at, place)),
+      });
+      if (at >= 0 && last > 0)
+        entries.push({
+          label: t("Move in this list"),
+          items: [
+            to(t("To the top"), 0, at === 0),
+            to(t("Up"), at - 1, at === 0),
+            to(t("Down"), at + 1, at === last),
+            to(t("To the bottom"), last, at === last),
+          ],
+        });
     }
     if (edit && takesFile(item.kind)) {
       entries.push("separator", {
@@ -3096,19 +3151,62 @@ export default function App({
     writeSource(BINDER_FILE, writeBinderInfo(latest.pages[BINDER_FILE], changed));
   };
 
-  /** Writes the saved lists, changed from the ones in `binder.md` as it is now. */
-  const changeLists = (change: (lists: SavedList[]) => SavedList[]) => {
+  /**
+   * Writes the saved lists, changed from the ones in `binder.md` as it is now.
+   * `orders` changes the orders of their items along with them.
+   */
+  const changeLists = (
+    change: (lists: SavedList[]) => SavedList[],
+    orders: (source: string) => string = (source) => source,
+  ) => {
     const latest = fresh.current;
     if (!latest) return;
     const source = latest.pages[BINDER_FILE];
     const interviews = itemsOf(latest).some((entry) => entry.kind === "interview");
-    writeSource(BINDER_FILE, writeLists(source, change(readLists(source, interviews))));
+    writeSource(
+      BINDER_FILE,
+      orders(writeLists(source, change(readLists(source, interviews)))),
+    );
   };
+
+  /** Changes the order of the items in the open list, in `binder.md`. */
+  const changeOrder = (change: (source: string | undefined, all: Item[]) => string) => {
+    // A list the binder starts with is written down once it has an order of its own.
+    if (
+      view.kind === "list" &&
+      !readEntries(fresh.current?.pages[BINDER_FILE], "lists")
+    )
+      changeLists((current) => current);
+    const latest = fresh.current;
+    if (!latest) return;
+    writeSource(BINDER_FILE, change(latest.pages[BINDER_FILE], itemsOf(latest)));
+  };
+
+  /** Puts items of the open list in this order, by their paths: on the reading list, those with one status. */
+  const orderItems = (paths: string[]) => {
+    const first = shown.find((entry) => entry.path === paths[0]);
+    const key = first && orderKeyOf(view, first);
+    if (key) changeOrder((source, all) => placeItems(source, view, key, paths, all));
+  };
+
+  const sortItemsButton =
+    shown.length > 1 ? (
+      <SortItems
+        compact={view.kind === "reading"}
+        byHand={isByHand(orders, view)}
+        onByHand={(byHand) =>
+          changeOrder((source) => setByHand(source, view, byHand, shown))
+        }
+      />
+    ) : null;
 
   /** Starts a list with no filters, and its name ready to type. */
   const newList = () => {
     const name = freeListName(lists, t("New list"));
-    changeLists((current) => [...current, { name, filters: {}, unknown: [] }]);
+    changeLists(
+      (current) => [...current, { name, filters: {}, unknown: [] }],
+      (source) => renameOrderedList(source, name, null),
+    );
     showView({ kind: "list", name });
     setRenamingList(true);
   };
@@ -3129,10 +3227,12 @@ export default function App({
   const renameList = (name: string, wanted: string) => {
     if (freeListName(lists, wanted, name) !== wanted)
       throw new Error(t("Another list has this name."));
-    changeLists((current) =>
-      current.map((entry) =>
-        entry.name === name ? { ...entry, name: wanted } : entry,
-      ),
+    changeLists(
+      (current) =>
+        current.map((entry) =>
+          entry.name === name ? { ...entry, name: wanted } : entry,
+        ),
+      (source) => (name === wanted ? source : renameOrderedList(source, name, wanted)),
     );
     setView({ kind: "list", name: wanted });
     saveView(viewKey({ kind: "list", name: wanted }));
@@ -3140,15 +3240,18 @@ export default function App({
 
   const duplicateList = (name: string) => {
     const copy = freeListName(lists, t("{name} copy", { name }));
-    changeLists((current) => {
-      const at = current.findIndex((entry) => entry.name === name);
-      if (at < 0) return current;
-      return [
-        ...current.slice(0, at + 1),
-        { ...current[at], name: copy },
-        ...current.slice(at + 1),
-      ];
-    });
+    changeLists(
+      (current) => {
+        const at = current.findIndex((entry) => entry.name === name);
+        if (at < 0) return current;
+        return [
+          ...current.slice(0, at + 1),
+          { ...current[at], name: copy },
+          ...current.slice(at + 1),
+        ];
+      },
+      (source) => copyOrderedList(source, name, copy),
+    );
     showView({ kind: "list", name: copy });
   };
 
@@ -3157,7 +3260,10 @@ export default function App({
     changeLists((current) => orderLists(current, names));
 
   const deleteList = (name: string) => {
-    changeLists((current) => current.filter((entry) => entry.name !== name));
+    changeLists(
+      (current) => current.filter((entry) => entry.name !== name),
+      (source) => renameOrderedList(source, name, null),
+    );
     if (view.kind === "list" && view.name === name) showView({ kind: "inbox" });
   };
 
@@ -3800,6 +3906,7 @@ export default function App({
           .catch((error: unknown) => setProblem(messageOf(error))),
       addFiles: (added) => latest.current.addAttachments(added),
       canAddFiles: true,
+      writing,
       // Argument maps in notes: a passage link opens the source there; Check asks the assistant.
       arguments: {
         openSource: (source) => {
@@ -3811,7 +3918,18 @@ export default function App({
           : undefined,
       },
     }),
-    [pageList, index, selected, fileSet, filesVersion, store, canAssist, chat, docked],
+    [
+      pageList,
+      index,
+      selected,
+      fileSet,
+      filesVersion,
+      store,
+      canAssist,
+      chat,
+      docked,
+      writing,
+    ],
   );
   // The notes next to a source: a claim's source is picked in the text, and opens there.
   const readingPath = reading?.path ?? null;
@@ -4295,6 +4413,9 @@ export default function App({
           writeSource(item.path, writePage({ ...readPage(latestSource), markdown }));
         }}
         onOpenFile={openFile}
+        highlights={
+          readHighlights(project?.pages[highlightsPathOf(item.path)]).highlights.length
+        }
         onOpenLink={openExternal}
         onRelated={
           relatedId
@@ -5250,6 +5371,7 @@ export default function App({
                     {t("Export…")}
                   </button>
                 )}
+                {view.kind === "reading" && !readOnly && sortItemsButton}
                 {view.kind === "reading" && (
                   <div
                     role="group"
@@ -5301,6 +5423,7 @@ export default function App({
                     onRename={() => setRenamingList(true)}
                     onDuplicate={() => duplicateList(list.name)}
                     onDelete={() => setDeletingList(list.name)}
+                    sort={sortItemsButton}
                   />
                 </div>
               )}
@@ -5322,6 +5445,7 @@ export default function App({
                         onOpen={open}
                         onMenu={itemMenu}
                         onStatus={readOnly ? undefined : setStatus}
+                        arrange={(list) => orderedIn(view, sortItems(list), orders)}
                       />
                     ) : (
                       emptyView
@@ -5343,6 +5467,11 @@ export default function App({
                       onMenu={itemMenu}
                       proposals={proposals}
                       reading={runs.state.running?.path ?? null}
+                      onOrder={
+                        !readOnly && (list || view.kind === "reading")
+                          ? orderItems
+                          : undefined
+                      }
                     />
                   </div>
                   <div className="item-pane">
@@ -5632,6 +5761,7 @@ export default function App({
           account={signedIn}
           memory={store.assistantMemory}
           binderName={project.name}
+          writing={writing}
           onPlans={onPlans}
           meaning={
             meaningHere

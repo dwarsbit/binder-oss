@@ -36,6 +36,7 @@ import {
   type Account,
   type ServerProject,
 } from "@/lib/server";
+import { writingChecks } from "@/lib/writing";
 import { desktopStore, type BinderStore } from "@/lib/store";
 import { updater } from "@/lib/updates";
 import { desktopTurn } from "@/lib/assistant/transport";
@@ -570,6 +571,16 @@ export function Desktop() {
     await unlink();
   };
 
+  // Grammar goes through the account's server; spelling needs no account.
+  const dir = session?.dir;
+  const writing = useMemo(
+    () =>
+      dir === undefined
+        ? undefined
+        : writingChecks(dir, signedIn ? server.checkGrammar : undefined),
+    [dir, signedIn],
+  );
+
   const status = useMemo<Status | undefined>(() => {
     if (!session?.projectId) return undefined;
     if (!signedIn) return syncStatus({ kind: "signed-out" });
@@ -659,6 +670,7 @@ export function Desktop() {
             onPlans={() => openAccountPage("/account#plan")}
             key={session.id}
             store={session.appStore}
+            writing={writing}
             switcher={
               <AppSwitcher
                 app="binder"

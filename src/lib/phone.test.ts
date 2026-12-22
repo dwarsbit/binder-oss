@@ -80,6 +80,20 @@ describe("the phone's views of a binder", () => {
     expect(itemsInTab(items, "library", "list:Gone", lists)).toEqual([]);
   });
 
+  it("shows a saved list in the order made by hand", () => {
+    const list = { name: "All", filters: {}, unknown: [] };
+    const order = { items: ["Idea", "Urban heat"], byHand: true, unknown: [] };
+    expect(
+      itemsInTab(
+        items,
+        "library",
+        "list:All",
+        [list],
+        new Map([["list:All", order]]),
+      ).map((item) => item.path),
+    ).toEqual(["items/Green roofs.md", "items/Idea.md", "items/Urban heat.md"]);
+  });
+
   it("finds items by any word, in notes and highlights too, without accents", () => {
     const found = (query: string) =>
       searchItems(project, items, query).map((item) => item.path);

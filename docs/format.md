@@ -98,6 +98,7 @@ on screen than on paper?
 | `sub-questions`      | The questions the research question falls into, in their order, as a list. From Binder 0.28.            |
 | `keywords`           | The project's keywords, as a list. **Find a paper** offers them as searches. From Binder 0.28.          |
 | `lists`              | The saved lists in the sidebar: see [Lists](#lists).                                                    |
+| `item-order`         | The order of the items in lists you ordered by hand: see [Item order](#item-order). From Binder 0.29.   |
 | `topics`             | The order of the topics in the sidebar, by name, as a list: see [Topics](#topics).                      |
 | `hidden-suggestions` | Papers you hid from **Suggestions**, by DOI or OpenAlex ID, as a list: see [Suggestions](#suggestions). |
 
@@ -159,6 +160,46 @@ Binder writes them into `binder.md` the first time you change a list. A
 binder whose lists are written gets **Interviews** after them with its
 first interview.
 With `lists: []`, the sidebar shows none.
+
+### Item order
+
+A list shows its newest items first, by `added`, until you put them in
+an order by hand. `item-order` holds these orders, one entry for each
+saved list or status on the reading list:
+
+```markdown
+---
+binder: 1
+lists:
+  - name: Ready to read
+    status: [to-read]
+    has-file: true
+item-order:
+  - list: Ready to read
+    items: [The reading student, Screen or paper]
+  - status: reading
+    items: [Where students read]
+    by-hand: false
+---
+```
+
+| Property  | Value                                                                                                           |
+| --------- | --------------------------------------------------------------------------------------------------------------- |
+| `list`    | The name of the saved list the order is for.                                                                    |
+| `status`  | The status the order is for, on the reading list: `to-read`, `reading`, `processed` or `set-aside`.             |
+| `items`   | The items in their order, as a list: each the name of its file in `items/` without `.md`.                       |
+| `by-hand` | `false`: the newest items show first, and the order is kept for later. Without it, the items show in the order. |
+
+An entry has a `list` or a `status`. A name can hold a folder, as in
+`Term 1/Screen or paper`, and starts with `./` for an item outside
+`items/`. An item of the list that isn't in `items` shows above the ones
+that are, the newest first. A name in `items` that isn't in the list now
+keeps its place for when it is.
+
+The order stands apart from `lists`, because older versions of Binder
+show a list with a property they don't know empty. It doesn't change the
+binder's version: older versions keep it as written, and show the newest
+items first.
 
 ### Suggestions
 

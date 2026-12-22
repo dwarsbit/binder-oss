@@ -383,6 +383,7 @@ export function FilterBar({
   onRename,
   onDuplicate,
   onDelete,
+  sort,
 }: {
   list: SavedList;
   /** Every tag in the binder. */
@@ -393,6 +394,8 @@ export function FilterBar({
   onRename: () => void;
   onDuplicate: () => void;
   onDelete: () => void;
+  /** The button that says how the items are sorted. */
+  sort?: React.ReactNode;
 }) {
   const { filters } = list;
   // The chip whose box is open: shown even while it has no value yet.
@@ -491,6 +494,7 @@ export function FilterBar({
       </span>
 
       <span className="flex-1" />
+      {sort}
       <button
         type="button"
         aria-label={t("List options")}

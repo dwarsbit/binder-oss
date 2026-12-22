@@ -15,6 +15,7 @@
 		6140A15A326E608D08500DB2 /* MetalKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 845A5C86EB03A914DE045DBD /* MetalKit.framework */; };
 		621F98557681F5752CC4852D /* assets in Resources */ = {isa = PBXBuildFile; fileRef = FEE12099BD1C075160207FB7 /* assets */; };
 		6DE50CC72B4659B626924B08 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 77ED5098E922ABA6E2D480F4 /* LaunchScreen.storyboard */; };
+		9B4C6B73B538DBB1EBB78627 /* Keyboard.mm in Sources */ = {isa = PBXBuildFile; fileRef = 2826B23B611AA2FD7C6838C6 /* Keyboard.mm */; };
 		A69B2329344F7D00A463919C /* CoreGraphics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6F641C1C1BDB3D7530C4CFF7 /* CoreGraphics.framework */; };
 		B4675D3B69BAC42585FB949B /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = E15DADA303428E1E9AB1605F /* ShareViewController.swift */; };
 		C97535E7FE6EC1721019468E /* Share.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 3CDB8C063D5F0862096D18CC /* Share.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -59,6 +60,7 @@
 		18D867B244AF13421C2FE03B /* Metal.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Metal.framework; path = System/Library/Frameworks/Metal.framework; sourceTree = SDKROOT; };
 		2241C87F03FFF4E1EC1FF16F /* account.rs */ = {isa = PBXFileReference; path = account.rs; sourceTree = "<group>"; };
 		27B7009119A983441A327A36 /* libapp.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; path = libapp.a; sourceTree = "<group>"; };
+		2826B23B611AA2FD7C6838C6 /* Keyboard.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Keyboard.mm; sourceTree = "<group>"; };
 		32D37661535BBBDEB021C289 /* QuartzCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = QuartzCore.framework; path = System/Library/Frameworks/QuartzCore.framework; sourceTree = SDKROOT; };
 		35EAD4ED3E23CDA5C3009598 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		3B61A22C60D7615261AC2958 /* read.rs */ = {isa = PBXFileReference; path = read.rs; sourceTree = "<group>"; };
@@ -122,6 +124,7 @@
 				9ED99D7FEC75B17881B04B3E /* binder_iOS */,
 				BCBFB66DF97BA3950BC87D6F /* Externals */,
 				890F665EA689574C12C41D68 /* Share */,
+				BB85B0640272DEB619DAD853 /* ios */,
 				682C6B31A1242ECA40CA53E7 /* Sources */,
 				C7089661573F57A7F2650F81 /* src */,
 				C2204299B10392F06649538E /* Frameworks */,
@@ -241,6 +244,15 @@
 			);
 			name = src;
 			path = ../../src;
+			sourceTree = "<group>";
+		};
+		BB85B0640272DEB619DAD853 /* ios */ = {
+			isa = PBXGroup;
+			children = (
+				2826B23B611AA2FD7C6838C6 /* Keyboard.mm */,
+			);
+			name = ios;
+			path = ../../../packages/mobile/ios;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -392,6 +404,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				FF806221BCBB620B8E3123BA /* SharedInbox.mm in Sources */,
+				9B4C6B73B538DBB1EBB78627 /* Keyboard.mm in Sources */,
 				EC120AAD7F251C10150808A4 /* main.mm in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
