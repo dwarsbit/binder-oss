@@ -23,6 +23,8 @@ import { connectTo, type Connect } from "@scholarkit/editor/lib/sync";
 import { setPaperSearch, setWorkLookup } from "@scholarkit/editor/references/lookup";
 import { t } from "@scholarkit/i18n";
 import {
+  AiConsentSettings,
+  AiConsentSheet,
   FILE_LIMIT,
   PhoneApp,
   StoreServer,
@@ -484,6 +486,7 @@ function OpenBinder({
           <>
             {menu("settings")}
             {purchases.rows}
+            <AiConsentSettings use="sources" />
           </>
         }
         storage={storage}
@@ -499,6 +502,7 @@ function OpenBinder({
         share={share}
       />
       {purchases.sheets}
+      <AiConsentSheet use="sources" openLink={openLink} />
     </UpgradeProvider>
   );
 }

@@ -4,6 +4,7 @@
 
 - **Phone app**: **Copy** and **Report** under each answer of the assistant. In a binder someone shared with you, tap its name to leave or report it.
 - **Phone app**: saving a link or a DOI now fetches its open-access PDF or keeps the web page.
+- **Phone app**: before your first question, Binder asks if it may go to Mistral, which runs the assistant's model in the EU, and says what Mistral gets. **Send questions to Mistral** in **Settings** turns it off again.
 
 ## 0.26.0 (2026-12-22)
 

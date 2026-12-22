@@ -16,6 +16,7 @@
     "build:clipper": "vite build -c clipper/vite.config.ts && vite build -c clipper/vite.config.content.ts && vite build -c clipper/vite.config.background.ts && node clipper/scripts/pack.mjs",
     "preview": "vite preview",
     "tauri": "tauri",
+    "icons:phone": "node scripts/phone-icons.mjs",
     "lint": "eslint .",
     "typecheck": "tsc && tsc -p clipper/tsconfig.json",
     "test": "vitest run",

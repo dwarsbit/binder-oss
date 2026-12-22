@@ -4,13 +4,10 @@ name: Phone builds
 # build goes to TestFlight and the Android build to Google Play's internal testing. Test build
 # runs it with upload off. See docs/releasing.md.
 #
-# Until the store secrets exist (Leon's step), each job still builds, unsigned (the iPhone one
+# Until the store secrets exist, each job still builds, unsigned (the iPhone one
 # for the Simulator), and skips the upload, so a release never waits on the stores. Each store
 # refuses a build number it has seen, and the number comes from the version: a fix to a phone
 # build always ships as a new Binder version.
-#
-# The iPhone job builds once the iOS project is in src-tauri/gen/apple (made on a Mac with
-# `pnpm tauri ios init`); until then it says so and builds nothing.
 
 on:
   workflow_call:
@@ -30,51 +27,41 @@ jobs:
     timeout-minutes: 60
     env:
       HAS_KEY: ${{ secrets.APPLE_API_KEY_P8 != '' }}
+      HAS_CERTIFICATE: ${{ secrets.APPLE_DISTRIBUTION_CERTIFICATE != '' }}
       # Error reports from the app (src/lib/monitoring.ts); unset, it sends none.
       VITE_SENTRY_DSN: ${{ vars.SENTRY_DSN }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Check for the iOS project
-        run: |
-          if [ ! -f src-tauri/gen/apple/project.yml ]; then
-            echo "::warning::No iOS project in src-tauri/gen/apple yet; the iPhone build is skipped"
-            echo "HAS_PROJECT=false" >> "$GITHUB_ENV"
-          fi
-
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        if: env.HAS_PROJECT != 'false'
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: env.HAS_PROJECT != 'false'
         with:
           node-version: 22
           cache: pnpm
 
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
-        if: env.HAS_PROJECT != 'false'
         with:
           toolchain: stable
           targets: aarch64-apple-ios,aarch64-apple-ios-sim
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        if: env.HAS_PROJECT != 'false'
         with:
           workspaces: src-tauri
           key: ios
 
       - name: Install frontend dependencies
-        if: env.HAS_PROJECT != 'false'
         run: pnpm install --frozen-lockfile
 
       - name: Xcode
-        if: env.HAS_PROJECT != 'false'
         run: xcodebuild -version
 
-      # Automatic signing with the App Store Connect API key: Xcode makes the certificate and
-      # profile itself. altool reads the key from ~/private_keys.
+      # Xcode makes the provisioning profiles itself with the App Store Connect API key, and signs
+      # with the Apple Distribution certificate from the secrets, in a keychain of this run. Without
+      # that certificate Apple signs in the cloud, which only a key with the Admin role may ask for.
+      # altool reads the key from ~/private_keys.
       - name: Set up signing
-        if: env.HAS_PROJECT != 'false' && env.HAS_KEY == 'true'
+        if: env.HAS_KEY == 'true'
         env:
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
           APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
@@ -97,18 +84,41 @@ jobs:
             echo "APPLE_DEVELOPMENT_TEAM=$APPLE_DEVELOPMENT_TEAM"
           } >> "$GITHUB_ENV"
 
+      - name: Import the distribution certificate
+        if: env.HAS_KEY == 'true' && env.HAS_CERTIFICATE == 'true'
+        env:
+          CERTIFICATE: ${{ secrets.APPLE_DISTRIBUTION_CERTIFICATE }}
+          CERTIFICATE_PASSWORD: ${{ secrets.APPLE_DISTRIBUTION_CERTIFICATE_PASSWORD }}
+        run: |
+          file="$RUNNER_TEMP/distribution.p12"
+          keychain="$RUNNER_TEMP/distribution.keychain-db"
+          password=$(uuidgen)
+          printf '%s' "$CERTIFICATE" | base64 --decode > "$file"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$file" -k "$keychain" -P "$CERTIFICATE_PASSWORD" \
+            -T /usr/bin/codesign -T /usr/bin/security
+          rm "$file"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          if ! security find-identity -v -p codesigning "$keychain" | grep -q "Apple Distribution"; then
+            echo "::error::APPLE_DISTRIBUTION_CERTIFICATE holds no valid Apple Distribution certificate with its key"
+            exit 1
+          fi
+
       - name: Build for the App Store
-        if: env.HAS_PROJECT != 'false' && env.HAS_KEY == 'true'
+        if: env.HAS_KEY == 'true'
         run: pnpm tauri ios build --export-method app-store-connect
 
       - name: Build for the Simulator (no signing key yet)
-        if: env.HAS_PROJECT != 'false' && env.HAS_KEY != 'true'
+        if: env.HAS_KEY != 'true'
         run: |
           echo "::warning::APPLE_API_KEY_P8 not set; the iPhone build is a Simulator build and isn't uploaded"
           pnpm tauri ios build --target aarch64-sim --debug
 
       - name: Upload to TestFlight
-        if: env.HAS_PROJECT != 'false' && env.HAS_KEY == 'true' && inputs.upload
+        if: env.HAS_KEY == 'true' && inputs.upload
         run: |
           ipa=$(find src-tauri/gen/apple/build -name '*.ipa' | head -n 1)
           if [ -z "$ipa" ]; then
@@ -119,7 +129,6 @@ jobs:
             --apiKey "$APPLE_API_KEY" --apiIssuer "$APPLE_API_ISSUER"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: env.HAS_PROJECT != 'false'
         with:
           name: binder-ios
           path: |

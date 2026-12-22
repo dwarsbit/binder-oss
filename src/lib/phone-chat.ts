@@ -1,7 +1,9 @@
+import { AssistantError } from "@scholarkit/assistant";
 import { t } from "@scholarkit/i18n";
 import type { Project } from "@scholarkit/editor/lib/paths";
 import { readPage, writePage } from "@scholarkit/editor/lib/page-file";
 import { lookUp } from "@scholarkit/editor/references/lookup";
+import { withAiConsent } from "@scholarkit/mobile";
 import {
   BINDER_FILE,
   itemsOf,
@@ -50,6 +52,13 @@ export function phoneChatHost({
   readOnly: () => boolean;
 }): ChatHost {
   const texts = new Map<string, Promise<string[] | null>>();
+  // Nothing goes to the model before the person allows it, once.
+  const send =
+    store.assistantTurn &&
+    withAiConsent(
+      store.assistantTurn,
+      () => new AssistantError("not_allowed", "Sending to Mistral isn't allowed."),
+    );
 
   const changeHighlights = (
     itemPath: string,
@@ -142,7 +151,7 @@ export function phoneChatHost({
     freePdfs: store.openAccessPdfs,
     // The phone has no background reader: the computer reads new sources.
     canRead: () => false,
-    send: () => store.assistantTurn ?? null,
+    send: () => send ?? null,
     ours: () => true,
     openItem: () => null,
     readOnly,

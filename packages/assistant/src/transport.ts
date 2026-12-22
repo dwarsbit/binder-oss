@@ -20,6 +20,7 @@ export type AssistantErrorCode =
   | "offline"
   | "provider"
   | "team_policy"
+  | "not_allowed"
   | "failed";
 
 /** Why a turn didn't run; `errorMessage` says it to the person. */
@@ -255,6 +256,8 @@ export function errorMessage(error: unknown): string {
     case "provider":
       // From the app's own provider, already written for the person.
       return error.message;
+    case "not_allowed":
+      return t("Nothing was sent. Allow sending to Mistral to use the assistant.");
     case "team_policy":
       // The server says what the project's team allows.
       return error.message;

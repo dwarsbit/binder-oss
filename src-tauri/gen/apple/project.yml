@@ -1,0 +1,166 @@
+name: binder
+options:
+  bundleIdPrefix: com.dwarsbit.binder
+  deploymentTarget:
+    iOS: 16.0
+fileGroups: [../../src]
+configs:
+  debug: debug
+  release: release
+settingGroups:
+  app:
+    base:
+      PRODUCT_NAME: Binder
+      PRODUCT_BUNDLE_IDENTIFIER: com.dwarsbit.binder
+targetTemplates:
+  app:
+    type: application
+    sources:
+      - path: Sources
+    scheme:
+      environmentVariables:
+        RUST_BACKTRACE: full
+        RUST_LOG: info
+    settings:
+      groups: [app]
+targets:
+  binder_iOS:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+      - path: Assets.xcassets
+      # Exclude what a build leaves (static libs, folders): regenerating with xcodegen after it
+      # otherwise turns the per-configuration libapp.a copies into colliding
+      # resources ("Multiple commands produce …/libapp.a"). They are linked
+      # via LIBRARY_SEARCH_PATHS, never bundled as resources.
+      - path: Externals
+        excludes: ["*"]
+      - path: binder_iOS
+        excludes: ["PrivacyInfo.xcprivacy"]
+      # Apple's privacy manifest: copied into the app bundle.
+      - path: binder_iOS/PrivacyInfo.xcprivacy
+        buildPhase: resources
+      - path: assets
+        buildPhase: resources
+        type: folder
+      - path: LaunchScreen.storyboard
+    info:
+      path: binder_iOS/Info.plist
+      properties:
+        LSRequiresIPhoneOS: true
+        UILaunchStoryboardName: LaunchScreen
+        UIRequiredDeviceCapabilities: [arm64, metal]
+        # iPhone only, upright (as Info.ios.plist says).
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        CFBundleShortVersionString: 0.25.0
+        CFBundleVersion: "0.25.0"
+        # Kept here so `xcodegen generate` doesn't drop them from Info.plist.
+        ITSAppUsesNonExemptEncryption: false
+        UIRequiresFullScreen: true
+        NSCameraUsageDescription: Binder uses the camera to scan a book's barcode and look the book up.
+        CFBundleURLTypes:
+          - CFBundleURLSchemes: [com.dwarsbit.binder]
+            CFBundleURLName: $(PRODUCT_BUNDLE_IDENTIFIER).com.dwarsbit.binder
+    entitlements:
+      path: binder_iOS/binder_iOS.entitlements
+      properties:
+        # Where the Share extension leaves what another app shared (Sources/binder/SharedInbox.mm).
+        com.apple.security.application-groups: [group.com.dwarsbit.binder]
+    scheme:
+      environmentVariables:
+        RUST_BACKTRACE: full
+        RUST_LOG: info
+    settings:
+      base:
+        ENABLE_BITCODE: false
+        # iPhone only: no iPad build.
+        TARGETED_DEVICE_FAMILY: "1"
+        ARCHS: [arm64]
+        VALID_ARCHS: arm64 
+        LIBRARY_SEARCH_PATHS[arch=x86_64]: $(inherited) $(PROJECT_DIR)/Externals/x86_64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)
+        LIBRARY_SEARCH_PATHS[arch=arm64]: $(inherited) $(PROJECT_DIR)/Externals/arm64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)
+        ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES: true
+        EXCLUDED_ARCHS[sdk=iphoneos*]: x86_64
+      groups: [app]
+    dependencies:
+      - target: Share
+      - framework: libapp.a
+        embed: false
+      - sdk: CoreGraphics.framework
+      - sdk: Metal.framework
+      - sdk: MetalKit.framework
+      - sdk: QuartzCore.framework
+      - sdk: Security.framework
+      - sdk: UIKit.framework
+      - sdk: WebKit.framework
+    preBuildScripts:
+      - script: |
+          pnpm tauri ios xcode-script -v --platform "${PLATFORM_DISPLAY_NAME:?}" --sdk-root "${SDKROOT:?}" --framework-search-paths "${FRAMEWORK_SEARCH_PATHS:?}" --header-search-paths "${HEADER_SEARCH_PATHS:?}" --gcc-preprocessor-definitions "${GCC_PREPROCESSOR_DEFINITIONS:-}" --configuration "${CONFIGURATION:?}" ${ARCHS:?}
+        name: Build Rust Code
+        basedOnDependencyAnalysis: false
+        outputFiles:
+          - $(SRCROOT)/Externals/x86_64/${CONFIGURATION}/libapp.a
+          - $(SRCROOT)/Externals/arm64/${CONFIGURATION}/libapp.a
+  # Binder in the Share button of other apps: hands what is shared to the app.
+  Share:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ../../ios/Share
+    info:
+      path: ../../ios/Share/Info.plist
+      properties:
+        CFBundleDisplayName: Binder
+        CFBundleShortVersionString: 0.25.0
+        CFBundleVersion: "0.25.0"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+          NSExtensionAttributes:
+            # One PDF or EPUB, a link, or text. Safari shares a PDF as two items, the file and its
+            # link, so a file may have others next to it. Anything else doesn't list Binder.
+            NSExtensionActivationRule: >-
+              SUBQUERY(extensionItems, $item, SUBQUERY($item.attachments, $file,
+              ANY $file.registeredTypeIdentifiers UTI-CONFORMS-TO "com.adobe.pdf" OR
+              ANY $file.registeredTypeIdentifiers UTI-CONFORMS-TO "org.idpf.epub-container"
+              ).@count > 1).@count == 0 AND
+              SUBQUERY(extensionItems, $item, SUBQUERY($item.attachments, $part,
+              ANY $part.registeredTypeIdentifiers UTI-CONFORMS-TO "com.adobe.pdf" OR
+              ANY $part.registeredTypeIdentifiers UTI-CONFORMS-TO "org.idpf.epub-container" OR
+              ANY $part.registeredTypeIdentifiers UTI-CONFORMS-TO "public.plain-text" OR
+              (ANY $part.registeredTypeIdentifiers UTI-CONFORMS-TO "public.url" AND
+              NOT (ANY $part.registeredTypeIdentifiers UTI-CONFORMS-TO "public.file-url"))
+              ).@count == 0).@count == 0 AND
+              (SUBQUERY(extensionItems, $item, SUBQUERY($item.attachments, $file,
+              ANY $file.registeredTypeIdentifiers UTI-CONFORMS-TO "com.adobe.pdf" OR
+              ANY $file.registeredTypeIdentifiers UTI-CONFORMS-TO "org.idpf.epub-container"
+              ).@count == 1).@count == 1 OR
+              (extensionItems.@count == 1 AND
+              SUBQUERY(extensionItems, $item, SUBQUERY($item.attachments, $file,
+              ANY $file.registeredTypeIdentifiers UTI-CONFORMS-TO "com.adobe.pdf" OR
+              ANY $file.registeredTypeIdentifiers UTI-CONFORMS-TO "org.idpf.epub-container"
+              ).@count == 1).@count == 0))
+    entitlements:
+      path: ../../ios/Share/Share.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.dwarsbit.binder]
+    settings:
+      base:
+        PRODUCT_NAME: Share
+        PRODUCT_BUNDLE_IDENTIFIER: com.dwarsbit.binder.share
+        DEVELOPMENT_TEAM: $(APPLE_DEVELOPMENT_TEAM)
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_VERSION: "5.0"
+    postBuildScripts:
+      # Tauri sets the version in the app's Info.plist only; Apple wants the same one here.
+      - name: Version of the app
+        script: |
+          for key in CFBundleShortVersionString CFBundleVersion; do
+            value=$(/usr/libexec/PlistBuddy -c "Print :$key" "$PROJECT_DIR/binder_iOS/Info.plist")
+            /usr/libexec/PlistBuddy -c "Set :$key $value" "$TARGET_BUILD_DIR/$INFOPLIST_PATH"
+          done
+        basedOnDependencyAnalysis: false
+        inputFiles:
+          - $(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)
