@@ -98,6 +98,11 @@ jobs:
           IOS_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_DISTRIBUTION_CERTIFICATE_PASSWORD }}
         run: node packages/mobile/scripts/ios-profiles.mjs com.dwarsbit.binder com.dwarsbit.binder.share
 
+      # Xcode 27 leaves out the start function of a plugin that doesn't declare it public.
+      - name: Keep the plugins' start functions
+        if: env.HAS_KEY == 'true'
+        run: node packages/mobile/scripts/ios-plugins.mjs
+
       - name: Build for the App Store
         if: env.HAS_KEY == 'true'
         env:
