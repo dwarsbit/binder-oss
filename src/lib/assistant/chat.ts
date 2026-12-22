@@ -164,6 +164,7 @@ export class BinderChat {
       pagesOf: (item) => latest().pagesOf(item),
       canRead: (item) => latest().canRead(item),
       names: (kind) => latest().names?.(kind) ?? [],
+      concepts: () => latest().concepts?.() ?? [],
       searchPapers: papers ? (q) => latest().searchPapers!(q) : undefined,
       lookUp: lookUp ? (kind, id) => latest().lookUp!(kind, id) : undefined,
       freePdfs: freePdfs ? (doi) => latest().freePdfs!(doi) : undefined,
@@ -204,7 +205,9 @@ export class BinderChat {
             ? "calendar-range"
             : subject.kind === "person"
               ? "user"
-              : "map-pin",
+              : subject.kind === "concept"
+                ? "text-search"
+                : "map-pin",
       });
     if (selection)
       chips.push({
@@ -287,7 +290,7 @@ export class BinderChat {
     await this.ask(t("What do my sources say about {topic}?", { topic }));
   }
 
-  /** Asks about the timeline, a person or a place: the Ask button on its page. */
+  /** Asks about the timeline, a person, a place or a concept: the Ask button on its page. */
   async askAbout(subject: Subject, docked: boolean) {
     if (this.conversation.working) return;
     this.show(docked);
@@ -295,7 +298,11 @@ export class BinderChat {
     await this.ask(
       subject.kind === "timeline"
         ? t("What happened when, according to my sources?")
-        : t("What do my sources say about {name}?", { name: subject.name }),
+        : subject.kind === "concept"
+          ? t("How does the use of “{name}” change over time in my sources?", {
+              name: subject.name,
+            })
+          : t("What do my sources say about {name}?", { name: subject.name }),
     );
   }
 

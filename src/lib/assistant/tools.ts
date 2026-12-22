@@ -24,6 +24,7 @@ import {
 } from "../binder";
 import {
   CATEGORIES,
+  hasPlace,
   newHighlightId,
   placeMark,
   type Category,
@@ -35,7 +36,22 @@ import { isPaged, isReadable } from "../text";
 import { draftMap, passageSource, type DraftClaim } from "../arguments";
 import { writeArgdown } from "@scholarkit/argdown";
 import { findQuote, PassageIndex, passagesOf, type Passage } from "./passages";
-import { dateBounds, dateKey, parseDate, readTypedDate } from "../dates";
+import {
+  dateBounds,
+  dateKey,
+  endYear,
+  parseDate,
+  readTypedDate,
+  startYear,
+} from "../dates";
+import {
+  senseCounts,
+  sourceLabel as conceptSourceLabel,
+  whenText,
+  type Sense,
+  type Use,
+} from "../concepts";
+import { sampleUses } from "./concepts";
 import type { EntityKind } from "../people";
 import { fold } from "./events";
 
@@ -192,7 +208,26 @@ export interface BinderHost {
   canRead(item: Item): boolean;
   /** The people or places of the binder, those named without a file of their own too. */
   names?(kind: EntityKind): NameInfo[];
+  /** The concepts the binder follows through its sources. */
+  concepts?(): ConceptInfo[];
 }
+
+/** A concept as the assistant reads it: a term followed through the sources. */
+export interface ConceptInfo {
+  name: string;
+  /** One line on what the term means. */
+  about: string;
+  /** The spellings, endings and translations Binder looks for. */
+  forms: string[];
+  /** The user's notes on it. */
+  notes: string;
+  senses: Sense[];
+  /** Its uses in the sources the assistant may read, the earliest source first. */
+  uses(): Use[];
+}
+
+/** How many of a concept's uses one answer lists. */
+const MOST_USES = 60;
 
 /** Numbers shared by one conversation: citations and cards. */
 export interface Numbering {
@@ -1012,6 +1047,150 @@ export function binderKit(host: BinderHost, numbers: Numbering): Toolkit<BinderC
         t("Read about {name}", { name: stringArg(args, "name") ?? "" }),
     },
     {
+      name: "read_concept",
+      description:
+        "Reads a concept of the binder: a term the user follows through the sources over time. Gives what it means, the forms Binder looks for, the senses the user tells apart with how many uses each has, the user's notes, how many uses each source has, and the uses themselves: sentences of the sources that hold the term, the earliest source first, each with when its source was written, the source, the place and its sense. Narrow the uses to a range of years, a sense or a source; a long list is a sample spread over the sources. The sentences are the sources' own words: check one with the quote tool before you cite it. Start here for a question about how a term is used or how its meaning changes.",
+      parameters: objectOf(
+        {
+          name: str("The concept's name."),
+          from: str(
+            "Only uses in sources written in or after this year: 1500, or 340 BC.",
+          ),
+          to: str("Only uses in sources written in or before this year."),
+          sense: str('Only uses in this sense; "none" for the uses without one.'),
+          source: str(
+            "Only uses in this source: its path, or words of its title or author.",
+          ),
+        },
+        ["name"],
+      ),
+      kind: "read",
+      run: async (args) => {
+        const asked = stringArg(args, "name") ?? "";
+        const all = host.concepts?.() ?? [];
+        const concept = all.find((entry) => fold(entry.name) === fold(asked));
+        if (!concept)
+          return `No concept "${asked}" in the binder. ${
+            all.length
+              ? `The concepts: ${all
+                  .map((entry) => entry.name)
+                  .slice(0, 80)
+                  .join(", ")}.`
+              : "It follows no concepts yet: the user adds one with Track a term on the Concepts page."
+          }`;
+        const year = (name: string, end: boolean) => {
+          const text = stringArg(args, name)?.trim() ?? "";
+          if (/^-?\d{1,4}$/.test(text)) return Number(text);
+          const edtf = text ? readTypedDate(text) : null;
+          const date = edtf ? parseDate(edtf) : null;
+          return date ? (end ? endYear(date) : startYear(date)) : null;
+        };
+        const from = year("from", false);
+        const to = year("to", true);
+        const sense = fold(stringArg(args, "sense") ?? "");
+        const source = fold(stringArg(args, "source") ?? "");
+        const every = concept.uses();
+        const ofSource = (use: Use) => {
+          const { who, title } = conceptSourceLabel(use.source.item);
+          const label = fold(`${who} ${title} ${use.source.item.authors.join(" ")}`);
+          return (
+            fold(use.source.item.path) === source ||
+            source.split(/\s+/).every((word) => label.includes(word))
+          );
+        };
+        const uses = every.filter((use) => {
+          const written = use.source.date;
+          if (from !== null && (!written || endYear(written) < from)) return false;
+          if (to !== null && (!written || startYear(written) > to)) return false;
+          if (
+            sense === "none"
+              ? use.sense !== null
+              : sense && fold(use.sense ?? "") !== sense
+          )
+            return false;
+          return !source || ofSource(use);
+        });
+        const count = (n: number) => `${n} ${n === 1 ? "use" : "uses"}`;
+        const counts = senseCounts(every);
+        const parts = [`Concept: ${concept.name}`];
+        if (concept.about) parts.push(`About: ${concept.about}`);
+        parts.push(`Forms: ${concept.forms.join(", ") || "(none)"}`);
+        parts.push(
+          concept.senses.length
+            ? `Senses the user tells apart:\n${concept.senses
+                .map(
+                  (entry) =>
+                    `- ${entry.name}${entry.about ? `: ${entry.about}` : ""} (${count(counts.get(entry.name) ?? 0)})`,
+                )
+                .join("\n")}\n- no sense yet (${count(counts.get(null) ?? 0)})`
+            : "Senses: the user tells none apart yet.",
+        );
+        parts.push(`The user's notes on it:\n${concept.notes.trim() || "(none)"}`);
+        const when = (use: Use) =>
+          use.source.date
+            ? `${whenText(use.source.date)}${use.source.dated ? "" : " (published; when it was written isn't set)"}`
+            : "no date";
+        const name = (use: Use) => {
+          const { who, title } = conceptSourceLabel(use.source.item);
+          return [who, `"${title}"`].filter(Boolean).join(", ");
+        };
+        const bySource = new Map<string, { use: Use; count: number }>();
+        for (const use of uses) {
+          const entry = bySource.get(use.source.file);
+          if (entry) entry.count++;
+          else bySource.set(use.source.file, { use, count: 1 });
+        }
+        if (!uses.length) {
+          parts.push(
+            every.length
+              ? `Uses: none of its ${every.length} uses match. Widen the years, the sense or the source.`
+              : "Uses: none of the forms is in the sources you may read.",
+          );
+          return parts.join("\n\n");
+        }
+        parts.push(
+          `Sources with these uses, the earliest first:\n${[...bySource.values()]
+            .map(
+              ({ use, count: n }) =>
+                `- ${when(use)} | ${use.source.item.path} | ${name(use)} | ${count(n)}`,
+            )
+            .join("\n")}`,
+        );
+        const shown = sampleUses(uses, MOST_USES);
+        const lines: string[] = [];
+        let room = ROOM - parts.join("\n\n").length;
+        for (const use of shown) {
+          const place = hasPlace(use.page, use.source.unit)
+            ? placeMark(use.source.unit, use.page)
+            : "";
+          const text = [
+            when(use),
+            `${use.source.item.path} ${name(use)}${place ? `, ${place}` : ""}`,
+            use.otherWords ? "in other words" : `form: ${use.form ?? ""}`,
+            `sense: ${use.sense ?? "none"}`,
+            `"${use.sentence}"`,
+          ].join(" | ");
+          if (text.length > room) break;
+          room -= text.length + 1;
+          lines.push(`- ${text}`);
+        }
+        parts.push(
+          `${
+            lines.length < uses.length
+              ? `Uses: ${lines.length} of ${uses.length}, spread over the sources. Narrow the years, the sense or the source to read the others.`
+              : `Uses: ${uses.length}.`
+          }\n${lines.join("\n")}`,
+        );
+        return parts.join("\n\n");
+      },
+      describe: (args, result) =>
+        result.startsWith("No concept")
+          ? t("Looked for the concept “{name}”: the binder has none by that name", {
+              name: stringArg(args, "name") ?? "",
+            })
+          : t("Read the concept “{name}”", { name: stringArg(args, "name") ?? "" }),
+    },
+    {
       name: "propose_events",
       description:
         "Proposes events for the timeline from an item's source, as a card the user keeps or dismisses. Each is a passage copied word for word, which is checked against the source, with the date the passage gives in EDTF (1574-10-03, 1574-10, 1574, 1572/1574, 1566~), what happened in a few words, and the people and places it names. A passage the user highlighted already gets the date.",
@@ -1439,6 +1618,8 @@ export function describeStart(tool: string): string {
       return t("Reading the timeline…");
     case "read_person_or_place":
       return t("Reading about them…");
+    case "read_concept":
+      return t("Reading the concept…");
     case "quote":
       return t("Checking a quote…");
     case "find_papers":
@@ -1461,6 +1642,7 @@ How you work:
 - When the sources don't say something, say so. Don't fill in from what you know elsewhere, unless the user asks; then say that it isn't from their sources.
 - Topics are the themes of the research question. For a question about a topic, read it with read_topic first and answer from its highlights; search the sources for more when they don't cover it.
 - The timeline holds the binder's events: highlights with a date, with the people and places they name. For a question about when something happened, or about a period, use list_events; for a person or a place, read_person_or_place. To put passages on the timeline, propose_events, with only dates the passages themselves give.
+- Concepts are terms the user follows through the sources over time, with the senses they tell apart. For a question about how a term is used, when a sense appears, or how its meaning changes, use read_concept: answer from the uses it lists, in the order the sources were written, and say which period or source a claim rests on. A source's date is when it was written; where that isn't set you get the year this edition was published, so don't date a use by it.
 - You change nothing yourself. Properties, notes, highlights, topics, papers, free PDFs, background reading and argument maps are cards the user accepts. Propose them when they help, and say in one sentence what the card does.
 - To map an argument, read the passage, then propose_argument_map. When the user asks you to check a map, answer with remarks only: a premise that doesn't support its conclusion, a missing premise, an objection the text answers. Don't propose a new map unless they ask.${papers ? "\n- To find new papers use find_papers; to fill an item's properties, look_up_work then propose_properties." : ""}
 - Item paths come from list_items. Some items are kept away from you; they don't show.
@@ -1476,8 +1658,11 @@ export interface AskContext {
   subject?: Subject | null;
 }
 
-/** What a page's Ask button asks about: the timeline, a person or a place. */
-export type Subject = { kind: "timeline" } | { kind: EntityKind; name: string };
+/** What a page's Ask button asks about: the timeline, a person, a place or a concept. */
+export type Subject =
+  | { kind: "timeline" }
+  | { kind: EntityKind; name: string }
+  | { kind: "concept"; name: string };
 
 /** The user's question as the model reads it, with what it is about. */
 export function userMessage(question: string, context: AskContext): string {
@@ -1489,6 +1674,10 @@ export function userMessage(question: string, context: AskContext): string {
   if (context.subject?.kind === "timeline")
     about.push(
       "The question is about the binder's timeline: read it with list_events first.",
+    );
+  else if (context.subject?.kind === "concept")
+    about.push(
+      `The question is about the concept "${context.subject.name}", a term the user follows through the sources: read it with read_concept first.`,
     );
   else if (context.subject)
     about.push(

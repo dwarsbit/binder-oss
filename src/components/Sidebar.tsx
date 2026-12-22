@@ -12,6 +12,7 @@ import {
   Settings,
   Sparkles,
   Tag,
+  TextSearch,
 } from "lucide-react";
 import { useRef, useState } from "react";
 import { HelpButton } from "@scholarkit/editor/components/HelpButton";
@@ -37,6 +38,8 @@ export interface SidebarProps {
   /** The right-click menu of a saved list or a topic. */
   onViewMenu?: ViewMenu;
   counts: Record<"inbox" | "reading" | "notes", number>;
+  /** How many concepts the binder follows. */
+  concepts: number;
   tags: Array<{ tag: string; count: number }>;
   /** The saved lists, with how many items each shows. */
   lists: Array<{ name: string; count: number }>;
@@ -552,6 +555,13 @@ export function Sidebar(props: SidebarProps) {
               active.startsWith("place:")
             }
             onClick={() => props.onView({ kind: "timeline" })}
+          />
+          <NavRow
+            icon={<TextSearch className={ICON} aria-hidden />}
+            label={t("Concepts")}
+            count={props.concepts || undefined}
+            active={active === "concepts" || active.startsWith("concept:")}
+            onClick={() => props.onView({ kind: "concepts" })}
           />
           <NavRow
             icon={<Search className={ICON} aria-hidden />}

@@ -28,7 +28,9 @@ export type View =
   | { kind: "people" }
   | { kind: "places" }
   | { kind: "person"; name: string }
-  | { kind: "place"; name: string };
+  | { kind: "place"; name: string }
+  | { kind: "concepts" }
+  | { kind: "concept"; name: string };
 
 /** The statuses on the reading list, in the order of its board's columns. */
 export const READING: Status[] = ["to-read", "reading", "processed", "set-aside"];
@@ -38,7 +40,10 @@ export const viewKey = (view: View) =>
     ? `tag:${view.tag}`
     : view.kind === "list"
       ? `list:${view.name}`
-      : view.kind === "topic" || view.kind === "person" || view.kind === "place"
+      : view.kind === "topic" ||
+          view.kind === "person" ||
+          view.kind === "place" ||
+          view.kind === "concept"
         ? `${view.kind}:${view.name}`
         : view.kind;
 
@@ -50,7 +55,9 @@ export function viewOfKey(key: string | null): View {
   if (key?.startsWith("place:")) return { kind: "place", name: key.slice(6) };
   if (key === "reading" || key === "notes" || key === "topics" || key === "suggestions")
     return { kind: key };
+  if (key?.startsWith("concept:")) return { kind: "concept", name: key.slice(8) };
   if (key === "timeline" || key === "people" || key === "places") return { kind: key };
+  if (key === "concepts") return { kind: key };
   return { kind: "inbox" };
 }
 
@@ -69,9 +76,11 @@ export const viewTitle = (view: View) =>
                 view.kind === "people" ||
                 view.kind === "places"
               ? t("Timeline")
-              : view.kind === "tag"
-                ? view.tag
-                : view.name;
+              : view.kind === "concepts"
+                ? t("Concepts")
+                : view.kind === "tag"
+                  ? view.tag
+                  : view.name;
 
 /** Whether an item shows in a view. A saved list's filters come from `lists`. */
 export function inView(item: Item, view: View, lists: SavedList[] = []): boolean {
@@ -100,6 +109,8 @@ export function inView(item: Item, view: View, lists: SavedList[] = []): boolean
     case "places":
     case "person":
     case "place":
+    case "concepts":
+    case "concept":
       return false;
   }
 }

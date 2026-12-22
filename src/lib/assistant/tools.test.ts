@@ -1,6 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ToolOutcome } from "@scholarkit/assistant";
 import { readItem, type Item } from "../binder";
+import {
+  conceptUses,
+  EMPTY_USES,
+  matcherOf,
+  sourceDate,
+  type ConceptSource,
+} from "../concepts";
 import type { Highlight } from "../highlights";
 import {
   binderKit,
@@ -451,5 +458,108 @@ describe("Binder's tools", () => {
         subject: { kind: "person", name: "Louis de Boisot" },
       }),
     ).toContain('the person "Louis de Boisot"');
+  });
+
+  it("read a concept: its senses, its sources and its uses by date and sense", async () => {
+    const source = (entry: Item, pages: string[]): ConceptSource => ({
+      item: entry,
+      file: entry.file!,
+      pages,
+      paged: true,
+      unit: "page",
+      ...sourceDate(entry),
+    });
+    const ethics = item(
+      "items/Ethics.md",
+      "kind: book\nauthors: Aristotle\nyear: 1908\ndated: -0339~\nfile: Ethics.pdf",
+    );
+    const enquiry = item(
+      "items/Enquiry.md",
+      "kind: book\nauthors: Hume, David\nyear: 1751\nfile: Enquiry.pdf",
+    );
+    const sources = [
+      source(ethics, [
+        "Virtue, then, is a state of character. The virtues we get by first exercising them.",
+      ]),
+      source(enquiry, [
+        "",
+        "Every virtue is useful or agreeable to ourselves or to others.",
+      ]),
+    ];
+    const decided = {
+      ...EMPTY_USES,
+      senses: [{ name: "Excellence of character", about: "A settled state." }],
+      uses: [
+        {
+          sense: "Excellence of character",
+          file: "items/Ethics.pdf",
+          page: 1,
+          sentence: "Virtue, then, is a state of character.",
+        },
+      ],
+    };
+    const kit = binderKit(
+      host({
+        concepts: () => [
+          {
+            name: "Virtue",
+            about: "What makes a person good.",
+            forms: ["virtue*"],
+            notes: "The break is Machiavelli.",
+            senses: decided.senses,
+            uses: () => conceptUses(sources, matcherOf(["virtue*"]), decided).uses,
+          },
+        ],
+      }),
+      newNumbering(),
+    );
+
+    const all = (await run(kit, "read_concept", { name: "virtue" })).result;
+    expect(all).toContain("Concept: Virtue");
+    expect(all).toContain("- Excellence of character: A settled state. (1 use)");
+    expect(all).toContain("- no sense yet (2 uses)");
+    expect(all).toContain("The break is Machiavelli.");
+    expect(all).toContain(
+      '- c. 340 BC | items/Ethics.md | Aristotle, "Ethics" | 2 uses',
+    );
+    expect(all).toContain("1751 (published; when it was written isn't set)");
+    expect(all).toContain("Uses: 3.");
+    expect(all).toContain(
+      'p. 1 | form: virtue* | sense: Excellence of character | "Virtue, then, is a state of character."',
+    );
+    // The earliest source comes first.
+    expect(all.indexOf("state of character")).toBeLessThan(
+      all.indexOf("useful or agreeable"),
+    );
+
+    const late = (await run(kit, "read_concept", { name: "Virtue", from: "1700" }))
+      .result;
+    expect(late).toContain("Uses: 1.");
+    expect(late).not.toContain('state of character."');
+    const old = (await run(kit, "read_concept", { name: "Virtue", to: "300 BC" }))
+      .result;
+    expect(old).toContain("Uses: 2.");
+    const unsorted = (await run(kit, "read_concept", { name: "Virtue", sense: "none" }))
+      .result;
+    expect(unsorted).toContain("Uses: 2.");
+    const hume = (await run(kit, "read_concept", { name: "Virtue", source: "hume" }))
+      .result;
+    expect(hume).toContain("Uses: 1.");
+    expect(
+      (await run(kit, "read_concept", { name: "Virtue", from: "1900" })).result,
+    ).toContain("none of its 3 uses match");
+    expect((await run(kit, "read_concept", { name: "Honor" })).result).toContain(
+      'No concept "Honor" in the binder. The concepts: Virtue.',
+    );
+  });
+
+  it("say that a question is about a concept", () => {
+    expect(
+      userMessage("How does it change?", {
+        item: null,
+        selection: null,
+        subject: { kind: "concept", name: "Virtue" },
+      }),
+    ).toContain('the concept "Virtue"');
   });
 });

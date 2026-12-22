@@ -202,6 +202,15 @@ const PATHS: Record<string, ReactNode> = {
       <path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17" />
     </>
   ),
+  "text-search": (
+    <>
+      <path d="M21 6H3" />
+      <path d="M10 12H3" />
+      <path d="M10 18H3" />
+      <circle cx="17" cy="15" r="3" />
+      <path d="m21 19-1.9-1.9" />
+    </>
+  ),
   "calendar-range": (
     <>
       <rect width="18" height="18" x="3" y="4" rx="2" />

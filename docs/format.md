@@ -5,19 +5,21 @@ them. Binder reads and writes it, and any other tool can too: an item is
 a Markdown file with its properties in the front matter, as Cursive and
 Obsidian read them. This page says what Binder writes and what it reads.
 
-This is version 6 of the format. Version 1 has been used since Binder
+This is version 7 of the format. Version 1 has been used since Binder
 0.1; version 2 adds [topics](#topics), from Binder 0.10; version 3 adds
 [the text of a picture](#text-recognized-in-a-picture), from Binder
 0.15; version 4 adds [interviews](#an-interview) and
 [topic groups](#topics), from Binder 0.18; version 5 adds
 [people, places and dates](#people-places-and-dates), from Binder 0.23;
-version 6 adds [passages](#passages), from Binder 0.27.
+version 6 adds [passages](#passages), from Binder 0.27; version 7 adds
+[concepts](#concepts), from Binder 0.27.
 Binder writes a newer version only once a binder has what needs it: its
 first topic, its first picture's text, its first interview or topic
-group, its first person, place or date, or its first passage. Until then a binder
-stays at the version it has, and older Binders keep opening it. Nothing
-in a binder changes when it moves to a newer version. The format may
-still change before Binder 1.0. When it does, Binder brings an older
+group, its first person, place or date, its first passage, or its first
+concept. Until then a binder stays at the version it has, and older
+Binders keep opening it. Nothing in a binder changes when it moves to a
+newer version. The format may still change before Binder 1.0. When it
+does, Binder brings an older
 binder along the first time it opens it, and says so.
 
 ## A binder
@@ -44,8 +46,11 @@ Thesis/
 │   └── Reading on screen.md
 ├── people/
 │   └── William of Orange.md
-└── places/
-    └── Leiden.md
+├── places/
+│   └── Leiden.md
+└── concepts/
+    ├── Attention.md
+    └── Attention.uses.md
 ```
 
 - The folder's name is the binder's name.
@@ -58,6 +63,9 @@ Thesis/
   [Topics](#topics).
 - `people/` and `places/` hold a file for each person and place, with
   your notes on them: see [People, places and dates](#people-places-and-dates).
+- `concepts/` holds a file for each term you follow through the
+  sources, with what you decided about its uses in a file next to it:
+  see [Concepts](#concepts).
 - Binder reads every Markdown file in the folder and the folders in it,
   so an item can live in any folder. It writes new items to `items/`.
 - A folder whose name starts with a dot, such as `.git`, is left alone.
@@ -878,6 +886,160 @@ web page or a chapter it is how far into the text it stands. Binder reads
 the other numbers from the file when you open it, and keeps to these.
 They go when the item gets another file. The passages of the highlights
 stay: they are the same in every edition.
+
+## Concepts
+
+A concept is a term you follow through every source of the binder, in
+the order the sources were written, to see how its meaning shifts, such
+as **virtue** from Aristotle to MacIntyre. Concepts are part of version
+7 of the format.
+
+A concept is a Markdown file in `concepts/`, named after the term:
+
+```markdown
+---
+kind: concept
+about: What makes a person good, and what the word is taken to mean.
+forms: [virtue, virtues, vertue, virtut*, virtù, Tugend*, ἀρετή]
+leave-out: [by virtue of, in virtue of]
+---
+
+My notes on the concept, in blocks, as in an item.
+```
+
+| Property    | Value                                                                                                         |
+| ----------- | ------------------------------------------------------------------------------------------------------------- |
+| `kind`      | `concept`. A file with it is a concept, not an item.                                                          |
+| `about`     | One line on what the term means. It can be left out.                                                          |
+| `forms`     | The spellings, endings and translations to look for, as a list. A form can be several words.                  |
+| `leave-out` | Phrases in which the word means something else, as a list. A form inside one isn't a use. It can be left out. |
+
+The body is your notes. Lines of the front matter Binder doesn't know
+are kept as written. A concept's name follows the rules of topic names.
+
+### Uses
+
+A use is one sentence of a source that holds a form. Binder finds the
+uses on your computer, in the text it keeps of each PDF, e-book, kept
+web page and recognized scan, every time it shows a concept. It doesn't
+write them down: the files hold only what you decided.
+
+- A form matches whole words. Capitals, accents and breathings don't
+  matter, the long s is an s, and `æ`, `œ` and `ß` are `ae`, `oe` and
+  `ss`: `arete` finds “aretē”, and `ἀρετή` finds “ἀρετῆς” only with a
+  star.
+- A form that ends in `*` takes any ending: `Tugend*` finds “Tugenden”
+  and “Tugendlehre”. Without it a form is exact.
+- A word broken over a line with a hyphen is read as one word.
+- A sentence ends at `.`, `!`, `?` or `…` before a space and a capital
+  or a digit, but not after an initial or a short word such as `p.` or
+  `cf.`. A sentence longer than about 360 characters is cut to the words
+  around the form.
+- The same sentence twice on a page counts once.
+- Notes, highlights, interviews and the text of pictures aren't
+  searched: only the sources' own text counts.
+
+A source stands at the date it was written: the item's `dated`
+property, as on the timeline. An item without it stands at its `year`,
+the year it was published, and Binder marks it as not dated yet.
+
+### What you decided
+
+What you decided about a concept's uses is in a file next to it, named
+after it with `.uses.md`:
+
+```markdown
+---
+concept: Virtue
+---
+
+## Senses
+
+- **Excellence of character** · A settled state of character that makes a person good.
+- **Useful or agreeable quality** · Whatever others approve of as useful or pleasing.
+
+## Uses
+
+- **Excellence of character** · [p. 36](../items/Nicomachean%20Ethics.pdf#page=36) · “Virtue, then, is a state of character concerned with choice, lying in a mean.”
+- **Useful or agreeable quality** · [p. 104](../items/Enquiry.pdf#page=104) · other words · “Personal Merit consists altogether in the possession of mental qualities.”
+
+## Left out
+
+- [p. 3](../items/Nicomachean%20Ethics.pdf#page=3) · “The virtue of this edition is its index.”
+```
+
+- **Senses** lists the senses you tell apart, in your order: a name in
+  bold and, after `·`, one line on what it means. A concept has up to
+  eight.
+- **Uses** has a line for each use you gave a sense: the sense in bold,
+  a [link to its page](#a-link-to-a-page) in the source's file, and the
+  sentence between `“` and `”`. A use has one sense. A use without a
+  line isn't sorted yet.
+- `· other words` after the link marks a passage on the same idea that
+  holds none of the forms. It counts as a use because you kept it; its
+  sense can be left out.
+- **Left out** has a line for each use you took out one by one. It
+  doesn't count.
+- `dismissed` in the front matter lists short keys of what the
+  assistant proposed and you dismissed, so it isn't proposed again.
+
+Binder finds a line's use again by its file and its sentence, without
+regard for spaces, capitals and the kind of quotes. When the source's
+file is replaced, a sentence the new file still has keeps its sense
+wherever it stands now; one it doesn't have stays in the list, marked as
+not found. When a sense gets another name, its uses follow; when it is
+deleted, its uses are not sorted again. When a concept gets another
+name, its files do too; when it is deleted, they move to the trash.
+Lines Binder doesn't know are kept as written. The file goes when
+nothing is left in it.
+
+### What the assistant proposes
+
+What the assistant proposes for a concept is in a third file, named
+after it with `.assistant.md`, until you keep or dismiss it:
+
+```markdown
+---
+assistant-of: Virtue.md
+model: mistral-large-latest
+provider: Mistral
+written: 2026-12-22
+---
+
+## Proposed senses
+
+- **Excellence of character** · A settled state of character that makes a person good.
+  - [p. 36](../items/Nicomachean%20Ethics.pdf#page=36) · “Virtue, then, is a state of character concerned with choice”
+
+## Proposed uses
+
+- **Excellence of character** · [p. 38](../items/Nicomachean%20Ethics.pdf#page=38) · “Moral virtue comes about as a result of habit.”
+- **Useful or agreeable quality** · [p. 104](../items/Enquiry.pdf#page=104) · other words · “Personal Merit consists altogether in the possession of mental qualities.”
+
+## How its use changes
+
+For Aristotle virtue is a settled state of character. [Aristotle, p. 36](../items/Nicomachean%20Ethics.pdf#page=36&text=Virtue%2C%20then%2C%20is%20a%20state%20of%20character)
+Hume counts every quality that is useful or agreeable. [Hume, p. 104](../items/Enquiry.pdf#page=104&text=Every%20virtue%20is%20useful%20or%20agreeable)
+```
+
+- **Proposed senses** has a line for each sense, as in the uses file,
+  with the uses it quotes for it under it. Binder checks each quote
+  against the source's text and leaves out a sense without one.
+- **Proposed uses** has a line for each use the assistant sorted, as in
+  the uses file, and for each passage it found on the same idea in other
+  words. Keeping one moves its line to the uses file.
+- **How its use changes** is a short note, a sentence a line. Each
+  sentence ends in a link to the use it rests on; a sentence the
+  assistant gave without a use of the sources is left out.
+
+The front matter is that of [what the assistant wrote](#what-the-assistant-wrote)
+about an item. The file goes when nothing is left in it.
+
+**Export as Markdown…** and **Export as CSV…** in a concept's menu
+write the concept as Markdown (what it means, its forms, the senses,
+your notes and every use by source) or its uses as a CSV file: when the
+source was written, the year, whether that date is `dated`, the author,
+the source, the page, the form, the sense and the sentence.
 
 ## What Binder can rebuild
 

@@ -16,7 +16,7 @@ import { highlightsPathOf, readHighlights } from "./highlights";
  */
 
 /** The newest version of the format this Binder reads and writes. */
-export const FORMAT = 6;
+export const FORMAT = 7;
 /**
  * The version a binder keeps until it gets its first topic: Binder 0.9
  * and older read it, and can't read the highlights of version 2.
@@ -32,6 +32,8 @@ export const INTERVIEWS_FORMAT = 4;
 export const TIMELINE_FORMAT = 5;
 /** The version that brought passages: the numbers a work is cited by, whatever the edition. */
 export const PASSAGES_FORMAT = 6;
+/** The version that brought concepts: a term followed through the sources. */
+export const CONCEPTS_FORMAT = 7;
 /** The file that makes a folder a binder and holds its research question. */
 export const BINDER_FILE = "binder.md";
 /** The folder new items are written to. */
@@ -475,21 +477,26 @@ export function writeBinderFormat(source: string | undefined, version: number): 
 
 /**
  * Files next to an item that aren't items: its highlights, what the assistant wrote, an
- * interview's transcript and the text read from its picture.
+ * interview's transcript and the text read from its picture. Also the files next to a
+ * concept: its uses and what the assistant proposes for it.
  */
 export const isCompanionPath = (path: string) =>
-  /\.(?:highlights|assistant|transcript)\.md$/i.test(path) || isExtractPath(path);
+  /\.(?:highlights|assistant|transcript|uses)\.md$/i.test(path) || isExtractPath(path);
 
 /** Whether a file is a topic: `kind: topic` in its front matter. */
 export function isTopicSource(source: string): boolean {
   return indexKind(source) === "topic";
 }
 
-/** What a file in the binder's index is: a topic, a person or a place; null for an item. */
-export function indexKind(source: string): "topic" | "person" | "place" | null {
+/** What a file in the binder's index is: a topic, a person, a place or a concept; null for an item. */
+export function indexKind(
+  source: string,
+): "topic" | "person" | "place" | "concept" | null {
   const properties = parseProperties(readPage(source).properties);
   const kind = text(properties, "kind").toLowerCase();
-  return kind === "topic" || kind === "person" || kind === "place" ? kind : null;
+  return kind === "topic" || kind === "person" || kind === "place" || kind === "concept"
+    ? kind
+    : null;
 }
 
 /** The topics of a highlights file's highlights, each once. */
@@ -498,8 +505,8 @@ function topicsInHighlights(source: string | undefined): string[] {
 }
 
 /**
- * Every item of a binder: every Markdown file but `binder.md`, topics, people, places and
- * the files next to items.
+ * Every item of a binder: every Markdown file but `binder.md`, topics, people, places,
+ * concepts and the files next to items and concepts.
  */
 export function itemsOf(project: Project): Item[] {
   return Object.entries(project.pages)

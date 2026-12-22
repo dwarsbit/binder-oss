@@ -36,6 +36,7 @@ import {
   SearchDialog,
   type SearchFilterOptions,
 } from "@scholarkit/editor/components/SearchDialog";
+import type { SearchEngine } from "@scholarkit/search";
 import { IndexSearch } from "@scholarkit/search/indexed";
 import { VectorMeaning } from "@scholarkit/search/vectors";
 import { MemorySearch } from "@scholarkit/search/memory";
@@ -55,6 +56,13 @@ import {
   type EventFinder,
 } from "@/components/TimelinePage";
 import type { NameQuestion } from "@/components/NameQuestions";
+import {
+  ConceptPage,
+  type ConceptActions,
+  type ConceptAssistant,
+  type ConceptRun,
+} from "@/components/ConceptPage";
+import { ConceptsPage } from "@/components/ConceptsPage";
 import { EntityPage } from "@/components/EntityPage";
 import type { EventChanges } from "@/components/EventDialog";
 import {
@@ -182,6 +190,7 @@ import {
   today,
   TOPICS_FORMAT,
   INTERVIEWS_FORMAT,
+  CONCEPTS_FORMAT,
   PASSAGES_FORMAT,
   TIMELINE_FORMAT,
   writeBinderAssistant,
@@ -272,6 +281,7 @@ import {
   isPaged,
   isPdf,
   isReadable,
+  normalize,
   readText,
   textOfBytes,
   updateIndex,
@@ -323,6 +333,61 @@ import { useAssistantRuns, type Start } from "@/lib/assistant/runs";
 import { completeWith, ownTurn } from "@/lib/assistant/transport";
 import { BinderChat, useChat, type ChatHost } from "@/lib/assistant/chat";
 import { quoteWords } from "@/lib/assistant/passages";
+import {
+  addSense,
+  changeSense,
+  conceptCsv,
+  conceptFiles,
+  conceptSources,
+  conceptUses,
+  matcherOf,
+  readConceptFile,
+  conceptMarkdown,
+  conceptName,
+  conceptPathFor,
+  CONCEPTS,
+  EMPTY_USES,
+  noUses,
+  readUses,
+  removeSense,
+  usesPathOf,
+  withLeftOut,
+  withSense,
+  writeConceptFile,
+  writeUses,
+  type ConceptChanges,
+  type ConceptSource,
+  type UsesFile,
+} from "@/lib/concepts";
+import {
+  changeMarkdown,
+  changeNote,
+  countForm,
+  emptyConceptNote,
+  noConceptNote,
+  otherWords,
+  proposalKey,
+  proposeSenses,
+  readConceptNote,
+  sortUses,
+  suggestForms,
+  withoutProposedSense,
+  withoutProposedUse,
+  writeConceptNote,
+  type ConceptAsk,
+  type ConceptNote,
+  type FoundPassage,
+} from "@/lib/assistant/concepts";
+import {
+  useConceptSources,
+  useConceptSummaries,
+  useConceptUses,
+} from "@/lib/use-concepts";
+import {
+  TrackTermDialog,
+  type FormSuggester,
+  type TrackedTerm,
+} from "@/components/TrackTermDialog";
 import { withEvents, type PropertyChange } from "@/lib/assistant/tools";
 import {
   AskAssistantButton,
@@ -359,6 +424,9 @@ const ACTIVATION_ITEMS = 5;
 
 /** A run that only looks for events: the item's path after this, in the assistant's queue. */
 const EVENTS_RUN = "events:";
+const CONCEPT_RUN = "concept:";
+const NO_CONCEPT_SOURCES: ConceptSource[] = [];
+const NO_FORMS: string[] = [];
 
 const escapeHtml = (text: string) =>
   text
@@ -653,6 +721,11 @@ export default function App({
     name: string;
   } | null>(null);
   const entityEditor = useRef<TiptapEditor | null>(null);
+  /** The term being tracked, or the concept whose forms are being changed. */
+  const [tracking, setTracking] = useState<{ concept: string | null } | null>(null);
+  /** The concept waiting on a yes before it goes. */
+  const [deletingConcept, setDeletingConcept] = useState<string | null>(null);
+  const conceptEditor = useRef<TiptapEditor | null>(null);
   const topicEditor = useRef<TiptapEditor | null>(null);
   /** The source a topic page opens at: a count in the overview. */
   const [topicFocus, setTopicFocus] = useState<string | null>(null);
@@ -819,6 +892,46 @@ export default function App({
       : view.kind === "place"
         ? (places.find((entry) => entry.name === view.name) ?? null)
         : null;
+  const concepts = useMemo(() => (project ? conceptFiles(project) : []), [project]);
+  const concept =
+    view.kind === "concept"
+      ? (concepts.find((entry) => entry.name === view.name) ?? null)
+      : null;
+  const conceptSourcesNow = useConceptSources(
+    project,
+    items,
+    textIndex,
+    view.kind === "concepts" || view.kind === "concept" || tracking !== null,
+  );
+  const conceptPath = concept?.path ?? null;
+  const usesSource = conceptPath ? project?.pages[usesPathOf(conceptPath)] : undefined;
+  const decided = useMemo(
+    () => (conceptPath ? readUses(usesSource, conceptPath) : EMPTY_USES),
+    [usesSource, conceptPath],
+  );
+  const conceptNoteSource = conceptPath
+    ? project?.pages[assistantPathOf(conceptPath)]
+    : undefined;
+  const conceptNote = useMemo(
+    () =>
+      conceptPath && conceptNoteSource !== undefined
+        ? readConceptNote(conceptNoteSource, conceptPath)
+        : null,
+    [conceptNoteSource, conceptPath],
+  );
+  const conceptFound = useConceptUses(
+    concept ? conceptSourcesNow : NO_CONCEPT_SOURCES,
+    concept?.forms ?? NO_FORMS,
+    concept?.leaveOut ?? NO_FORMS,
+    decided,
+    conceptNote?.uses,
+  );
+  const conceptSummaries = useConceptSummaries(
+    conceptSourcesNow,
+    concepts,
+    (entry) => readUses(project?.pages[usesPathOf(entry.path)], entry.path),
+    view.kind === "concepts",
+  );
   const source = project && selected ? (project.pages[selected] ?? null) : null;
   const item = useMemo(
     () => (selected && source !== null ? readItem(selected, source) : null),
@@ -840,7 +953,12 @@ export default function App({
       setView({ kind: "timeline" });
       saveView("timeline");
     }
-  }, [project, view, list, topic, entity]);
+    // A concept that is gone makes way for the list of concepts.
+    if (project && view.kind === "concept" && !concept) {
+      setView({ kind: "concepts" });
+      saveView("concepts");
+    }
+  }, [project, view, list, topic, entity, concept]);
 
   // Links name the open item by its title as it was when it was opened.
   useEffect(() => {
@@ -2004,6 +2122,8 @@ export default function App({
   const startReading: Start = async (key, signal, progress) => {
     if (key.startsWith(EVENTS_RUN))
       return startFindingEvents(key.slice(EVENTS_RUN.length), signal, progress);
+    if (key.startsWith(CONCEPT_RUN))
+      return startConceptRun(key.slice(CONCEPT_RUN.length), signal, progress);
     const path = key;
     const current = fresh.current;
     if (!current || !(path in current.pages)) throw new Error(t("The item is gone."));
@@ -2146,6 +2266,150 @@ export default function App({
       "{count} statements were left out: their passage isn't in the source.",
     );
   };
+  /**
+   * The assistant works on a concept: it proposes senses, sorts uses, looks
+   * for the same idea in other words or writes how the use changes. What it
+   * proposes goes into the concept's assistant file, for you to keep or dismiss.
+   */
+  const startConceptRun: Start = async (key, signal, progress) => {
+    const kind = key.slice(0, key.indexOf(":")) as ConceptRun;
+    const path = key.slice(key.indexOf(":") + 1);
+    const current = fresh.current;
+    if (!current || !(path in current.pages))
+      throw new Error(t("The concept is gone."));
+    const settings = assistantSnapshot();
+    const send = modelFor(settings);
+    if (!send) throw new Error(t("Set up the assistant in Settings first."));
+    const ours = sourceOf(settings, signedIn) === "scholarkit";
+    const file = readConceptFile(path, current.pages[path]);
+    const kept = readUses(current.pages[usesPathOf(path)], path);
+    const notePath = assistantPathOf(path);
+    const earlier =
+      current.pages[notePath] === undefined
+        ? null
+        : readConceptNote(current.pages[notePath], path);
+    progress(t("Looking through your sources"));
+    const sources = conceptSources(current, itemsOf(current), indexed.current);
+    const found = conceptUses(
+      sources,
+      matcherOf(file.forms, file.leaveOut),
+      kept,
+      earlier?.uses,
+    );
+    const ask: ConceptAsk = {
+      concept: file,
+      senses: kept.senses,
+      complete: completeWith(send),
+      signal,
+      budget: budgetFor(!ours && isLocalUrl(settings.baseUrl)),
+      progress,
+    };
+    let change: (note: ConceptNote) => ConceptNote;
+    let said: string | null = null;
+    let leftOut = 0;
+    if (kind === "senses") {
+      const { senses } = await proposeSenses({ ...ask, uses: found.uses });
+      if (!senses.length)
+        said = t("The assistant found no other senses in the uses it read.");
+      change = (note) => ({ ...note, senses });
+    } else if (kind === "sort") {
+      const { uses } = await sortUses({
+        ...ask,
+        // The uses that wait for you to keep or dismiss a proposal aren't sorted again.
+        uses: found.uses.filter((use) => !use.otherWords && !use.proposed),
+        dismissed: kept.dismissed,
+      });
+      if (!uses.length)
+        said = t("The assistant couldn't tell the sense of the uses that are left.");
+      change = (note) => ({
+        ...note,
+        uses: [
+          ...note.uses.filter(
+            (use) => !uses.some((other) => proposalKey(other) === proposalKey(use)),
+          ),
+          ...uses,
+        ],
+      });
+    } else if (kind === "other") {
+      progress(t("Searching by meaning"));
+      const results = await (searchEngine as SearchEngine).searchMeaning?.({
+        text: [file.name, file.about, ...kept.senses.map((sense) => sense.about)]
+          .filter(Boolean)
+          .join(". "),
+        scope: "sources",
+        limit: 12,
+      });
+      if (!results) throw new Error(t("Search by meaning isn't available now."));
+      if (!results.ready)
+        throw new Error(
+          t(
+            "Binder is still getting this binder ready for search by meaning. Try again in a few minutes.",
+          ),
+        );
+      const passages: FoundPassage[] = [];
+      for (const group of results.groups) {
+        const from = sources.find((entry) => entry.item.path === group.item);
+        if (!from) continue;
+        for (const hit of group.hits) {
+          const page = "n" in hit.place ? hit.place.n : null;
+          const whole = from.pages[(page ?? 1) - 1] ?? "";
+          const excerpt = hit.excerpt.map((piece) => piece.text).join("");
+          passages.push({
+            file: from.file,
+            page: from.paged ? page : null,
+            who: authorsShort(from.item.authors) || from.item.title,
+            // A short page whole; of a long one, what search showed.
+            text: whole && whole.length <= 1500 ? normalize(whole) : excerpt,
+          });
+        }
+      }
+      const result = await otherWords({
+        ...ask,
+        passages,
+        dismissed: kept.dismissed,
+        known: new Set(found.uses.map((use) => use.key)),
+      });
+      leftOut = result.unchecked;
+      if (!result.uses.length)
+        said = t("The assistant found no passage on the same idea in other words.");
+      change = (note) => ({
+        ...note,
+        uses: [
+          ...note.uses,
+          ...result.uses.filter(
+            (use) =>
+              !note.uses.some((other) => proposalKey(other) === proposalKey(use)),
+          ),
+        ],
+      });
+    } else {
+      const result = await changeNote({
+        ...ask,
+        uses: found.uses.filter((use) => !use.proposed),
+      });
+      leftOut = result.unchecked;
+      change = (note) => ({ ...note, change: result.change });
+    }
+    const latest = fresh.current;
+    if (!latest || !(path in latest.pages)) throw new Error(t("The concept is gone."));
+    const model = ours ? OUR_MODEL : settings.model;
+    const provider = providerLabel(settings, signedIn);
+    changeConceptNote(path, (note) =>
+      change({
+        ...(note ?? emptyConceptNote(model, provider, today())),
+        model,
+        provider,
+        written: today(),
+      }),
+    );
+    if (said) return said;
+    if (!leftOut) return null;
+    return tn(
+      leftOut,
+      "{count} statement was left out: its passage isn't in the source.",
+      "{count} statements were left out: their passage isn't in the source.",
+    );
+  };
   const runs = useAssistantRuns(startReading);
   /** How many sources the assistant was asked to look in for events, for “3 of 12”. */
   const [eventBatch, setEventBatch] = useState(0);
@@ -2244,6 +2508,28 @@ export default function App({
       names: (kind) => {
         const now = fresh.current;
         return now ? nameInfos(now, itemsOf(now), kind) : [];
+      },
+      concepts: () => {
+        const now = fresh.current;
+        if (!now) return [];
+        // Only the sources the assistant may read count as uses for it.
+        const open = itemsOf(now).filter((entry) => mayRead(entry, now));
+        let sources: ConceptSource[] | null = null;
+        return conceptFiles(now).map((file) => ({
+          name: file.name,
+          about: file.about,
+          forms: file.forms,
+          notes: file.markdown,
+          senses: readUses(now.pages[usesPathOf(file.path)], file.path).senses,
+          uses: () => {
+            sources ??= conceptSources(now, open, indexed.current);
+            return conceptUses(
+              sources,
+              matcherOf(file.forms, file.leaveOut),
+              readUses(now.pages[usesPathOf(file.path)], file.path),
+            ).uses;
+          },
+        }));
       },
       keepHighlights: (path, kept) =>
         changeHighlights(path, (list) => {
@@ -3004,6 +3290,139 @@ export default function App({
     }
     commit(next);
     showView({ kind: kind === "person" ? "people" : "places" });
+  };
+
+  /** Writes a concept's file, with the concepts folder in the binder. */
+  const writeConcept = (name: string, changes: ConceptChanges) => {
+    if (!fresh.current) return;
+    // Older Binders don't know these files: they'd show them as items.
+    markFormat(CONCEPTS_FORMAT);
+    const current = fresh.current;
+    const path =
+      conceptFiles(current).find((file) => file.name === name)?.path ??
+      conceptPathFor(name);
+    const next = writeConceptFile(current.pages[path], changes);
+    if (current.pages[path] === next) return;
+    commit({
+      ...current,
+      folders: current.folders.includes(CONCEPTS)
+        ? current.folders
+        : [...current.folders, CONCEPTS],
+      pages: { ...current.pages, [path]: next },
+    });
+    void persist(store.writePage(path, next));
+  };
+
+  /** Starts following a term, or changes the forms of a concept, and opens its page. */
+  const trackTerm = (term: TrackedTerm, before: string | null) => {
+    if (before === null) {
+      writeConcept(term.name, {
+        about: term.about,
+        forms: term.forms,
+        leaveOut: term.leaveOut,
+      });
+      showView({ kind: "concept", name: term.name });
+    } else writeConcept(before, { forms: term.forms, leaveOut: term.leaveOut });
+    setTracking(null);
+  };
+
+  /** A concept's files: its page, what you decided on its uses, and the assistant's. */
+  const conceptPaths = (path: string) => [
+    path,
+    usesPathOf(path),
+    assistantPathOf(path),
+  ];
+
+  /** Gives a concept another name: its files move with it. */
+  const renameConcept = (from: string, wanted: string) => {
+    const to = conceptName(wanted);
+    if (!to || to === from) return;
+    const current = fresh.current;
+    if (!current) return;
+    const files = conceptFiles(current);
+    if (
+      files.some(
+        (other) => other.name !== from && other.name.toLowerCase() === to.toLowerCase(),
+      )
+    )
+      throw new Error(t("Another concept has this name."));
+    const file = files.find((entry) => entry.name === from);
+    if (!file) return;
+    const moved = join(parentOf(file.path), `${to}.md`);
+    let next = current;
+    const targets = conceptPaths(moved);
+    for (const [index, path] of conceptPaths(file.path).entries()) {
+      if (next.pages[path] === undefined) continue;
+      next = renameIn(next, path, targets[index]);
+      void persist(store.rename(path, targets[index]));
+    }
+    // What you decided names its concept: the name moves with the file.
+    const usesPath = usesPathOf(moved);
+    if (next.pages[usesPath] !== undefined) {
+      const text = writeUses(readUses(next.pages[usesPath], moved), moved);
+      if (text !== next.pages[usesPath]) {
+        next = { ...next, pages: { ...next.pages, [usesPath]: text } };
+        void persist(store.writePage(usesPath, text));
+      }
+    }
+    commit(next);
+    relink(next, current.pages, file.path, moved);
+    setView({ kind: "concept", name: to });
+    saveView(viewKey({ kind: "concept", name: to }));
+  };
+
+  /** Stops following a term: its files go to the trash. The sources stay as they are. */
+  const deleteConcept = (name: string) => {
+    const current = fresh.current;
+    if (!current) return;
+    const file = conceptFiles(current).find((entry) => entry.name === name);
+    if (!file) return;
+    let next = current;
+    for (const path of conceptPaths(file.path)) {
+      if (next.pages[path] === undefined) continue;
+      next = removeFrom(next, path);
+      void persist(store.remove(path));
+    }
+    commit(next);
+    showView({ kind: "concepts" });
+  };
+
+  /** Changes what you decided on a concept's uses; a file with nothing left in it goes. */
+  const changeUses = (path: string, change: (file: UsesFile) => UsesFile) => {
+    const current = fresh.current;
+    if (!current || current.pages[path] === undefined) return;
+    markFormat(CONCEPTS_FORMAT);
+    const latest = fresh.current ?? current;
+    const usesPath = usesPathOf(path);
+    const before = latest.pages[usesPath];
+    const file = change(readUses(before, path));
+    if (noUses(file)) {
+      if (before === undefined) return;
+      commit(removeFrom(latest, usesPath));
+      void persist(store.remove(usesPath));
+      return;
+    }
+    writeSource(usesPath, writeUses(file, path, before));
+  };
+
+  /** Changes what the assistant proposes for a concept; a file with nothing left goes. */
+  const changeConceptNote = (
+    path: string,
+    change: (note: ConceptNote | null) => ConceptNote | null,
+  ) => {
+    const current = fresh.current;
+    if (!current || current.pages[path] === undefined) return;
+    const notePath = assistantPathOf(path);
+    const before = current.pages[notePath];
+    const next = change(before === undefined ? null : readConceptNote(before, path));
+    if (!next || noConceptNote(next)) {
+      if (before === undefined) return;
+      commit(removeFrom(current, notePath));
+      void persist(store.remove(notePath));
+      return;
+    }
+    markFormat(CONCEPTS_FORMAT);
+    writeSource(notePath, writeConceptNote(next, path));
   };
 
   /** Puts a highlight on the timeline, corrects it there, or takes it off. */
@@ -4219,6 +4638,257 @@ export default function App({
       }
     />
   );
+  const conceptsPage = view.kind === "concepts" && (
+    <ConceptsPage
+      binder={project?.name ?? ""}
+      concepts={concepts}
+      summaries={conceptSummaries.summaries}
+      progress={conceptSummaries}
+      sources={conceptSourcesNow.length}
+      readOnly={Boolean(readOnly)}
+      onOpen={(name) => showView({ kind: "concept", name })}
+      onTrack={() => setTracking({ concept: null })}
+      start={menuButton}
+      end={
+        <>
+          {share}
+          {account}
+        </>
+      }
+    />
+  );
+  const conceptActions: ConceptActions = {
+    readOnly: Boolean(readOnly),
+    onOpenUse: (use) =>
+      opensInReader(use.source.file) && fileSet.has(use.source.file)
+        ? readSource(use.source.item.path, {
+            page: use.page,
+            highlight: null,
+            find: null,
+            passage: quoteWords(use.sentence),
+          })
+        : showItem(use.source.item.path),
+    onOpenItem: showItem,
+    onLeaveOut: (use, out) =>
+      concept &&
+      changeUses(concept.path, (file) =>
+        withLeftOut(file, { ...use, file: use.source.file }, out),
+      ),
+    onSetDate: (path, dated) => changeItem(path, { dated }),
+    onSense: (use, sense) =>
+      concept &&
+      changeUses(concept.path, (file) =>
+        withSense(file, { ...use, file: use.source.file }, sense),
+      ),
+    onAddSense: (name) =>
+      concept && changeUses(concept.path, (file) => addSense(file, name)),
+    onChangeSense: (name, changes) =>
+      concept && changeUses(concept.path, (file) => changeSense(file, name, changes)),
+    onRemoveSense: (name) =>
+      concept && changeUses(concept.path, (file) => removeSense(file, name)),
+    onKeepSense: (sense) => {
+      if (!concept) return;
+      changeUses(concept.path, (file) => {
+        let next = addSense(file, sense.name, sense.about);
+        if (!next.senses.some((entry) => entry.name === sense.name)) return file;
+        for (const example of sense.examples)
+          next = withSense(
+            next,
+            { ...example, key: proposalKey(example), otherWords: false },
+            sense.name,
+          );
+        return next;
+      });
+      changeConceptNote(
+        concept.path,
+        (note) => note && withoutProposedSense(note, sense.name),
+      );
+    },
+    onDismissSense: (name) =>
+      concept &&
+      changeConceptNote(
+        concept.path,
+        (note) => note && withoutProposedSense(note, name),
+      ),
+    onKeepUses: (uses) => {
+      if (!concept) return;
+      changeUses(concept.path, (file) =>
+        uses.reduce(
+          (next, use) =>
+            use.proposed
+              ? withSense(next, { ...use, file: use.source.file }, use.proposed.sense)
+              : next,
+          file,
+        ),
+      );
+      changeConceptNote(
+        concept.path,
+        (note) =>
+          note && uses.reduce((next, use) => withoutProposedUse(next, use.key), note),
+      );
+    },
+    onDismissUse: (use) => {
+      if (!concept) return;
+      // Not proposed again: the uses file remembers.
+      changeUses(concept.path, (file) => ({
+        ...file,
+        dismissed: file.dismissed.includes(use.key)
+          ? file.dismissed
+          : [...file.dismissed, use.key],
+      }));
+      changeConceptNote(
+        concept.path,
+        (note) => note && withoutProposedUse(note, use.key),
+      );
+    },
+    onTakeNote: () => {
+      if (!concept || !conceptNote?.change.length) return;
+      const text = changeMarkdown(conceptNote, concept.path);
+      writeConcept(concept.name, {
+        markdown: `${concept.markdown.trimEnd()}${concept.markdown.trim() ? "\n\n" : ""}${text}\n`,
+      });
+      setOpened((n) => n + 1);
+      changeConceptNote(concept.path, (note) => note && { ...note, change: [] });
+    },
+    onDismissNote: () =>
+      concept &&
+      changeConceptNote(concept.path, (note) => note && { ...note, change: [] }),
+    onOpenPlace: ({ file, page, quote }) => {
+      const owner = items.find((entry) => entry.file === file);
+      if (!owner) return;
+      if (opensInReader(file) && fileSet.has(file))
+        readSource(owner.path, {
+          page,
+          highlight: null,
+          find: null,
+          passage: quoteWords(quote),
+        });
+      else showItem(owner.path);
+    },
+    onExport: (kind) => {
+      if (!concept || !conceptFound.uses) return;
+      (kind === "csv"
+        ? saveTextFile(`${concept.name}.csv`, CSV, conceptCsv(conceptFound.uses))
+        : saveTextFile(
+            `${concept.name}.md`,
+            MARKDOWN,
+            conceptMarkdown(concept, decided, conceptFound.uses),
+          )
+      ).catch((error: unknown) => setProblem(messageOf(error)));
+    },
+  };
+  const conceptRunning =
+    concept && runs.state.running?.path.startsWith(CONCEPT_RUN)
+      ? runs.state.running
+      : null;
+  const conceptKeys = concept
+    ? (["senses", "sort", "other", "change"] as const).map(
+        (kind) => `${CONCEPT_RUN}${kind}:${concept.path}`,
+      )
+    : [];
+  const conceptRunKey = conceptKeys.find((key) => key === conceptRunning?.path);
+  const conceptSaid = conceptKeys.find(
+    (key) => runs.state.errors[key] ?? runs.state.notes[key],
+  );
+  const conceptAssistant: ConceptAssistant | undefined =
+    concept &&
+    project &&
+    !readOnly &&
+    readBinderInfo(project).assistant &&
+    canRun(assistant, signedIn)
+      ? {
+          running: conceptRunKey
+            ? {
+                kind: conceptRunKey
+                  .slice(CONCEPT_RUN.length)
+                  .split(":")[0] as ConceptRun,
+                step: conceptRunning!.step,
+              }
+            : null,
+          busy: Boolean(runs.state.running) || runs.state.queued.length > 0,
+          error: conceptSaid ? (runs.state.errors[conceptSaid] ?? null) : null,
+          note: conceptSaid ? (runs.state.notes[conceptSaid] ?? null) : null,
+          receiver: receiverOf(assistant, signedIn),
+          counts: sourceOf(assistant, signedIn) === "scholarkit",
+          otherWords: searchesByMeaning
+            ? "on"
+            : meaningHere && usagePlan === "free"
+              ? "plus"
+              : "off",
+          onPlans,
+          onRun: (kind) => {
+            for (const key of conceptKeys) runs.dismiss(key);
+            runs.ask([`${CONCEPT_RUN}${kind}:${concept.path}`]);
+          },
+          onStop: runs.stop,
+          onDismiss: () => conceptSaid && runs.dismiss(conceptSaid),
+        }
+      : undefined;
+  /** The assistant suggests forms in Track a term; Binder keeps the ones that find a use. */
+  const formSuggester: FormSuggester | undefined =
+    project &&
+    !readOnly &&
+    readBinderInfo(project).assistant &&
+    canRun(assistant, signedIn)
+      ? {
+          receiver: receiverOf(assistant, signedIn),
+          counts: sourceOf(assistant, signedIn) === "scholarkit",
+          run: async (term, near, signal) => {
+            const settings = assistantSnapshot();
+            const send = modelFor(settings);
+            if (!send) throw new Error(t("Set up the assistant in Settings first."));
+            const ours = sourceOf(settings, signedIn) === "scholarkit";
+            return suggestForms({
+              concept: { ...term, path: "", markdown: "" },
+              senses: [],
+              complete: completeWith(send),
+              signal,
+              budget: budgetFor(!ours && isLocalUrl(settings.baseUrl)),
+              near,
+              counts: (form) => countForm(conceptSourcesNow, form),
+            });
+          },
+        }
+      : undefined;
+  const conceptPage = concept && (
+    <ConceptPage
+      key={concept.name}
+      concept={concept}
+      found={conceptFound.uses}
+      senses={decided.senses}
+      note={conceptNote}
+      assistant={conceptAssistant}
+      progress={conceptFound}
+      actions={conceptActions}
+      opened={opened}
+      editorRef={conceptEditor}
+      start={menuButton}
+      end={
+        <>
+          {share}
+          <button
+            type="button"
+            className={HEADER_BUTTON}
+            disabled={chat.working}
+            onClick={() =>
+              void chat.askAbout({ kind: "concept", name: concept.name }, docked)
+            }
+          >
+            <Sparkles className="size-3.5 text-tint" aria-hidden />
+            {t("Ask about {name}", { name: concept.name })}
+          </button>
+          {account}
+        </>
+      }
+      onAbout={(about) => writeConcept(concept.name, { about })}
+      onMarkdown={(markdown) => writeConcept(concept.name, { markdown })}
+      onEditForms={() => setTracking({ concept: concept.name })}
+      onOpenList={() => showView({ kind: "concepts" })}
+      onRename={(wanted) => renameConcept(concept.name, wanted)}
+      onDelete={() => setDeletingConcept(concept.name)}
+      onClickCapture={(event) => followPlace(event, concept.path)}
+    />
+  );
   const entityKind: EntityKind | null =
     view.kind === "person" || view.kind === "place" ? view.kind : null;
   const entityFile =
@@ -4300,6 +4970,7 @@ export default function App({
         onView={showView}
         onViewMenu={viewMenu}
         counts={counts}
+        concepts={concepts.length}
         tags={tags}
         lists={lists.map((entry) => ({
           name: entry.name,
@@ -4390,6 +5061,8 @@ export default function App({
           overview ||
           suggestionsPage ||
           timelinePage ||
+          conceptsPage ||
+          conceptPage ||
           entityPage || (
             <>
               <header
@@ -4704,6 +5377,36 @@ export default function App({
           onConfirm={() => {
             deleteTopic(deletingTopic);
             setDeletingTopic(null);
+          }}
+        />
+      )}
+      {tracking !== null && (
+        <TrackTermDialog
+          sources={conceptSourcesNow}
+          concept={concepts.find((entry) => entry.name === tracking.concept)}
+          taken={concepts.map((entry) => entry.name)}
+          suggest={formSuggester}
+          onDone={(term) => trackTerm(term, tracking.concept)}
+          onClose={() => setTracking(null)}
+        />
+      )}
+      {deletingConcept !== null && (
+        <ConfirmDialog
+          title={t("Delete the concept “{name}”?", { name: deletingConcept })}
+          body={
+            store.place === "disk"
+              ? t(
+                  "Your sources stay as they are. Your notes on the concept, its senses and the uses you sorted are moved to the trash on your computer.",
+                )
+              : t(
+                  "Your sources stay as they are. Your notes on the concept, its senses and the uses you sorted are deleted. You can't undo this.",
+                )
+          }
+          confirmLabel={t("Delete concept")}
+          onCancel={() => setDeletingConcept(null)}
+          onConfirm={() => {
+            deleteConcept(deletingConcept);
+            setDeletingConcept(null);
           }}
         />
       )}
