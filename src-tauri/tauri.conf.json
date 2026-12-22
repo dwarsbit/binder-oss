@@ -36,7 +36,7 @@
         "img-src": "'self' data: blob: https:",
         "font-src": "'self' data: blob:",
         "media-src": "'self' blob:",
-        "connect-src": "'self' ipc: http://ipc.localhost https://api.zotero.org https://api.scholarkit.app https://binder.scholarkit.app",
+        "connect-src": "'self' ipc: http://ipc.localhost https://api.zotero.org https://api.scholarkit.app wss://api.scholarkit.app https://binder.scholarkit.app",
         "object-src": "'none'",
         "frame-src": "'none'",
         "base-uri": "'none'",

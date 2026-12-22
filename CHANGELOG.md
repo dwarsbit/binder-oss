@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.29.1 (unreleased)
+
+- **Phone app**: binders open again, and **New binder** works. Both waited for half a minute and then asked you to connect to the internet, even with a connection.
+
 ## 0.29.0 (2026-12-22)
 
 - **Spelling**: Binder has its own spelling check, in the browser and in the desktop app. Right-click a word with a red underline for corrections, to add it to your dictionary or to ignore it in this binder. It used your system's check, which marked English words as wrong when it expected another language and showed no corrections.
