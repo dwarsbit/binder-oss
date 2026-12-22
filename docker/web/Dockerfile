@@ -29,6 +29,7 @@ COPY packages/account-menu/package.json packages/account-menu/
 COPY packages/monitoring/package.json packages/monitoring/
 COPY packages/collab/package.json packages/collab/
 COPY packages/assistant/package.json packages/assistant/
+COPY packages/mobile/package.json packages/mobile/
 COPY apps/binder/package.json apps/binder/
 RUN pnpm install --frozen-lockfile --ignore-scripts --filter @scholarkit/binder...
 COPY packages/contracts packages/contracts
@@ -45,6 +46,7 @@ COPY packages/account-menu packages/account-menu
 COPY packages/monitoring packages/monitoring
 COPY packages/collab packages/collab
 COPY packages/assistant packages/assistant
+COPY packages/mobile packages/mobile
 COPY apps/binder apps/binder
 # The editor imports @scholarkit/words, @scholarkit/search and @scholarkit/argdown from their
 # build output (dist/).
