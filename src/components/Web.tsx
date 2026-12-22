@@ -1,4 +1,5 @@
 import {
+  AppSwitcher,
   FeedbackProvider,
   SupportProvider,
   systemDetails,
@@ -30,7 +31,7 @@ import { ShareDialog } from "@scholarkit/editor/components/ShareDialog";
 import { Mark } from "./Mark";
 import { AccountMenu } from "./AccountMenu";
 import { People, useOthers } from "./People";
-import { AppLoading, HomeMark } from "@scholarkit/editor/components/AppShell";
+import { AppLoading } from "@scholarkit/editor/components/AppShell";
 import { webAddresses } from "@/lib/web-address";
 import {
   accountPage,
@@ -56,6 +57,13 @@ const loadUsage = () => server.usage();
 
 /** The app's addresses on its own host: the list at /projects, one at /projects/<id>. */
 const ADDRESS = webAddresses(import.meta.env.BASE_URL);
+
+/** Binder's icon at the top left, with the list of Scholarkit's apps. */
+const switcher = (
+  <AppSwitcher app="binder">
+    <Mark className="size-[22px]" />
+  </AppSwitcher>
+);
 
 /** The avatar at the end of the header, as in the desktop app, without its syncing: here the account holds every binder. */
 const accountMenu = (account: Account, place?: "settings") => (
@@ -137,11 +145,7 @@ function NewBinder({ account }: { account: Account }) {
       mark={<Mark className="size-11" />}
       title={t("New binder")}
       guide="https://scholarkit.app/docs/binder/getting-started/"
-      corner={
-        <HomeMark href={dashboardPage()} label={t("Scholarkit home")}>
-          <Mark className="size-[22px]" />
-        </HomeMark>
-      }
+      corner={switcher}
       account={accountMenu(account)}
       below={rich("Your binders are on <0>the Scholarkit home</0>.", [
         (text) => (
@@ -325,7 +329,7 @@ function OpenBinder({ id, account }: { id: string; account: Account }) {
         onSwitchBinder={() => go(ADDRESS.list)}
         onActivated={() => void server.reportActivation()}
         ai={info?.policies?.ai}
-        homeHref="/"
+        switcher={switcher}
         account={accountMenu(account)}
         accountSettings={accountMenu(account, "settings")}
         share={info && <People people={others} onShare={() => setSharing(true)} />}

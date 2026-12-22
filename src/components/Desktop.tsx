@@ -1,4 +1,5 @@
 import {
+  AppSwitcher,
   FeedbackProvider,
   SupportProvider,
   systemDetails,
@@ -658,6 +659,15 @@ export function Desktop() {
             onPlans={() => openAccountPage("/account#plan")}
             key={session.id}
             store={session.appStore}
+            switcher={
+              <AppSwitcher
+                app="binder"
+                openPage={openAccountPage}
+                list={{ label: t("All binders"), onSelect: closeBinder }}
+              >
+                <Mark className="size-[22px]" />
+              </AppSwitcher>
+            }
             onSwitchBinder={closeBinder}
             onRenameBinder={renameBinder}
             status={status}

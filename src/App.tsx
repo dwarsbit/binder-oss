@@ -596,7 +596,7 @@ export default function App({
   readOnly,
   me,
   shared = false,
-  homeHref,
+  switcher,
   onPlans,
   openItem,
   openAt,
@@ -630,8 +630,8 @@ export default function App({
   me?: string;
   /** Whether others work in the binder too: new items say who added them. */
   shared?: boolean;
-  /** Where the app's icon goes, where the app has a page for it: the Scholarkit home in the browser. */
-  homeHref?: string;
+  /** The app's icon with the list of Scholarkit's apps, at the top left. */
+  switcher?: React.ReactNode;
   /** Opens the account's plans, where the app has an account. */
   onPlans?: () => void;
   /** The item to show once the binder is open, by its path: a citation's "Open in Binder". */
@@ -5109,7 +5109,7 @@ export default function App({
       style={{ "--sidebar-width": `${sidebarWidth}px` } as React.CSSProperties}
     >
       <Sidebar
-        homeHref={homeHref}
+        switcher={switcher}
         binderName={project.name}
         about={info}
         onAbout={readOnly ? undefined : setQuestion}

@@ -13,6 +13,7 @@
 - **Desktop app**: large files from the web have five minutes to arrive, instead of 30 seconds.
 - **AI credits**: the bar for this month's AI fills up as you use credits, like the bars for storage and cloud compile. It showed what was left, so it looked full when you had hardly used any.
 - **Usage bars**: storage, cloud compile and AI credits turn orange from 80% used and red from 90%. From 80%, the account menu says when your credits or cloud compile reset, such as **Resets in 3 days**.
+- **App list**: Binder's icon at the top left opens a list of the Scholarkit home and all six apps, so you can go from one to another. In the desktop app, the list starts with **All binders** and opens the other apps in your browser. From an open binder in the browser, it leads to the Scholarkit home again; the icon went to the page for a new binder.
 
 ## 0.27.0 (2026-12-22)
 

@@ -21,7 +21,6 @@ import { HelpButton } from "@scholarkit/editor/components/HelpButton";
 import { cn } from "@scholarkit/editor/lib/cn";
 import { dragWindow, shortcut } from "@scholarkit/editor/lib/platform";
 import { startPointerDrag } from "@scholarkit/editor/lib/pointer-drag";
-import { HomeMark } from "@scholarkit/editor/components/AppShell";
 import { messageOf } from "@scholarkit/editor/components/Dialog";
 import { showMenu } from "@scholarkit/menu";
 import { sortTags, type ResearchQuestion } from "@/lib/binder";
@@ -82,8 +81,8 @@ export interface SidebarProps {
   onSwitchBinder?: () => void;
   /** What the assistant is doing, over the settings. */
   assistantStatus?: React.ReactNode;
-  /** Where the app's icon goes: the Scholarkit home in the browser. Without it the icon opens another binder. */
-  homeHref?: string;
+  /** The app's icon with the list of Scholarkit's apps; the plain icon without it. */
+  switcher?: React.ReactNode;
   width: number;
   onResize: (width: number) => void;
 }
@@ -530,14 +529,11 @@ export function Sidebar(props: SidebarProps) {
         )}
         onPointerDown={dragWindow}
       >
-        <HomeMark
-          className="mark"
-          href={props.homeHref}
-          onClick={props.homeHref ? undefined : props.onSwitchBinder}
-          label={props.homeHref ? t("Scholarkit home") : t("All binders")}
-        >
-          <Mark className="size-[22px]" />
-        </HomeMark>
+        {props.switcher ?? (
+          <span className="mr-1 flex-none">
+            <Mark className="size-[22px]" />
+          </span>
+        )}
         <div className="flex min-w-0 flex-1 flex-col">
           <BinderName name={props.binderName} onRename={props.onRenameBinder} />
           {questionLine && (
