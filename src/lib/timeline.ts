@@ -3,6 +3,7 @@ import { authorsShort, type Item } from "./binder";
 import { dateBounds, dateKey, parseDate, startYear, type EdtfDate } from "./dates";
 import { hasPlace, placeMark, unitOf, type Highlight, type Unit } from "./highlights";
 import { highlightsBy } from "./topics";
+import { assistantPathOf, proposedEvents, readAssistant } from "./assistant/file";
 
 /**
  * The timeline: every dated highlight, and every item with a date of its
@@ -26,15 +27,23 @@ export interface TimelineEntry {
   places: string[];
   topics: string[];
   unit: Unit;
+  /** Proposed by the assistant: in its file next to the item until you keep it. */
+  proposed?: boolean;
 }
 
-function entryOf(item: Item, highlight: Highlight | null): TimelineEntry | null {
+function entryOf(
+  item: Item,
+  highlight: Highlight | null,
+  proposed = false,
+): TimelineEntry | null {
   const edtf = highlight ? highlight.date : item.dated;
   const date = parseDate(edtf);
   if (!edtf || !date) return null;
   const title = highlight ? highlight.event || highlight.text : item.title;
   return {
-    key: highlight ? `${item.path}#${highlight.id}` : item.path,
+    key: highlight
+      ? `${item.path}#${proposed ? "proposed:" : ""}${highlight.id}`
+      : item.path,
     item,
     highlight,
     edtf,
@@ -45,8 +54,27 @@ function entryOf(item: Item, highlight: Highlight | null): TimelineEntry | null 
     places: highlight?.places ?? item.places,
     topics: highlight?.topics ?? item.topics,
     unit: unitOf(item.file),
+    ...(proposed ? { proposed: true } : {}),
   };
 }
+
+/** The events the assistant proposes in the binder's sources, earliest first. */
+export function proposedEntries(project: Project, items: Item[]): TimelineEntry[] {
+  const entries: TimelineEntry[] = [];
+  for (const item of items) {
+    const written = project.pages[assistantPathOf(item.path)];
+    if (written === undefined || !item.assistant) continue;
+    for (const highlight of proposedEvents(readAssistant(written))) {
+      const entry = entryOf(item, highlight, true);
+      if (entry) entries.push(entry);
+    }
+  }
+  return entries.sort(byDate);
+}
+
+/** Entries in the order they happened. */
+export const byDate = (a: TimelineEntry, b: TimelineEntry) =>
+  dateKey(a.date) - dateKey(b.date) || a.title.localeCompare(b.title);
 
 /** Every entry of a binder's timeline, earliest first. */
 export function timelineEntries(project: Project, items: Item[]): TimelineEntry[] {
@@ -60,9 +88,7 @@ export function timelineEntries(project: Project, items: Item[]): TimelineEntry[
       if (entry) entries.push(entry);
     }
   }
-  return entries.sort(
-    (a, b) => dateKey(a.date) - dateKey(b.date) || a.title.localeCompare(b.title),
-  );
+  return entries.sort(byDate);
 }
 
 /** What the timeline shows: everything, or what names one person, place, topic or source. */

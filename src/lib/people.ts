@@ -402,3 +402,16 @@ export function mergedEntityFile(
     markdown: notes ? `${notes}\n` : "",
   });
 }
+
+/** The people or places of a binder as the assistant reads them: with their notes. */
+export function nameInfos(project: Project, items: Item[], kind: EntityKind) {
+  const files = new Map(entityFiles(project, kind).map((file) => [file.name, file]));
+  return entitiesIn(project, items, kind).map((entry) => ({
+    name: entry.name,
+    about: entry.about,
+    aka: entry.aka,
+    lived: entry.lived,
+    location: entry.location ? locationText(entry.location) : "",
+    notes: files.get(entry.name)?.markdown ?? "",
+  }));
+}

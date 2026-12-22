@@ -21,7 +21,9 @@ import {
   userMessage,
   type BinderCard,
   type BinderHost,
+  type EventProposal,
   type PropertyChange,
+  type Subject,
   type TopicProposal,
 } from "./tools";
 
@@ -48,6 +50,8 @@ export interface ChatHost extends BinderHost {
   /** Saves a new note; resolves with its path. */
   saveNote(title: string, markdown: string): Promise<string | null>;
   keepHighlights(path: string, highlights: Array<Omit<Highlight, "id">>): void;
+  /** Puts events on the timeline: new highlights, or dates on the ones named. */
+  keepEvents(path: string, events: EventProposal[]): void;
   /** Adds an argument map to the end of an item's notes. */
   addArgumentMap(path: string, argdown: string): void;
   /** Adds the topics a card proposes to its items and highlights. */
@@ -84,6 +88,8 @@ export interface ChatState {
   aboutItem: boolean;
   /** The topic the next question is about, from its page's Ask button. */
   topic: string | null;
+  /** The timeline, or a person or place, the next question is about, from its page. */
+  subject: Subject | null;
   selection: Selection | null;
   /** The Ask menu on a selection in the reader, while open. */
   menu: MenuAnchor | null;
@@ -98,6 +104,7 @@ const INITIAL: ChatState = {
   dockShown: false,
   aboutItem: true,
   topic: null,
+  subject: null,
   selection: null,
   menu: null,
   usage: null,
@@ -156,6 +163,7 @@ export class BinderChat {
       topics: () => latest().topics(),
       pagesOf: (item) => latest().pagesOf(item),
       canRead: (item) => latest().canRead(item),
+      names: (kind) => latest().names?.(kind) ?? [],
       searchPapers: papers ? (q) => latest().searchPapers!(q) : undefined,
       lookUp: lookUp ? (kind, id) => latest().lookUp!(kind, id) : undefined,
       freePdfs: freePdfs ? (doi) => latest().freePdfs!(doi) : undefined,
@@ -185,8 +193,19 @@ export class BinderChat {
   /** The chips above the question: the open item, a selection. */
   chips(item: Item | null): ContextChipData[] {
     const chips: ContextChipData[] = [];
-    const { selection, aboutItem, topic } = this.state;
+    const { selection, aboutItem, topic, subject } = this.state;
     if (topic) chips.push({ id: "topic", label: topic, icon: "layers" });
+    if (subject)
+      chips.push({
+        id: "subject",
+        label: subject.kind === "timeline" ? t("Timeline") : subject.name,
+        icon:
+          subject.kind === "timeline"
+            ? "calendar-range"
+            : subject.kind === "person"
+              ? "user"
+              : "map-pin",
+      });
     if (selection)
       chips.push({
         id: "selection",
@@ -204,6 +223,7 @@ export class BinderChat {
   removeChip(id: string) {
     if (id === "selection") this.set({ selection: null });
     else if (id === "topic") this.set({ topic: null });
+    else if (id === "subject") this.set({ subject: null });
     else this.set({ aboutItem: false });
   }
 
@@ -223,9 +243,16 @@ export class BinderChat {
         item: selected ?? item,
         selection: selection && { text: selection.text, page: selection.page },
         topic: this.state.topic,
+        subject: this.state.subject,
       });
     this.notes = [];
-    this.set({ selection: null, topic: null, menu: null, sheetOpen: true });
+    this.set({
+      selection: null,
+      topic: null,
+      subject: null,
+      menu: null,
+      sheetOpen: true,
+    });
     const outcome = await this.conversation.ask({ text: question, forModel, chips });
     if (outcome !== "failed" && host.ours()) void this.refreshUsage();
   }
@@ -260,13 +287,31 @@ export class BinderChat {
     await this.ask(t("What do my sources say about {topic}?", { topic }));
   }
 
+  /** Asks about the timeline, a person or a place: the Ask button on its page. */
+  async askAbout(subject: Subject, docked: boolean) {
+    if (this.conversation.working) return;
+    this.show(docked);
+    this.set({ subject });
+    await this.ask(
+      subject.kind === "timeline"
+        ? t("What happened when, according to my sources?")
+        : t("What do my sources say about {name}?", { name: subject.name }),
+    );
+  }
+
   /** Starts over: a new conversation, the cursor in the bar. */
   clear() {
     this.conversation.reset();
     this.numbers.quotes = [];
     this.numbers.cards = 0;
     this.notes = [];
-    this.set({ sheetOpen: false, selection: null, topic: null, aboutItem: true });
+    this.set({
+      sheetOpen: false,
+      selection: null,
+      topic: null,
+      subject: null,
+      aboutItem: true,
+    });
     this.focus();
   }
 
@@ -341,6 +386,12 @@ export class BinderChat {
         case "highlights":
           host.keepHighlights(card.path, card.highlights);
           this.notes.push(`The user kept the highlights of card ${card.id}.`);
+          break;
+        case "events":
+          host.keepEvents(card.path, card.events);
+          this.notes.push(
+            `The user put the events of card ${card.id} on the timeline.`,
+          );
           break;
         case "argument":
           host.addArgumentMap(card.path, card.argdown);

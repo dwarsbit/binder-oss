@@ -13,6 +13,7 @@ import {
   type Unit,
 } from "../highlights";
 import { msg } from "@scholarkit/i18n";
+import { nameLine, readNameLines, usefulNotes, type NameNote } from "./events";
 
 /**
  * What the assistant wrote about an item, kept next to it in
@@ -33,14 +34,20 @@ export interface Proposal {
   tags?: string[];
 }
 
-export type PartId = "summary" | "read-closely" | "outline" | "highlights";
+export type PartId =
+  "summary" | "read-closely" | "outline" | "highlights" | "events" | "names";
 
 export const PARTS: Array<{ id: PartId; heading: string }> = [
   { id: "summary", heading: msg("Summary") },
   { id: "read-closely", heading: msg("Read closely") },
   { id: "outline", heading: msg("Outline") },
   { id: "highlights", heading: msg("Proposed highlights") },
+  { id: "events", heading: msg("Proposed events") },
+  { id: "names", heading: msg("Names") },
 ];
+
+/** Parts you keep or dismiss line by line, not take over. */
+export const PROPOSAL_PARTS: PartId[] = ["highlights", "events", "names"];
 
 export interface Part {
   /** Null for a part Binder doesn't know, kept as written. */
@@ -56,6 +63,10 @@ export interface AssistantNote {
   written: string;
   proposal: Proposal;
   parts: Part[];
+  /** Keys of the proposals you dismissed, so they aren't proposed again. */
+  dismissed?: string[];
+  /** When the assistant last looked for events in the source, as `YYYY-MM-DD`. */
+  eventsRead?: string;
 }
 
 const PROPOSED = ["kind", "title", "authors", "year", "tags"] as const;
@@ -113,12 +124,16 @@ export function readAssistant(source: string): AssistantNote {
   if (loose.join("").trim())
     parts.unshift({ id: null, heading: "", markdown: loose.join("\n").trim() });
 
+  const dismissed = listOf(properties, "dismissed") ?? [];
+  const eventsRead = textOf(properties, "events-read");
   return {
     model: textOf(properties, "model"),
     provider: textOf(properties, "provider"),
     written: textOf(properties, "written"),
     proposal,
     parts: parts.filter((p) => p.markdown),
+    ...(dismissed.length ? { dismissed } : {}),
+    ...(eventsRead ? { eventsRead } : {}),
   };
 }
 
@@ -133,8 +148,14 @@ export function writeAssistant(
         (p) =>
           p.kind === "raw" ||
           !(
-            ["assistant-of", "model", "provider", "written"].includes(p.key) ||
-            p.key.startsWith("proposed-")
+            [
+              "assistant-of",
+              "model",
+              "provider",
+              "written",
+              "events-read",
+              "dismissed",
+            ].includes(p.key) || p.key.startsWith("proposed-")
           ),
       )
     : [];
@@ -157,6 +178,10 @@ export function writeAssistant(
       ? [{ kind: "number" as const, key: "proposed-year", value: proposal.year }]
       : text("proposed-year", proposal.year)),
     ...list("proposed-tags", proposal.tags),
+    ...(note.eventsRead
+      ? [{ kind: "date" as const, key: "events-read", value: note.eventsRead }]
+      : []),
+    ...list("dismissed", note.dismissed),
     ...kept,
   ];
   const body = note.parts
@@ -178,6 +203,16 @@ export function writeAssistant(
 export const isSpent = (note: AssistantNote) =>
   !note.parts.some((part) => part.markdown.trim()) && !hasProposal(note.proposal);
 
+/** Whether the file can go: nothing is left in it, and nothing it remembers. */
+export const isEmpty = (note: AssistantNote) =>
+  isSpent(note) && !note.dismissed?.length && !note.eventsRead;
+
+/** The note, remembering that you dismissed these. */
+export const withDismissed = (note: AssistantNote, keys: string[]): AssistantNote => ({
+  ...note,
+  dismissed: [...new Set([...(note.dismissed ?? []), ...keys])].slice(-500),
+});
+
 export const hasProposal = (proposal: Proposal) =>
   PROPOSED.some((key) => {
     const value = proposal[key];
@@ -190,6 +225,32 @@ export const partOf = (note: AssistantNote, id: PartId) =>
 /** The highlights the assistant proposes. */
 export const proposedHighlights = (note: AssistantNote): Highlight[] =>
   readHighlightLines(partOf(note, "highlights")?.markdown ?? "").highlights;
+
+/** The events the assistant proposes: highlights with a date. */
+export const proposedEvents = (note: AssistantNote): Highlight[] =>
+  readHighlightLines(partOf(note, "events")?.markdown ?? "").highlights.filter(
+    (h) => h.date,
+  );
+
+/** What it says about the names on its events. */
+export const nameNotes = (note: AssistantNote): NameNote[] =>
+  readNameLines(partOf(note, "names")?.markdown ?? "");
+
+/** The note with proposed events, as their lines. */
+export const withProposedEvents = (
+  note: AssistantNote,
+  events: Highlight[],
+  unit: Unit = "page",
+) =>
+  withPart(
+    note,
+    "events",
+    events.map((h) => highlightLine({ ...h, category: "event" }, unit)).join("\n"),
+  );
+
+/** The note with these name notes; those with nothing to say are left out. */
+export const withNameNotes = (note: AssistantNote, notes: NameNote[]) =>
+  withPart(note, "names", usefulNotes(notes).map(nameLine).join("\n"));
 
 /** The note with a part set, or taken out when `markdown` is empty. Parts keep Binder's order. */
 export function withPart(

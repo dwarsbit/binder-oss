@@ -2896,3 +2896,52 @@ textarea.event-input {
 .binder-phone-storage .phone-fine {
   text-align: left;
 }
+
+/* Events the assistant proposes: dashed until you keep them. */
+.tl-dot.proposed {
+  background: var(--background);
+  box-shadow:
+    inset 0 0 0 1.5px var(--tint),
+    0 0 0 3px var(--background);
+}
+.tl-dot.proposed.span {
+  background: var(--tint-soft);
+}
+.tl-e.proposed .tl-title {
+  font-weight: 500;
+}
+.tl-e.proposed .tl-act {
+  opacity: 1;
+}
+.tl-proposed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 6px 8px 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 12.5px;
+}
+.name-q {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 6px 8px 6px 10px;
+  border: 1px dashed color-mix(in srgb, var(--tint) 45%, var(--border));
+  border-radius: 8px;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.name-q + .name-q {
+  margin-top: 6px;
+}
+/* In the reader's panel the question takes the line, its answers go under it. */
+.reader-proposed .name-q > span {
+  flex-basis: calc(100% - 26px);
+}
+.reader-proposed .name-q > button:first-of-type {
+  margin-left: 14px;
+}

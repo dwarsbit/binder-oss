@@ -357,7 +357,11 @@ export function EntityPage(props: {
   const Icon = kind === "person" ? User : MapPin;
   const lived = parseDate(props.file?.lived);
   const summary = [
-    tn(entries.length, "{count} event", "{count} events"),
+    tn(
+      entries.filter((entry) => !entry.proposed).length,
+      "{count} event",
+      "{count} events",
+    ),
     tn(contents.sources.length, "{count} source", "{count} sources"),
     ...(contents.notes.length
       ? [tn(contents.notes.length, "{count} note", "{count} notes")]

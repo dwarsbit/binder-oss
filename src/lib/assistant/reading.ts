@@ -9,8 +9,18 @@ import {
 } from "../highlights";
 import { normalize } from "../text";
 import {
+  checkEvents,
+  dismissKey,
+  rawEvents,
+  type KnownNames,
+  type NameNote,
+  type RawEvent,
+} from "./events";
+import {
   newIn,
+  withNameNotes,
   withPart,
+  withProposedEvents,
   withProposedHighlights,
   type AssistantNote,
   type Proposal,
@@ -47,6 +57,10 @@ export interface ReadingInput {
   tags: string[];
   /** Highlights the source has already, not to propose again. */
   highlights: Highlight[];
+  /** The binder's people and places, to match the names on events against. */
+  known?: KnownNames;
+  /** Keys of the proposals you dismissed, not to propose again. */
+  dismissed?: string[];
   /** A link from the item to a place in its source. */
   linkTo: (place: { page: number | null; text: string }) => string;
   complete: Complete;
@@ -193,6 +207,8 @@ function aboutItem(input: ReadingInput): string {
 const STATEMENT = `{"sentence": "...", "passage": 12, "quote": "words copied from passage 12"}`;
 const LINE = `{"line": "...", "passage": 3, "quote": "words copied from passage 3"}`;
 const HIGHLIGHT = `{"category": "claim", "passage": 7, "quote": "words copied from passage 7"}`;
+const EVENT = `{"date": "1574-10-03", "as_written": "3 October 1574", "event": "Relief of Leiden", "people": [{"name": "Louis de Boisot", "also": ["Boisot"]}], "places": [{"name": "Leiden", "also": ["Leyden"]}], "passage": 9, "quote": "words copied from passage 9"}`;
+const EVENTS_RULE = `- events: what happened that the source dates, in its order. date is when, in EDTF: 1574-10-03, 1574-10 for a month, 1574, 1572/1574 for a span, 1566~ for about 1566, -0399 for 399 BC. as_written is the date as the passage writes it. Take only dates the passage itself gives: leave out an event whose date you would have to work out or know from elsewhere. event says what happened in 2 to 6 words. people and places are those the passage names in it, each by the name the source uses most, with the other names the source uses for them under also. Leave events out of a source that tells no history: an empty list is a good answer.`;
 const PROPOSAL = `{"kind": "article", "title": "...", "authors": ["Family, Given"], "year": "2021", "tags": ["..."]}`;
 
 function wholeTask(outline: boolean): string {
@@ -201,23 +217,33 @@ function wholeTask(outline: boolean): string {
   "proposal": ${PROPOSAL},
   "summary": [${STATEMENT}],
   "readClosely": [${LINE}],${outline ? `\n  "outline": [${LINE}],` : ""}
-  "highlights": [${HIGHLIGHT}]
+  "highlights": [${HIGHLIGHT}],
+  "events": [${EVENT}]
 }
 - proposal: what the source is. kind is one of ${PROPOSABLE.join(", ")}. Authors as "Family, Given". Up to 5 tags, preferring the project's tags. Leave out what the source doesn't show.
 - summary: 3 to 6 sentences on what the source says, with the research question in mind.
 - readClosely: 1 to 4 parts worth reading closely for the research question, each with a line on why.${outline ? `\n- outline: the parts of the source in order, each as "Name of the part: what it is about", with its first passage.` : ""}
-- highlights: 3 to 8 key passages, each as a claim, definition, method, finding or quote.`;
+- highlights: 3 to 8 key passages, each as a claim, definition, method, finding or quote.
+${EVENTS_RULE} Up to 12.`;
 }
 
 const PART_TASK = `This is one part of a long source. Answer with this JSON object:
 {
   "outline": [${LINE}],
   "points": [${STATEMENT}],
-  "highlights": [${HIGHLIGHT}]
+  "highlights": [${HIGHLIGHT}],
+  "events": [${EVENT}]
 }
 - outline: the parts in this part of the source, in order, each as "Name of the part: what it is about", with its first passage.
 - points: up to 6 statements of what this part says that matter most for the research question.
-- highlights: up to 4 key passages, each as a claim, definition, method, finding or quote.`;
+- highlights: up to 4 key passages, each as a claim, definition, method, finding or quote.
+${EVENTS_RULE} Up to 8.`;
+
+const EVENTS_TASK = `Find the events in this part of the source. Answer with this JSON object:
+{
+  "events": [${EVENT}]
+}
+${EVENTS_RULE} Up to 12.`;
 
 function closingTask(): string {
   return `You read the whole source in parts; your points from it are below, with the passages they rest on and the passages that matter most for the research question. Answer with this JSON object:
@@ -297,6 +323,7 @@ export async function readWithAssistant(input: ReadingInput): Promise<Reading> {
   let whole: Record<string, unknown>;
   let outlineLines: Statement[] = [];
   let highlights: RawHighlight[] = [];
+  const events: RawEvent[] = [];
   if (runs.length === 1) {
     input.progress?.(t("Reading the source"));
     whole = await ask(
@@ -305,6 +332,7 @@ export async function readWithAssistant(input: ReadingInput): Promise<Reading> {
     );
     outlineLines = statementsOf(whole.outline, "line");
     highlights = highlightsOf(whole.highlights);
+    events.push(...rawEvents(whole.events));
   } else {
     const points: Statement[] = [];
     for (const [i, run] of runs.entries()) {
@@ -317,6 +345,7 @@ export async function readWithAssistant(input: ReadingInput): Promise<Reading> {
       );
       outlineLines.push(...statementsOf(part.outline, "line"));
       highlights.push(...highlightsOf(part.highlights).slice(0, 4));
+      events.push(...rawEvents(part.events).slice(0, 8));
       points.push(
         ...statementsOf(part.points, "sentence").filter((p) =>
           findQuote(passages, p.quote, p.passage),
@@ -383,6 +412,7 @@ export async function readWithAssistant(input: ReadingInput): Promise<Reading> {
 
   const taken = new Set(input.highlights.map((h) => normalize(h.text).toLowerCase()));
   const ids = input.highlights.map((h) => h.id);
+  const dismissed = new Set(input.dismissed ?? []);
   const proposed: Highlight[] = [];
   for (const h of highlights) {
     const found = findQuote(passages, h.quote, h.passage);
@@ -393,6 +423,7 @@ export async function readWithAssistant(input: ReadingInput): Promise<Reading> {
     const text = normalize(h.quote).replace(/^["']|["']$/g, "");
     const key = text.toLowerCase();
     if (taken.has(key) || /\.\.\.|…/.test(text)) continue;
+    if (dismissed.has(dismissKey(text))) continue;
     taken.add(key);
     const id = newHighlightId(ids);
     ids.push(id);
@@ -414,7 +445,59 @@ export async function readWithAssistant(input: ReadingInput): Promise<Reading> {
   );
   if (outline) note = withPart(note, "outline", lines(outlineLines, true));
   note = withProposedHighlights(note, proposed.slice(0, 12), input.unit);
-  return { note, unchecked };
+  // Events are found apart from the highlights: a passage may be both.
+  const found = checkEvents(events, {
+    passages,
+    known: input.known ?? { person: [], place: [] },
+    ids,
+    taken: new Set(input.highlights.map((h) => normalize(h.text).toLowerCase())),
+    dismissed,
+  });
+  unchecked += found.unchecked;
+  note = withProposedEvents(note, found.events, input.unit);
+  note = withNameNotes(note, found.names);
+  return { note: { ...note, eventsRead: input.written }, unchecked };
+}
+
+export interface EventsReading {
+  events: Highlight[];
+  names: NameNote[];
+  unchecked: number;
+}
+
+/**
+ * Looks for events in a source the assistant read before there were
+ * events, or that came in before: only events, part by part.
+ */
+export async function findEvents(input: ReadingInput): Promise<EventsReading> {
+  const passages = passagesOf(input.pages, input.pdf);
+  if (!passages.length)
+    throw new Error(t("This source has no text the assistant can read."));
+  const runs = partsOf(passages, Math.max(input.budget - OVERHEAD, 2000));
+  const about = aboutItem(input);
+  const raw: RawEvent[] = [];
+  for (const [i, run] of runs.entries()) {
+    input.progress?.(
+      runs.length > 1
+        ? t("Looking for events in part {part} of {parts}", {
+            part: i + 1,
+            parts: runs.length,
+          })
+        : t("Looking for events"),
+    );
+    const answer = await ask(
+      input,
+      `${about}\n\n${EVENTS_TASK}\n\n${runs.length > 1 ? `Part ${i + 1} of ${runs.length} of the source` : "The source"}:\n\n${passageList(run, input.unit)}`,
+    );
+    raw.push(...rawEvents(answer.events));
+  }
+  return checkEvents(raw, {
+    passages,
+    known: input.known ?? { person: [], place: [] },
+    ids: input.highlights.map((h) => h.id),
+    taken: new Set(input.highlights.map((h) => normalize(h.text).toLowerCase())),
+    dismissed: new Set(input.dismissed ?? []),
+  });
 }
 
 /** How much text one request may carry: less for a model on this computer. */

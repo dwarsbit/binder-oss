@@ -6,6 +6,9 @@ import { openExternal } from "@scholarkit/editor/lib/platform";
 import {
   ArrowUpRight,
   CalendarRange,
+  Check,
+  Loader2,
+  Sparkles,
   FileText,
   Layers,
   MapPin,
@@ -29,6 +32,7 @@ import {
   type TimelineFilter,
 } from "@/lib/timeline";
 import { EventDialog, type EventChanges } from "./EventDialog";
+import { NameQuestions, type NameQuestion } from "./NameQuestions";
 import { PlaceMap } from "./PlaceMap";
 import { TopicChip } from "./TopicPicker";
 import { t, tn } from "@scholarkit/i18n";
@@ -46,6 +50,69 @@ export interface EntryActions {
   onOpen: (entry: TimelineEntry) => void;
   onOpenName: (kind: EntityKind | "topic", name: string) => void;
   onEdit: (entry: TimelineEntry, changes: EventChanges) => void;
+  /** Keeps an event the assistant proposed, or dismisses it. */
+  onKeepProposed?: (entry: TimelineEntry) => void;
+  onDismissProposed?: (entry: TimelineEntry) => void;
+}
+
+/** The assistant looking for events in the sources already in the binder. */
+export interface EventFinder {
+  /** Sources it hasn't looked in yet. */
+  pending: number;
+  /** Where it is, while it looks. */
+  running: { done: number; total: number } | null;
+  /** Where the text goes, for the button's title. */
+  receiver: string | null;
+  onFind: () => void;
+  onStop: () => void;
+}
+
+const QUIET_BUTTON =
+  "inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground";
+
+/** “Find events in 12 sources”, or how far the assistant got. */
+function FindEvents({ finder }: { finder: EventFinder }) {
+  if (finder.running)
+    return (
+      <span
+        className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"
+        role="status"
+      >
+        <Loader2 className="size-3.5 animate-spin text-tint" aria-hidden />
+        {t("Looking for events: {done} of {total} sources", {
+          done: finder.running.done,
+          total: finder.running.total,
+        })}
+        <button type="button" className={QUIET_BUTTON} onClick={finder.onStop}>
+          {t("Stop")}
+        </button>
+      </span>
+    );
+  if (!finder.pending) return null;
+  return (
+    <button
+      type="button"
+      className={HEADER_BUTTON}
+      title={
+        finder.receiver
+          ? t(
+              "The assistant reads them for dated events. Their text goes to {receiver}.",
+              {
+                receiver: finder.receiver,
+              },
+            )
+          : t("The assistant reads them for dated events, on this computer.")
+      }
+      onClick={finder.onFind}
+    >
+      <Sparkles className="size-3.5 text-tint" aria-hidden />
+      {tn(
+        finder.pending,
+        "Find events in {count} source",
+        "Find events in {count} sources",
+      )}
+    </button>
+  );
 }
 
 /** One entry on the timeline: its date, what happened, the passage and who and where. */
@@ -62,13 +129,27 @@ export function TimelineRow({
   const { main, sub } = dateLabel(entry.date);
   const span = isSpan(entry.date);
   return (
-    <div className={cn("tl-e", compact && "compact", anchor && "editing")}>
+    <div
+      className={cn(
+        "tl-e",
+        compact && "compact",
+        anchor && "editing",
+        entry.proposed && "proposed",
+      )}
+    >
       <div className="tl-date">
         <b>{main}</b>
         {sub && <div className="text-[11px]">{sub}</div>}
       </div>
       <div>
-        <div className={cn("tl-dot", span && "span", !entry.highlight && "own")} />
+        <div
+          className={cn(
+            "tl-dot",
+            span && "span",
+            !entry.highlight && "own",
+            entry.proposed && "proposed",
+          )}
+        />
       </div>
       <div className="min-w-0">
         <button
@@ -76,6 +157,12 @@ export function TimelineRow({
           className="tl-title hover:underline"
           onClick={() => actions.onOpen(entry)}
         >
+          {entry.proposed && (
+            <Sparkles
+              className="size-3.5 flex-none text-tint"
+              aria-label={t("Proposed by the assistant")}
+            />
+          )}
           {entry.title}
         </button>
         {entry.quote && <div className="tl-quote">“{entry.quote}”</div>}
@@ -117,7 +204,29 @@ export function TimelineRow({
         </div>
       </div>
       <div className="tl-act">
-        {!actions.readOnly && entry.highlight && (
+        {entry.proposed && !actions.readOnly && (
+          <>
+            <button
+              type="button"
+              aria-label={t("Keep event")}
+              title={t("Keep event")}
+              className="grid size-6 place-items-center rounded-md text-tint-foreground hover:bg-tint-soft"
+              onClick={() => actions.onKeepProposed?.(entry)}
+            >
+              <Check className="size-3.5" aria-hidden />
+            </button>
+            <button
+              type="button"
+              aria-label={t("Dismiss event")}
+              title={t("Dismiss event")}
+              className="grid size-6 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+              onClick={() => actions.onDismissProposed?.(entry)}
+            >
+              <X className="size-3.5" aria-hidden />
+            </button>
+          </>
+        )}
+        {!actions.readOnly && entry.highlight && !entry.proposed && (
           <button
             type="button"
             aria-label={t("Edit event")}
@@ -129,7 +238,7 @@ export function TimelineRow({
           </button>
         )}
       </div>
-      {anchor && entry.highlight && (
+      {anchor && entry.highlight && !entry.proposed && (
         <EventDialog
           anchor={anchor}
           highlight={entry.highlight}
@@ -572,6 +681,14 @@ export function TimelinePage(props: {
   actions: EntryActions;
   onNew: (kind: EntityKind, name: string) => void;
   onExport: () => void;
+  /** Names on proposed events that may be someone in the binder. */
+  questions?: NameQuestion[];
+  /** Absent where the assistant can't read the sources. */
+  finder?: EventFinder;
+  /** Keeps every event the assistant proposes. */
+  onKeepAll?: () => void;
+  /** Asks the assistant about the timeline. */
+  onAsk?: () => void;
   start?: React.ReactNode;
   end?: React.ReactNode;
 }) {
@@ -589,10 +706,12 @@ export function TimelinePage(props: {
     return [...found].sort((a, b) => a[1].localeCompare(b[1]));
   }, [entries]);
   const range = yearCounts(entries);
+  const proposed = entries.filter((entry) => entry.proposed).length;
   const summary =
     tab === "timeline"
       ? [
-          tn(entries.length, "{count} event", "{count} events"),
+          tn(entries.length - proposed, "{count} event", "{count} events"),
+          ...(proposed ? [tn(proposed, "{count} proposed", "{count} proposed")] : []),
           ...(range
             ? [
                 range.first === range.last
@@ -672,7 +791,13 @@ export function TimelinePage(props: {
             </button>
           ))}
         </div>
-        {tab === "timeline" && entries.length > 0 && (
+        {tab === "timeline" && props.onAsk && (
+          <button type="button" className={HEADER_BUTTON} onClick={props.onAsk}>
+            <Sparkles className="size-3.5 text-tint" aria-hidden />
+            {t("Ask about the timeline")}
+          </button>
+        )}
+        {tab === "timeline" && entries.length > proposed && (
           <button type="button" className={HEADER_BUTTON} onClick={props.onExport}>
             <Upload className="size-3.5" aria-hidden />
             {t("Export…")}
@@ -736,7 +861,9 @@ export function TimelinePage(props: {
             help={t(
               "Give a highlight a date and it shows here, with the passage it rests on: in the reader, click the calendar on its card. A source with a date of its own, such as a letter, shows here too.",
             )}
-          />
+          >
+            {props.finder && <FindEvents finder={props.finder} />}
+          </EmptyState>
         ) : (
           <div className="tl-wrap">
             <div className="tl-bar">
@@ -774,6 +901,39 @@ export function TimelinePage(props: {
                 </button>
               )}
             </div>
+            {(proposed > 0 ||
+              (props.finder && (props.finder.pending > 0 || props.finder.running))) && (
+              <div className="tl-proposed">
+                {proposed > 0 && (
+                  <>
+                    <Sparkles className="size-3.5 flex-none text-tint" aria-hidden />
+                    <span className="min-w-0 flex-1">
+                      {tn(
+                        proposed,
+                        "The assistant proposes {count} event. Keep the ones that hold.",
+                        "The assistant proposes {count} events. Keep the ones that hold.",
+                      )}
+                    </span>
+                    {props.onKeepAll && !props.actions.readOnly && (
+                      <button
+                        type="button"
+                        className="h-7 rounded-md px-2 text-xs font-medium text-tint-foreground hover:bg-tint-soft"
+                        onClick={props.onKeepAll}
+                      >
+                        {t("Keep all")}
+                      </button>
+                    )}
+                  </>
+                )}
+                {proposed === 0 && <span className="flex-1" />}
+                {props.finder && <FindEvents finder={props.finder} />}
+              </div>
+            )}
+            {props.questions && props.questions.length > 0 && (
+              <div className="mt-2">
+                <NameQuestions questions={props.questions} />
+              </div>
+            )}
             <YearStrip
               all={entries}
               shown={shown}

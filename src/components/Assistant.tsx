@@ -45,6 +45,7 @@ import {
   type TeamAi,
 } from "@scholarkit/assistant";
 import type { Usage } from "@scholarkit/editor/lib/account";
+import { dateText, parseDate } from "@/lib/dates";
 import { formatNumber, t, tn } from "@scholarkit/i18n";
 import { authorsShort, kindLabel, type Item, type Kind } from "@/lib/binder";
 import { categoryLabel } from "@/lib/highlights";
@@ -355,6 +356,59 @@ function CardView({
               dismiss,
               {
                 label: t("Keep all"),
+                icon: "check",
+                primary: true,
+                onClick: () => void chat.accept(card),
+              },
+            ]}
+          />
+        </div>
+      );
+    case "events":
+      return (
+        <div className="assistant-card" data-state={state}>
+          <div className="assistant-card-head">
+            <span className="assistant-card-title">
+              {tn(
+                card.events.length,
+                "{count} event from “{title}”",
+                "{count} events from “{title}”",
+                { title: card.title },
+              )}
+            </span>
+          </div>
+          <ul className="assistant-highlights">
+            {card.events.map((h, i) => {
+              const date = parseDate(h.date);
+              return (
+                <li key={i}>
+                  <span className="assistant-muted">
+                    {[
+                      date ? dateText(date) : h.date,
+                      h.event,
+                      h.page !== null ? t("p. {n}", { n: formatNumber(h.page) }) : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                  <span>“{h.text}”</span>
+                  {((h.people?.length ?? 0) > 0 || (h.places?.length ?? 0) > 0) && (
+                    <span className="assistant-muted">
+                      {[...(h.people ?? []), ...(h.places ?? [])].join(", ")}
+                    </span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          <Foot
+            state={state}
+            note={card.note}
+            done={t("On the timeline.")}
+            actions={[
+              dismiss,
+              {
+                label: t("Put on the timeline"),
                 icon: "check",
                 primary: true,
                 onClick: () => void chat.accept(card),

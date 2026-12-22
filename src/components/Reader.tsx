@@ -75,6 +75,7 @@ import { keptArticle } from "@/lib/webpage";
 import { formatTime, isTranscriptPath, readTranscript } from "@/lib/transcript";
 import { TopicChip, TopicField, TopicPicker } from "./TopicPicker";
 import { EventDialog, type EventChanges } from "./EventDialog";
+import { NameQuestions, type NameQuestion } from "./NameQuestions";
 import { dateText, parseDate } from "@/lib/dates";
 import { t } from "@scholarkit/i18n";
 
@@ -1103,7 +1104,7 @@ const READ_BUTTON =
 const LINK_BUTTON =
   "inline-flex h-6 flex-none items-center gap-1 rounded-[5px] px-1.5 text-xs font-medium text-tint-foreground hover:bg-tint-soft";
 
-/** A highlight the assistant proposes: keep it, or dismiss it. */
+/** A highlight or an event the assistant proposes: keep it, or dismiss it. */
 function ProposedCard({
   highlight,
   unit,
@@ -1117,6 +1118,7 @@ function ProposedCard({
   onKeep: () => void;
   onDismiss: () => void;
 }) {
+  const dated = parseDate(highlight.date);
   return (
     <li className={cn("highlight-card proposed-card", `card-${highlight.category}`)}>
       <div className="flex items-center gap-1 text-2xs text-muted-foreground">
@@ -1129,8 +1131,8 @@ function ProposedCard({
         <button
           type="button"
           className="card-button"
-          aria-label={t("Keep highlight")}
-          title={t("Keep highlight")}
+          aria-label={dated ? t("Keep event") : t("Keep highlight")}
+          title={dated ? t("Keep event") : t("Keep highlight")}
           onClick={onKeep}
         >
           <Check className="size-3.5" aria-hidden />
@@ -1138,16 +1140,38 @@ function ProposedCard({
         <button
           type="button"
           className="card-button"
-          aria-label={t("Dismiss highlight")}
-          title={t("Dismiss highlight")}
+          aria-label={dated ? t("Dismiss event") : t("Dismiss highlight")}
+          title={dated ? t("Dismiss event") : t("Dismiss highlight")}
           onClick={onDismiss}
         >
           <X className="size-3.5" aria-hidden />
         </button>
       </div>
+      {dated && (
+        <div className="flex items-center gap-1 pt-0.5 pl-4 text-2xs text-muted-foreground">
+          <CalendarRange
+            className="size-3 flex-none text-tint-foreground"
+            aria-hidden
+          />
+          <span className="font-medium text-foreground tabular-nums">
+            {dateText(dated)}
+          </span>
+          {highlight.event && <span className="truncate">· {highlight.event}</span>}
+        </div>
+      )}
       <button type="button" className="highlight-text" onClick={onOpen}>
         {highlight.text}
       </button>
+      {((highlight.people?.length ?? 0) > 0 || (highlight.places?.length ?? 0) > 0) && (
+        <div className="flex flex-wrap items-center gap-1 pt-1 pl-4">
+          {(highlight.people ?? []).map((name) => (
+            <TopicChip key={`p:${name}`} kind="person" small name={name} />
+          ))}
+          {(highlight.places ?? []).map((name) => (
+            <TopicChip key={`l:${name}`} kind="place" small name={name} />
+          ))}
+        </div>
+      )}
     </li>
   );
 }
@@ -1342,6 +1366,8 @@ export interface ReaderProps {
   proposed: Highlight[];
   onKeepProposed: (ids: string[] | "all") => void;
   onDismissProposed: (id: string) => void;
+  /** Names on the proposed events that may be someone in the binder already. */
+  nameQuestions?: NameQuestion[];
   onAddHighlight: (highlight: Omit<Highlight, "id">) => void;
   onChangeHighlight: (id: string, category: Category) => void;
   /** Every topic in the binder, for the topics on the highlights. */
@@ -1978,6 +2004,11 @@ export function Reader(props: ReaderProps) {
                   {t("Keep all")}
                 </button>
               </h2>
+              {props.nameQuestions && props.nameQuestions.length > 0 && (
+                <div className="px-3 pb-2">
+                  <NameQuestions questions={props.nameQuestions} />
+                </div>
+              )}
               <ul className="highlight-list">
                 {[...proposed]
                   .sort((a, b) => (a.page ?? 0) - (b.page ?? 0))

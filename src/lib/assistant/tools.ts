@@ -22,13 +22,22 @@ import {
   type Item,
   type Kind,
 } from "../binder";
-import { CATEGORIES, placeMark, type Category, type Highlight } from "../highlights";
+import {
+  CATEGORIES,
+  newHighlightId,
+  placeMark,
+  type Category,
+  type Highlight,
+} from "../highlights";
 import { itemOfReference } from "../items";
 import { topicName } from "../topics";
 import { isPaged, isReadable } from "../text";
 import { draftMap, passageSource, type DraftClaim } from "../arguments";
 import { writeArgdown } from "@scholarkit/argdown";
 import { findQuote, PassageIndex, passagesOf, type Passage } from "./passages";
+import { dateBounds, dateKey, parseDate, readTypedDate } from "../dates";
+import type { EntityKind } from "../people";
+import { fold } from "./events";
 
 /**
  * The assistant's tools in Binder: it lists and reads the items, searches
@@ -62,6 +71,44 @@ export interface TopicProposal {
   highlight: { id: string; text: string } | null;
   /** The topics to add: the binder's, or new ones. */
   topics: string[];
+}
+
+/** An event a card proposes: a new highlight, or a date for one the source has (`existing`). */
+export type EventProposal = Omit<Highlight, "id"> & { existing?: string };
+
+/** Highlights with a card's events: new ones added, the ones named given their date. */
+export function withEvents(list: Highlight[], events: EventProposal[]): Highlight[] {
+  const taken = list.map((h) => h.id);
+  const dated = new Map(events.filter((e) => e.existing).map((e) => [e.existing!, e]));
+  const next = list.map((h) => {
+    const event = dated.get(h.id);
+    if (!event) return h;
+    const { existing: _existing, ...rest } = event;
+    void _existing;
+    return { ...h, ...rest, id: h.id, category: h.category, text: h.text };
+  });
+  for (const event of events) {
+    if (event.existing && list.some((h) => h.id === event.existing)) continue;
+    const { existing: _existing, ...rest } = event;
+    void _existing;
+    const id = newHighlightId(taken);
+    taken.push(id);
+    next.push({ ...rest, id });
+  }
+  return next;
+}
+
+/** A person or place of the binder, as the assistant reads them. */
+export interface NameInfo {
+  name: string;
+  about: string;
+  aka: string[];
+  /** When a person lived, as EDTF; empty when not given. */
+  lived: string;
+  /** Where a place is, as “lat, lon”; empty when not known. */
+  location: string;
+  /** Your notes on them. */
+  notes: string;
 }
 
 /** What a card shows, and what accepting it does. */
@@ -103,6 +150,13 @@ export type BinderCard = { state?: CardState; note?: string | null } & (
   | { type: "reading"; id: number; paths: string[]; titles: string[] }
   | { type: "topics"; id: number; entries: TopicProposal[] }
   | {
+      type: "events";
+      id: number;
+      path: string;
+      title: string;
+      events: EventProposal[];
+    }
+  | {
       type: "argument";
       id: number;
       path: string;
@@ -136,6 +190,8 @@ export interface BinderHost {
   freePdfs?: (doi: string) => Promise<string[]>;
   /** Whether the background reader can read an item now. */
   canRead(item: Item): boolean;
+  /** The people or places of the binder, those named without a file of their own too. */
+  names?(kind: EntityKind): NameInfo[];
 }
 
 /** Numbers shared by one conversation: citations and cards. */
@@ -776,6 +832,285 @@ export function binderKit(host: BinderHost, numbers: Numbering): Toolkit<BinderC
         t("Proposed an argument map of “{title}”", { title: titleOf(args) }),
     },
     {
+      name: "list_events",
+      description:
+        "Lists the events on the binder's timeline, earliest first: highlights with a date, and items with a date of their own such as letters. Each has its date in EDTF, what happened, its source and page, the people, places and topics, and the passage. Narrow it to a range of dates, a person, a place or a topic. The passages are the sources' own words: check one with the quote tool before you cite it.",
+      parameters: objectOf({
+        from: str("The earliest date, in EDTF or as a year: 1572."),
+        to: str("The latest date, in EDTF or as a year: 1574."),
+        person: str("Only events that name this person."),
+        place: str("Only events that name this place."),
+        topic: str("Only events on this topic."),
+      }),
+      kind: "read",
+      run: async (args) => {
+        const bound = (name: string) => {
+          const text = stringArg(args, name)?.trim() ?? "";
+          const edtf = text ? readTypedDate(text) : null;
+          return edtf ? parseDate(edtf) : null;
+        };
+        const from = bound("from");
+        const to = bound("to");
+        const start = from ? dateBounds(from).start : null;
+        const end = to ? dateBounds(to).end : null;
+        const wanted = (name: string) => fold(stringArg(args, name) ?? "");
+        const person = wanted("person");
+        const place = wanted("place");
+        const topic = wanted("topic");
+        const names = (list: string[] | undefined, want: string) =>
+          !want || (list ?? []).some((name) => fold(name) === want);
+        const found: Array<{ key: number; line: string }> = [];
+        for (const item of host.items().filter(host.allowed)) {
+          const entries: Array<{
+            edtf: string;
+            title: string;
+            quote: string;
+            page: number | null;
+            id: string | null;
+            people: string[];
+            places: string[];
+            topics: string[];
+          }> = [];
+          if (item.dated)
+            entries.push({
+              edtf: item.dated,
+              title: item.title,
+              quote: "",
+              page: null,
+              id: null,
+              people: item.people,
+              places: item.places,
+              topics: item.topics,
+            });
+          for (const h of host.highlights(item.path))
+            if (h.date)
+              entries.push({
+                edtf: h.date,
+                title: h.event ?? "",
+                quote: h.text,
+                page: h.page,
+                id: h.id,
+                people: h.people ?? [],
+                places: h.places ?? [],
+                topics: h.topics ?? [],
+              });
+          for (const entry of entries) {
+            const date = parseDate(entry.edtf);
+            if (!date) continue;
+            const bounds = dateBounds(date);
+            if (start && bounds.end < start) continue;
+            if (end && bounds.start > end) continue;
+            if (!names(entry.people, person) || !names(entry.places, place)) continue;
+            if (!names(entry.topics, topic)) continue;
+            const line = [
+              entry.edtf,
+              entry.title || "(no title)",
+              `${item.path}${entry.id ? `#${entry.id}` : ""} "${item.title}"${entry.page !== null ? `, ${highlightPlace(item, entry.page)}` : ""}`,
+              entry.people.length ? `people: ${entry.people.join(", ")}` : "",
+              entry.places.length ? `places: ${entry.places.join(", ")}` : "",
+              entry.topics.length ? `topics: ${entry.topics.join(", ")}` : "",
+              entry.quote ? `"${entry.quote}"` : "",
+            ]
+              .filter(Boolean)
+              .join(" | ");
+            found.push({ key: dateKey(date), line });
+          }
+        }
+        if (!found.length)
+          return "No events match. The timeline holds highlights with a date: propose_events puts passages on it.";
+        found.sort((a, b) => a.key - b.key);
+        let out = "";
+        for (const [i, { line: text }] of found.entries()) {
+          if (out.length + text.length > ROOM) {
+            out += `…and ${found.length - i} more. Narrow the range.`;
+            break;
+          }
+          out += `${text}\n`;
+        }
+        return out.trim();
+      },
+      describe: (_args, result) =>
+        result.startsWith("No events")
+          ? t("Read the timeline: no events match")
+          : t("Read the timeline"),
+    },
+    {
+      name: "read_person_or_place",
+      description:
+        "Reads a person or a place of the binder: who or what they are, their other names, when a person lived or where a place is, the user's notes on them, and the highlights that name them by source. Start here for a question about a person or a place.",
+      parameters: objectOf(
+        {
+          kind: { type: "string", enum: ["person", "place"] },
+          name: str("Their name, or another name of theirs."),
+        },
+        ["kind", "name"],
+      ),
+      kind: "read",
+      run: async (args) => {
+        const kind: EntityKind =
+          stringArg(args, "kind") === "place" ? "place" : "person";
+        const asked = stringArg(args, "name") ?? "";
+        const all = host.names?.(kind) ?? [];
+        const them = all.find((entry) =>
+          [entry.name, ...entry.aka].some((name) => fold(name) === fold(asked)),
+        );
+        if (!them)
+          return `No ${kind} "${asked}" in the binder. ${
+            all.length
+              ? `The ${kind === "person" ? "people" : "places"}: ${all
+                  .map((entry) => entry.name)
+                  .slice(0, 80)
+                  .join(", ")}.`
+              : `It has no ${kind === "person" ? "people" : "places"} yet.`
+          }`;
+        const key = kind === "person" ? "people" : "places";
+        const parts = [`${kind === "person" ? "Person" : "Place"}: ${them.name}`];
+        if (them.about) parts.push(`About: ${them.about}`);
+        if (them.aka.length) parts.push(`Also known as: ${them.aka.join(", ")}`);
+        if (them.lived) parts.push(`Lived: ${them.lived}`);
+        if (them.location) parts.push(`Location: ${them.location}`);
+        parts.push(`The user's notes on them:\n${them.notes.trim() || "(none)"}`);
+        const sources: string[] = [];
+        for (const item of host.items().filter(host.allowed)) {
+          const marks = host
+            .highlights(item.path)
+            .filter((h) => h[key]?.includes(them.name));
+          const whole = item[key].includes(them.name);
+          if (!marks.length && !whole) continue;
+          const head = `${item.path} | "${item.title}"${whole ? " | names them as a whole" : ""}`;
+          const lines = marks.map(
+            (h) =>
+              `  - [${h.id}] (${h.date ? `${h.date}${h.event ? `, ${h.event}` : ""}` : h.category}${h.page !== null ? `, ${highlightPlace(item, h.page)}` : ""}) ${h.text}`,
+          );
+          sources.push([head, ...lines].join("\n"));
+        }
+        parts.push(
+          sources.length
+            ? `Sources:\n${sources.join("\n")}`
+            : "Sources: none name them yet.",
+        );
+        const out = parts.join("\n\n");
+        return out.length > ROOM ? `${out.slice(0, ROOM)}\n[cut]` : out;
+      },
+      describe: (args) =>
+        t("Read about {name}", { name: stringArg(args, "name") ?? "" }),
+    },
+    {
+      name: "propose_events",
+      description:
+        "Proposes events for the timeline from an item's source, as a card the user keeps or dismisses. Each is a passage copied word for word, which is checked against the source, with the date the passage gives in EDTF (1574-10-03, 1574-10, 1574, 1572/1574, 1566~), what happened in a few words, and the people and places it names. A passage the user highlighted already gets the date.",
+      parameters: objectOf(
+        {
+          path: str("The item's path."),
+          events: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                quote: str("The passage, copied exactly, 5 to 40 words."),
+                passage: int("The passage's number."),
+                date: str("When it happened, in EDTF, as the passage gives it."),
+                event: str("What happened, in 2 to 6 words."),
+                people: { type: "array", items: { type: "string" } },
+                places: { type: "array", items: { type: "string" } },
+              },
+              required: ["quote", "date"],
+            },
+          },
+        },
+        ["path", "events"],
+      ),
+      kind: "propose",
+      run: async (args) => {
+        const item = itemAt(args);
+        const all = await passagesOfItem(item);
+        if (!all) return `"${item.title}" has no source text to take events from.`;
+        const asked = Array.isArray(args.events)
+          ? (args.events as Array<Record<string, unknown>>)
+          : [];
+        const marks = host.highlights(item.path);
+        const known = (kind: EntityKind) => host.names?.(kind) ?? [];
+        /** A name as the binder has it, when it has them under this name or another. */
+        const asNamed = (kind: EntityKind, name: string) => {
+          const there = known(kind).find((entry) =>
+            [entry.name, ...entry.aka].some((n) => fold(n) === fold(name)),
+          );
+          return there?.name ?? topicName(name);
+        };
+        const kept: EventProposal[] = [];
+        const taken = new Set<string>();
+        let missed = 0;
+        let undated = 0;
+        for (const entry of asked) {
+          const quote = typeof entry.quote === "string" ? entry.quote.trim() : "";
+          const found = findQuote(all, quote, numberArg(entry, "passage") ?? undefined);
+          if (!found) {
+            missed++;
+            continue;
+          }
+          const date = readTypedDate(typeof entry.date === "string" ? entry.date : "");
+          if (!date) {
+            undated++;
+            continue;
+          }
+          if (taken.has(quote)) continue;
+          taken.add(quote);
+          const names = (kind: EntityKind, value: unknown) =>
+            [
+              ...new Set(
+                (Array.isArray(value) ? value : [])
+                  .map((n) => asNamed(kind, String(n)))
+                  .filter(Boolean),
+              ),
+            ].slice(0, 6);
+          const people = names("person", entry.people);
+          const places = names("place", entry.places);
+          const event =
+            typeof entry.event === "string"
+              ? entry.event
+                  .replace(/[·“”]/g, " ")
+                  .replace(/\s+/g, " ")
+                  .trim()
+                  .slice(0, 80)
+              : "";
+          const existing = marks.find((h) => h.text === quote);
+          kept.push({
+            category: existing?.category ?? "event",
+            page: found.page,
+            text: quote,
+            date,
+            ...(event ? { event } : {}),
+            ...(people.length ? { people } : {}),
+            ...(places.length ? { places } : {}),
+            ...(existing ? { existing: existing.id, topics: existing.topics } : {}),
+          });
+        }
+        if (!kept.length)
+          return missed
+            ? "None of the passages is in the source word for word. Copy them exactly."
+            : "None of the dates reads as a date. Give them in EDTF: 1574-10-03, 1574-10 or 1574.";
+        const id = card();
+        return {
+          result:
+            `Proposed ${kept.length} events as card ${id}.` +
+            (missed
+              ? ` ${missed} were left out: not in the source word for word.`
+              : "") +
+            (undated
+              ? ` ${undated} were left out: their date doesn't read as one.`
+              : ""),
+          attachment: {
+            type: "events",
+            id,
+            path: item.path,
+            title: item.title,
+            events: kept,
+          },
+        };
+      },
+      describe: (args) => t("Proposed events from “{title}”", { title: titleOf(args) }),
+    },
+    {
       name: "list_topics",
       description:
         "Lists the binder's topics, the themes of the research question: each with what it covers and how many sources and highlights are on it.",
@@ -1085,6 +1420,10 @@ export function describeStart(tool: string): string {
     case "list_topics":
     case "read_topic":
       return t("Reading the topics…");
+    case "list_events":
+      return t("Reading the timeline…");
+    case "read_person_or_place":
+      return t("Reading about them…");
     case "quote":
       return t("Checking a quote…");
     case "find_papers":
@@ -1106,6 +1445,7 @@ How you work:
 - Answer from the user's sources. Find passages with search_sources or read_source, then check each quote with the quote tool before you use it, and cite it as [n] right after the statement it backs, with the number the tool gave. Never make up a number, and never cite a quote the tool didn't check.
 - When the sources don't say something, say so. Don't fill in from what you know elsewhere, unless the user asks; then say that it isn't from their sources.
 - Topics are the themes of the research question. For a question about a topic, read it with read_topic first and answer from its highlights; search the sources for more when they don't cover it.
+- The timeline holds the binder's events: highlights with a date, with the people and places they name. For a question about when something happened, or about a period, use list_events; for a person or a place, read_person_or_place. To put passages on the timeline, propose_events, with only dates the passages themselves give.
 - You change nothing yourself. Properties, notes, highlights, topics, papers, free PDFs, background reading and argument maps are cards the user accepts. Propose them when they help, and say in one sentence what the card does.
 - To map an argument, read the passage, then propose_argument_map. When the user asks you to check a map, answer with remarks only: a premise that doesn't support its conclusion, a missing premise, an objection the text answers. Don't propose a new map unless they ask.${papers ? "\n- To find new papers use find_papers; to fill an item's properties, look_up_work then propose_properties." : ""}
 - Item paths come from list_items. Some items are kept away from you; they don't show.
@@ -1117,7 +1457,12 @@ export interface AskContext {
   item: Item | null;
   selection: { text: string; page: number | null } | null;
   topic?: string | null;
+  /** The timeline, or a person or place, from the Ask button on its page. */
+  subject?: Subject | null;
 }
+
+/** What a page's Ask button asks about: the timeline, a person or a place. */
+export type Subject = { kind: "timeline" } | { kind: EntityKind; name: string };
 
 /** The user's question as the model reads it, with what it is about. */
 export function userMessage(question: string, context: AskContext): string {
@@ -1125,6 +1470,14 @@ export function userMessage(question: string, context: AskContext): string {
   if (context.topic)
     about.push(
       `The question is about the topic "${context.topic}": read it with read_topic first.`,
+    );
+  if (context.subject?.kind === "timeline")
+    about.push(
+      "The question is about the binder's timeline: read it with list_events first.",
+    );
+  else if (context.subject)
+    about.push(
+      `The question is about the ${context.subject.kind} "${context.subject.name}": read them with read_person_or_place first.`,
     );
   if (context.item)
     about.push(

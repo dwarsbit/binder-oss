@@ -4,6 +4,9 @@
 
 - **Phone app**: Binder on your iPhone or Android phone, a reading companion to your binders. Read and highlight your sources, write notes, add a DOI, a link, a book's barcode, a found paper or a file, save from any app's **Share** button and ask the assistant. Your binders and the files you opened work offline. Plans and AI credits are sold in the App Store and Google Play.
 - **Assistant**: numbered and bulleted lists in its answers show their numbers and bullets.
+- **Timeline**: the assistant finds events as it reads a source: what happened, the date the passage gives and the people and places it names. They show dashed on the timeline and among the proposals in the reader: keep them or dismiss them, one by one or all at once. **Find events in sources** looks in the sources already in the binder.
+- **People and places**: names on the assistant's events are matched with the binder's people and places, also by their other names. When a name may be someone already there, such as Willem van Oranje and William of Orange, the assistant asks: **Same** makes them one, **Different** keeps them apart.
+- **Assistant**: ask about the timeline, a person or a place from its page. The assistant reads the events in a range of dates, a person's or place's page and the highlights that name them, and proposes events from a source as a card you put on the timeline.
 
 ## 0.25.0 (2026-12-21)
 

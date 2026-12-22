@@ -49,7 +49,12 @@ import { clampWidth, Sidebar } from "@/components/Sidebar";
 import { FilterBar, ListName } from "@/components/FilterBar";
 import { TopicPage } from "@/components/TopicPage";
 import { TopicsOverview } from "@/components/TopicsOverview";
-import { TimelinePage, type EntryActions } from "@/components/TimelinePage";
+import {
+  TimelinePage,
+  type EntryActions,
+  type EventFinder,
+} from "@/components/TimelinePage";
+import type { NameQuestion } from "@/components/NameQuestions";
 import { EntityPage } from "@/components/EntityPage";
 import type { EventChanges } from "@/components/EventDialog";
 import {
@@ -60,11 +65,19 @@ import {
   entityWrites,
   FOLDER,
   mergedEntityFile,
+  nameInfos,
+  namesOn,
   writeEntityFile,
   type EntityChanges,
   type EntityKind,
 } from "@/lib/people";
-import { timelineCsv, timelineEntries, type TimelineEntry } from "@/lib/timeline";
+import {
+  byDate,
+  proposedEntries,
+  timelineCsv,
+  timelineEntries,
+  type TimelineEntry,
+} from "@/lib/timeline";
 import {
   topicContents,
   topicFiles,
@@ -257,11 +270,17 @@ import {
 } from "@/lib/text";
 import {
   assistantPathOf,
+  isEmpty,
   isSpent,
+  nameNotes,
   partOf,
   PARTS,
+  proposedEvents,
   proposedHighlights,
   readAssistant,
+  withDismissed,
+  withNameNotes,
+  withProposedEvents,
   withProposedHighlights,
   withPart,
   writeAssistant,
@@ -283,12 +302,19 @@ import {
   subscribeAssistant,
   type AssistantSettings,
 } from "@/lib/assistant/providers";
-import { budgetFor, readWithAssistant } from "@/lib/assistant/reading";
+import { budgetFor, findEvents, readWithAssistant } from "@/lib/assistant/reading";
+import {
+  differentKey,
+  joinNotes,
+  passageKey,
+  type KnownNames,
+  type NameNote,
+} from "@/lib/assistant/events";
 import { useAssistantRuns, type Start } from "@/lib/assistant/runs";
 import { completeWith, ownTurn } from "@/lib/assistant/transport";
 import { BinderChat, useChat, type ChatHost } from "@/lib/assistant/chat";
 import { quoteWords } from "@/lib/assistant/passages";
-import type { PropertyChange } from "@/lib/assistant/tools";
+import { withEvents, type PropertyChange } from "@/lib/assistant/tools";
 import {
   AskAssistantButton,
   AssistantDock,
@@ -321,6 +347,9 @@ import { copyCitation, isExportable } from "@/lib/export";
 
 /** Binder's first real step: this many sources in one binder (activation, for Insights). */
 const ACTIVATION_ITEMS = 5;
+
+/** A run that only looks for events: the item's path after this, in the assistant's queue. */
+const EVENTS_RUN = "events:";
 
 const escapeHtml = (text: string) =>
   text
@@ -765,6 +794,12 @@ export default function App({
   const timeline = useMemo(
     () => (project ? timelineEntries(project, items) : []),
     [project, items],
+  );
+  /** The timeline with the events the assistant proposes. */
+  const timelineShown = useMemo(
+    () =>
+      project ? [...timeline, ...proposedEntries(project, items)].sort(byDate) : [],
+    [project, items, timeline],
   );
   const entity =
     view.kind === "person"
@@ -1822,7 +1857,7 @@ export default function App({
     const before = fresh.current?.pages[path];
     if (before === undefined) return;
     const next = change(readAssistant(before));
-    if (isSpent(next)) removePage(path);
+    if (isEmpty(next)) removePage(path);
     else writeSource(path, writeAssistant(itemPath, next, before));
   };
 
@@ -1854,8 +1889,19 @@ export default function App({
     return settings.source === "scholarkit" && (plan === "plus" || plan === "pro");
   };
 
+  /** The binder's people and places, with their other names, for the assistant to match. */
+  const knownNames = (current: Project): KnownNames => {
+    const all = itemsOf(current);
+    const known = (kind: EntityKind) =>
+      entitiesIn(current, all, kind).map(({ name, aka }) => ({ name, aka }));
+    return { person: known("person"), place: known("place") };
+  };
+
   /** The assistant reads an item's source and writes what it found next to the item. */
-  const startReading: Start = async (path, signal, progress) => {
+  const startReading: Start = async (key, signal, progress) => {
+    if (key.startsWith(EVENTS_RUN))
+      return startFindingEvents(key.slice(EVENTS_RUN.length), signal, progress);
+    const path = key;
     const current = fresh.current;
     if (!current || !(path in current.pages)) throw new Error(t("The item is gone."));
     const entry = readItem(path, current.pages[path]);
@@ -1870,6 +1916,8 @@ export default function App({
     const pages = indexed.current?.[file]?.pages.length
       ? indexed.current[file].pages
       : await readText(store, file);
+    const earlier = current.pages[assistantPathOf(path)];
+    const before = earlier === undefined ? null : readAssistant(earlier);
     const { note, unchecked } = await readWithAssistant({
       item: entry,
       question: readBinderInfo(current).question,
@@ -1878,6 +1926,8 @@ export default function App({
       unit: unitOf(file),
       tags: tagCounts(itemsOf(current)).map((t) => t.tag),
       highlights: readHighlights(current.pages[highlightsPathOf(path)]).highlights,
+      known: knownNames(current),
+      dismissed: before?.dismissed,
       linkTo: ({ page, text }) =>
         placeHref(parentOf(path), { file, page, highlight: null, text }),
       complete: completeWith(send),
@@ -1898,12 +1948,15 @@ export default function App({
     if (!latest || !(now in latest.pages)) throw new Error(t("The item is gone."));
     const target = assistantPathOf(now);
     const previous = latest.pages[target];
-    const kept = previous
-      ? readAssistant(previous).parts.filter((part) => !part.id)
-      : [];
+    const last = previous === undefined ? null : readAssistant(previous);
+    const kept = last ? last.parts.filter((part) => !part.id) : [];
     let text = writeAssistant(
       now,
-      { ...note, parts: [...note.parts, ...kept] },
+      {
+        ...note,
+        parts: [...note.parts, ...kept],
+        ...(last?.dismissed ? { dismissed: last.dismissed } : {}),
+      },
       previous,
     );
     const fileNow = readItem(now, latest.pages[now]).file;
@@ -1917,7 +1970,82 @@ export default function App({
       "{count} statements were left out: their passage isn't in the source.",
     );
   };
+  /**
+   * The assistant looks for events in a source it read before, or one that
+   * came in before: its proposals join what it wrote about the item.
+   */
+  const startFindingEvents: Start = async (path, signal, progress) => {
+    const current = fresh.current;
+    if (!current || !(path in current.pages)) throw new Error(t("The item is gone."));
+    const entry = readItem(path, current.pages[path]);
+    if (!entry.file || !isReadable(entry.file))
+      throw new Error(t("It has no PDF or kept page to read."));
+    const settings = assistantSnapshot();
+    const send = modelFor(settings);
+    if (!send) throw new Error(t("Set up the assistant in Settings first."));
+    const ours = sourceOf(settings, signedIn) === "scholarkit";
+    const file = entry.file;
+    progress(t("Reading the text"));
+    const pages = indexed.current?.[file]?.pages.length
+      ? indexed.current[file].pages
+      : await readText(store, file);
+    const earlier = current.pages[assistantPathOf(path)];
+    const before = earlier === undefined ? null : readAssistant(earlier);
+    const highlights = readHighlights(current.pages[highlightsPathOf(path)]).highlights;
+    const { events, names, unchecked } = await findEvents({
+      item: entry,
+      question: readBinderInfo(current).question,
+      pages,
+      pdf: isPaged(file),
+      unit: unitOf(file),
+      tags: [],
+      highlights: [
+        ...highlights,
+        ...(before ? proposedHighlights(before) : []),
+        ...(before ? proposedEvents(before) : []),
+      ],
+      known: knownNames(current),
+      dismissed: before?.dismissed,
+      linkTo: ({ page, text }) =>
+        placeHref(parentOf(path), { file, page, highlight: null, text }),
+      complete: completeWith(send),
+      model: ours ? OUR_MODEL : settings.model,
+      provider: providerLabel(settings, signedIn),
+      budget: budgetFor(!ours && isLocalUrl(settings.baseUrl)),
+      written: today(),
+      signal,
+      progress,
+    });
+    const latest = fresh.current;
+    const now = pathNow(path);
+    if (!latest || !(now in latest.pages)) throw new Error(t("The item is gone."));
+    const target = assistantPathOf(now);
+    const previous = latest.pages[target];
+    let note: AssistantNote = previous
+      ? readAssistant(previous)
+      : {
+          model: ours ? OUR_MODEL : settings.model,
+          provider: providerLabel(settings, signedIn),
+          written: today(),
+          proposal: {},
+          parts: [],
+        };
+    note = withProposedEvents(note, [...proposedEvents(note), ...events], unitOf(file));
+    note = withNameNotes(note, joinNotes(nameNotes(note), names));
+    writeSource(
+      target,
+      writeAssistant(now, { ...note, eventsRead: today() }, previous),
+    );
+    if (!unchecked) return null;
+    return tn(
+      unchecked,
+      "{count} statement was left out: its passage isn't in the source.",
+      "{count} statements were left out: their passage isn't in the source.",
+    );
+  };
   const runs = useAssistantRuns(startReading);
+  /** How many sources the assistant was asked to look in for events, for “3 of 12”. */
+  const [eventBatch, setEventBatch] = useState(0);
 
   // The assistant's conversation: one per open binder, with its tools on the binder.
   const chatHost = useRef<ChatHost | null>(null);
@@ -2005,6 +2133,14 @@ export default function App({
         const path = await addItem({ title, kind: "note", markdown });
         if (!path) throw new Error(t("The note couldn't be saved."));
         return path;
+      },
+      keepEvents: (path, events) => {
+        markFormat(TIMELINE_FORMAT);
+        changeHighlights(path, (list) => withEvents(list, events));
+      },
+      names: (kind) => {
+        const now = fresh.current;
+        return now ? nameInfos(now, itemsOf(now), kind) : [];
       },
       keepHighlights: (path, kept) =>
         changeHighlights(path, (list) => {
@@ -2155,12 +2291,23 @@ export default function App({
     setOpened((n) => n + 1);
   };
 
-  /** Keeps a highlight the assistant proposed, or all of them: they move to the highlights file. */
+  /**
+   * Keeps highlights and events the assistant proposed, or all of them:
+   * they move to the highlights file. The other names the source uses for
+   * the people and places on a kept event join their files.
+   */
   const keepProposed = (entry: Item, ids: string[] | "all") => {
     const written = fresh.current?.pages[assistantPathOf(entry.path)];
     if (written === undefined) return;
-    const proposed = proposedHighlights(readAssistant(written));
-    const keep = proposed.filter((h) => ids === "all" || ids.includes(h.id));
+    const note = readAssistant(written);
+    const wanted = (h: Highlight) => ids === "all" || ids.includes(h.id);
+    const highlights = proposedHighlights(note);
+    const events = proposedEvents(note);
+    const keep = [...highlights.filter(wanted), ...events.filter(wanted)];
+    if (!keep.length) return;
+    const keptEvents = events.filter(wanted);
+    if (keptEvents.length) markFormat(TIMELINE_FORMAT);
+    if (keep.some((h) => h.topics?.length)) markTopicsFormat();
     changeHighlights(entry.path, (list) => {
       const taken = list.map((h) => h.id);
       const added = keep.map((h) => {
@@ -2170,23 +2317,120 @@ export default function App({
       });
       return [...list, ...added];
     });
-    changeAssistant(entry.path, (note) =>
-      withProposedHighlights(
-        note,
-        proposed.filter((h) => !keep.includes(h)),
-        unitOf(entry.file),
+    // Other names go to the files of those on kept events; a question stays until answered.
+    const notes = nameNotes(note);
+    const named = (kind: EntityKind, name: string) =>
+      keptEvents.some((h) => namesOn(h, kind).includes(name));
+    const left: NameNote[] = [];
+    for (const n of notes) {
+      if (!named(n.kind, n.name) || n.maybe) {
+        left.push(n);
+        continue;
+      }
+      const file = entityFiles(fresh.current!, n.kind).find((f) => f.name === n.name);
+      writeEntity(n.kind, n.name, { aka: [...(file?.aka ?? []), ...n.aka] });
+    }
+    const unit = unitOf(entry.file);
+    changeAssistant(entry.path, (before) =>
+      withNameNotes(
+        withProposedEvents(
+          withProposedHighlights(
+            before,
+            highlights.filter((h) => !wanted(h)),
+            unit,
+          ),
+          events.filter((h) => !wanted(h)),
+          unit,
+        ),
+        left,
       ),
     );
   };
 
-  const dismissProposed = (entry: Item, id: string) =>
+  /** Dismisses a highlight or an event the assistant proposed: reading again doesn't bring it back. */
+  const dismissProposed = (entry: Item, id: string) => {
+    const unit = unitOf(entry.file);
+    changeAssistant(entry.path, (note) => {
+      const gone = [...proposedHighlights(note), ...proposedEvents(note)].find(
+        (h) => h.id === id,
+      );
+      if (!gone) return note;
+      const events = proposedEvents(note).filter((h) => h.id !== id);
+      // A name no proposed event names any longer needs no question.
+      const notes = nameNotes(note).filter((n) =>
+        events.some((h) => namesOn(h, n.kind).includes(n.name)),
+      );
+      return withDismissed(
+        withNameNotes(
+          withProposedEvents(
+            withProposedHighlights(
+              note,
+              proposedHighlights(note).filter((h) => h.id !== id),
+              unit,
+            ),
+            events,
+            unit,
+          ),
+          notes,
+        ),
+        [passageKey(gone)],
+      );
+    });
+  };
+
+  /**
+   * Answers “Same person?”: when they are, the name becomes theirs on the
+   * proposed events and in the binder, and joins their other names; when
+   * not, the assistant doesn't ask again.
+   */
+  const answerName = (entry: Item, kind: EntityKind, name: string, same: boolean) => {
+    const written = fresh.current?.pages[assistantPathOf(entry.path)];
+    if (written === undefined) return;
+    const asked = nameNotes(readAssistant(written)).find(
+      (n) => n.kind === kind && n.name === name && n.maybe,
+    );
+    if (!asked?.maybe) return;
+    const other = asked.maybe;
+    const unit = unitOf(entry.file);
+    if (!same) {
+      changeAssistant(entry.path, (note) =>
+        withDismissed(
+          withNameNotes(
+            note,
+            nameNotes(note).map((n) =>
+              n.kind === kind && n.name === name ? { ...n, maybe: undefined } : n,
+            ),
+          ),
+          [differentKey(kind, name, other)],
+        ),
+      );
+      return;
+    }
+    const key = FOLDER[kind];
     changeAssistant(entry.path, (note) =>
-      withProposedHighlights(
-        note,
-        proposedHighlights(note).filter((h) => h.id !== id),
-        unitOf(entry.file),
+      withNameNotes(
+        withProposedEvents(
+          note,
+          proposedEvents(note).map((h) =>
+            h[key]?.includes(name)
+              ? {
+                  ...h,
+                  [key]: [...new Set(h[key]!.map((n) => (n === name ? other : n)))],
+                }
+              : h,
+          ),
+          unit,
+        ),
+        nameNotes(note).filter((n) => !(n.kind === kind && n.name === name)),
       ),
     );
+    // Kept already under this name: the two become one.
+    if (namesOf(kind).includes(name)) renameEntity(kind, name, other, true);
+    const file = entityFiles(fresh.current!, kind).find((f) => f.name === other);
+    writeEntity(kind, other, {
+      aka: [...(file?.aka ?? []), name, ...asked.aka].filter((n) => n !== other),
+    });
+  };
 
   /** Adds a note and puts the caret in its title. */
   const addNote = async (title = "", markdown = "") => {
@@ -3075,14 +3319,31 @@ export default function App({
     }
     return found;
   }, [pages]);
+  /** Names on the assistant's proposed events that may be someone in the binder. */
+  const nameQuestions = (only?: Item): NameQuestion[] =>
+    (only ? [only] : items).flatMap((entry) => {
+      const written = project?.pages[assistantPathOf(entry.path)];
+      if (written === undefined || !entry.assistant) return [];
+      return nameNotes(readAssistant(written))
+        .filter((n) => n.maybe)
+        .map((n) => ({
+          key: `${entry.path}:${n.kind}:${n.name}`,
+          kind: n.kind,
+          name: n.name,
+          other: n.maybe!,
+          ...(only ? {} : { source: entry.title }),
+          onAnswer: (same: boolean) => answerName(entry, n.kind, n.name, same),
+        }));
+    });
   const proposedSource =
     readingItem && project
       ? project.pages[assistantPathOf(readingItem.path)]
       : undefined;
-  const readingProposed = useMemo(
-    () => (proposedSource ? proposedHighlights(readAssistant(proposedSource)) : []),
-    [proposedSource],
-  );
+  const readingProposed = useMemo(() => {
+    if (!proposedSource) return [];
+    const note = readAssistant(proposedSource);
+    return [...proposedHighlights(note), ...proposedEvents(note)];
+  }, [proposedSource]);
   // A transcript is a Markdown file of the binder: the reader gets its text as bytes.
   const transcriptSource =
     readingItem?.file && isTranscriptPath(readingItem.file)
@@ -3317,7 +3578,10 @@ export default function App({
 
   const assistantNote = (entry: Item | null) => {
     const written = entry ? project.pages[assistantPathOf(entry.path)] : undefined;
-    return written === undefined ? null : readAssistant(written);
+    if (written === undefined) return null;
+    const note = readAssistant(written);
+    // A file that only remembers what you dismissed has nothing to show.
+    return isSpent(note) ? null : note;
   };
   const itemNote = assistantNote(item);
   const assistantPanel = item && !isOwnWriting(item.kind) && (
@@ -3551,6 +3815,7 @@ export default function App({
       }
       onHighlightEvent={(id, changes) => changeEvent(readingItem.path, id, changes)}
       onOpenName={(kind, name) => showView({ kind, name })}
+      nameQuestions={readingItem && !readOnly ? nameQuestions(readingItem) : []}
       proposed={readingProposed}
       onKeepProposed={(ids) => keepProposed(readingItem, ids)}
       onDismissProposed={(id) => dismissProposed(readingItem, id)}
@@ -3761,6 +4026,54 @@ export default function App({
     />
   );
 
+  /** Sources the assistant may read for events and hasn't yet. */
+  const eventsPending =
+    project && !readOnly
+      ? items.filter((entry) => {
+          if (isOwnWriting(entry.kind) || !mayRead(entry, project)) return false;
+          if (!fileSet.has(entry.file ?? "")) return false;
+          const written = project.pages[assistantPathOf(entry.path)];
+          return written === undefined || !readAssistant(written).eventsRead;
+        })
+      : [];
+  const eventsLeft =
+    runs.state.queued.filter((key) => key.startsWith(EVENTS_RUN)).length +
+    (runs.state.running?.path.startsWith(EVENTS_RUN) ? 1 : 0);
+  const eventFinder: EventFinder | undefined =
+    project &&
+    !readOnly &&
+    readBinderInfo(project).assistant &&
+    canRun(assistant, signedIn)
+      ? {
+          pending: eventsPending.length,
+          running: eventsLeft
+            ? {
+                done: Math.max(0, eventBatch - eventsLeft),
+                total: Math.max(eventBatch, eventsLeft),
+              }
+            : null,
+          receiver: receiverOf(assistant, signedIn),
+          onFind: () => {
+            setEventBatch(eventsPending.length);
+            runs.ask(eventsPending.map((entry) => EVENTS_RUN + entry.path));
+          },
+          onStop: runs.stop,
+        }
+      : undefined;
+  /** Keeps every event the assistant proposes, in every source. */
+  const keepAllEvents = () => {
+    const bySource = new Map<string, Item>();
+    for (const entry of timelineShown)
+      if (entry.proposed) bySource.set(entry.item.path, entry.item);
+    for (const entry of bySource.values())
+      keepProposed(
+        entry,
+        timelineShown
+          .filter((e) => e.proposed && e.item.path === entry.path)
+          .map((e) => e.highlight!.id),
+      );
+  };
+
   const entryActions: EntryActions = {
     people: peopleNames,
     places: placeNames,
@@ -3782,6 +4095,10 @@ export default function App({
       showView(kind === "topic" ? { kind: "topic", name } : { kind, name }),
     onEdit: (entry, changes) =>
       entry.highlight && changeEvent(entry.item.path, entry.highlight.id, changes),
+    onKeepProposed: (entry) =>
+      entry.highlight && keepProposed(entry.item, [entry.highlight.id]),
+    onDismissProposed: (entry) =>
+      entry.highlight && dismissProposed(entry.item, entry.highlight.id),
   };
   const timelinePage = (view.kind === "timeline" ||
     view.kind === "people" ||
@@ -3789,13 +4106,17 @@ export default function App({
     <TimelinePage
       tab={view.kind}
       onTab={(tab) => showView({ kind: tab })}
-      entries={timeline}
+      entries={timelineShown}
       people={timelinePeople}
       places={places}
       topics={topicNames}
       actions={entryActions}
       onNew={readOnly ? () => undefined : newEntity}
       onExport={exportTimeline}
+      questions={readOnly ? [] : nameQuestions()}
+      finder={eventFinder}
+      onKeepAll={readOnly ? undefined : keepAllEvents}
+      onAsk={() => void chat.askAbout({ kind: "timeline" }, docked)}
       start={menuButton}
       end={
         <>
@@ -3820,7 +4141,7 @@ export default function App({
       kind={entityKind}
       name={entity.name}
       file={entityFile}
-      entries={timeline.filter((entry) =>
+      entries={timelineShown.filter((entry) =>
         (entityKind === "person" ? entry.people : entry.places).includes(entity.name),
       )}
       contents={entityContents(project, items, entityKind, entity.name)}
@@ -3835,6 +4156,17 @@ export default function App({
       end={
         <>
           {share}
+          <button
+            type="button"
+            className={HEADER_BUTTON}
+            disabled={chat.working}
+            onClick={() =>
+              void chat.askAbout({ kind: entityKind, name: entity.name }, docked)
+            }
+          >
+            <Sparkles className="size-3.5 text-tint" aria-hidden />
+            {t("Ask about {name}", { name: entity.name })}
+          </button>
           {account}
         </>
       }

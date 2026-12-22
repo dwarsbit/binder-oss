@@ -597,23 +597,48 @@ Students who read on paper remembered more of the argument than students who rea
 - **Finding** · p. 4 · “Students who read on paper remembered more of the argument.” ^r4k2pa
 ```
 
-| Property           | Value                                               |
-| ------------------ | --------------------------------------------------- |
-| `assistant-of`     | The item, as a path from this file's folder         |
-| `model`            | The model that wrote it                             |
-| `provider`         | Where the model ran: a provider, or `this computer` |
-| `written`          | The date it was written, as `YYYY-MM-DD`            |
-| `proposed-kind`    | The kind the assistant proposes for the item        |
-| `proposed-title`   | The title it proposes                               |
-| `proposed-authors` | The authors it proposes, as a list                  |
-| `proposed-year`    | The year it proposes                                |
-| `proposed-tags`    | The tags it proposes, as a list                     |
+A source that tells history can have two more parts, and two more
+properties:
+
+```markdown
+---
+assistant-of: Siege and relief.md
+model: mistral-large-latest
+provider: Mistral
+written: 2026-12-21
+events-read: 2026-12-21
+dismissed: [1x9f0ka, 0c3mzq2]
+---
+
+## Proposed events
+
+- **Event** · p. 168 · 1574-10-03 · Relief of Leiden · “On 3 October 1574 the fleet of Louis de Boisot sailed into the city.” · [[people/Louis de Boisot]] [[places/Leiden]] ^k2p9sa
+
+## Names
+
+- **Person** · Louis de Boisot · also: Boisot
+- **Person** · Willem van Oranje · maybe [[people/William of Orange]]
+```
+
+| Property           | Value                                                         |
+| ------------------ | ------------------------------------------------------------- |
+| `assistant-of`     | The item, as a path from this file's folder                   |
+| `model`            | The model that wrote it                                       |
+| `provider`         | Where the model ran: a provider, or `this computer`           |
+| `written`          | The date it was written, as `YYYY-MM-DD`                      |
+| `proposed-kind`    | The kind the assistant proposes for the item                  |
+| `proposed-title`   | The title it proposes                                         |
+| `proposed-authors` | The authors it proposes, as a list                            |
+| `proposed-year`    | The year it proposes                                          |
+| `proposed-tags`    | The tags it proposes, as a list                               |
+| `events-read`      | When it last looked for events in the source, as `YYYY-MM-DD` |
+| `dismissed`        | Proposals you dismissed, as a list of keys                    |
 
 The `proposed-` properties are the assistant's proposal for the item.
 When you accept it, Binder writes the values to the item and takes the
 lines out. A proposal that matches the item has none.
 
-The body has up to four parts, each under its own heading. Binder reads
+The body has up to six parts, each under its own heading. Binder reads
 them by their headings and keeps any other part as written. The headings
 are in English whatever the interface language.
 
@@ -625,6 +650,29 @@ are in English whatever the interface language.
 - **Proposed highlights**: passages the assistant proposes to highlight,
   in the form of the highlights file. When you keep one, it moves to the
   highlights file.
+- **Proposed events**: passages that date something that happened, in
+  the form of the highlights file: each an **Event** with its
+  [date](#dates), what happened, and the people and places it names. The
+  date must be one the passage gives: Binder checks that the year is
+  written in the passage or the one next to it, and leaves out the
+  others. When you keep one, it moves to the highlights file and shows on
+  the timeline.
+- **Names**: what the assistant says about the people and places on its
+  proposed events, one line each: the other names the source uses for
+  them after `also:`, and after `maybe` a person or place of the binder
+  they may be. A name that is someone's name or other name in the binder
+  is written as theirs. When you keep an event, the other names of the
+  people and places on it join their files under `also-known-as`. A
+  `maybe` is a question: when you say they are the same, the name on the
+  proposed events becomes theirs and joins their other names; when you
+  say they differ, the line loses the `maybe`.
+
+A key in `dismissed` stands for a highlight or event you dismissed, or a
+`maybe` you said differs: reading the source again doesn't propose it
+again. Binder works it out from the passage's words or the two names;
+other apps can leave it as it is. The file stays while it has keys or
+`events-read`, even when nothing is left to keep, and Binder shows
+nothing of it.
 
 Every sentence of the summary and every line of the other parts ends in
 a link to its passage: the source file with the page after `#page=` (the

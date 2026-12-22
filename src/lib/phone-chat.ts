@@ -8,6 +8,7 @@ import {
   readBinderInfo,
   readItem,
   setProperties,
+  TIMELINE_FORMAT,
   TOPICS_FORMAT,
   writeBinderFormat,
   type ItemChanges,
@@ -21,7 +22,8 @@ import {
   type Highlight,
 } from "./highlights";
 import type { ChatHost } from "./assistant/chat";
-import type { PropertyChange } from "./assistant/tools";
+import { withEvents, type PropertyChange } from "./assistant/tools";
+import { nameInfos } from "./people";
 import type { BinderAdder } from "./phone-add";
 import type { BinderStore } from "./store";
 import { isReadable, readText } from "./text";
@@ -166,6 +168,17 @@ export function phoneChatHost({
         });
         return [...list, ...added];
       }),
+    keepEvents: (path, events) => {
+      // A binder with a timeline is a version 5 binder.
+      const before = current()?.pages[BINDER_FILE];
+      const marked = writeBinderFormat(before, TIMELINE_FORMAT);
+      if (marked !== before) write(BINDER_FILE, marked);
+      changeHighlights(path, (list) => withEvents(list, events));
+    },
+    names: (kind) => {
+      const now = current();
+      return now ? nameInfos(now, itemsOf(now), kind) : [];
+    },
     applyTopics: (entries) => {
       // A binder with topics is a version 2 binder.
       const before = current()?.pages[BINDER_FILE];

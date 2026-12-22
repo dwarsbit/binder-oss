@@ -339,4 +339,117 @@ describe("Binder's tools", () => {
       'The user has "Green roofs" open (path: items/Green roofs.md). They selected this in its source on page 1: "35 °C"\n\nWhat does it say?',
     );
   });
+
+  it("read the timeline, a person or a place, and propose events checked against the source", async () => {
+    const marks: Record<string, Highlight[]> = {
+      [ROOFS.path]: [
+        {
+          id: "aaaaaa",
+          category: "finding",
+          page: 1,
+          text: "Field studies in Athens show large effects.",
+          date: "2013-07",
+          event: "Athens field study",
+          places: ["Athens"],
+        },
+        {
+          id: "bbbbbb",
+          category: "claim",
+          page: 2,
+          text: "Water supply is the main limit.",
+        },
+      ],
+    };
+    const kit = binderKit(
+      host({
+        highlights: (path) => marks[path] ?? [],
+        names: (kind) =>
+          kind === "place"
+            ? [
+                {
+                  name: "Athens",
+                  about: "Capital of Greece.",
+                  aka: ["Athina"],
+                  lived: "",
+                  location: "37.98, 23.73",
+                  notes: "Hot summers.",
+                },
+              ]
+            : [],
+      }),
+      newNumbering(),
+    );
+    const events = await run(kit, "list_events", { from: "2010", to: "2014" });
+    expect(events.result).toContain(
+      "2013-07 | Athens field study | items/Green roofs.md#aaaaaa",
+    );
+    expect(events.result).toContain("places: Athens");
+    expect((await run(kit, "list_events", { from: "2014" })).result).toContain(
+      "No events",
+    );
+    expect((await run(kit, "list_events", { place: "athens" })).result).toContain(
+      "2013-07",
+    );
+
+    const athens = await run(kit, "read_person_or_place", {
+      kind: "place",
+      name: "Athina",
+    });
+    expect(athens.result).toContain("Place: Athens");
+    expect(athens.result).toContain("Hot summers.");
+    expect(athens.result).toContain("[aaaaaa] (2013-07, Athens field study, page 1)");
+    expect(
+      (await run(kit, "read_person_or_place", { kind: "person", name: "Nobody" }))
+        .result,
+    ).toContain("no people yet");
+
+    const proposed = await run(kit, "propose_events", {
+      path: ROOFS.path,
+      events: [
+        {
+          quote: "Water supply is the main limit.",
+          date: "summer 2013",
+          event: "Roofs dried out",
+          places: ["Athina"],
+        },
+        { quote: "Roofs never dry out.", date: "2013" },
+        {
+          quote: "the roofs lost most of their cooling advantage within a week",
+          date: "soon",
+        },
+      ],
+    });
+    expect(proposed.result).toContain("1 were left out: not in the source");
+    expect(proposed.result).toContain("1 were left out: their date");
+    expect(proposed.attachment).toMatchObject({
+      type: "events",
+      path: ROOFS.path,
+      events: [
+        {
+          category: "claim",
+          existing: "bbbbbb",
+          date: "2013-22",
+          event: "Roofs dried out",
+          places: ["Athens"],
+        },
+      ],
+    });
+  });
+
+  it("say when the question is about the timeline or a person", () => {
+    expect(
+      userMessage("What happened?", {
+        item: null,
+        selection: null,
+        subject: { kind: "timeline" },
+      }),
+    ).toContain("list_events");
+    expect(
+      userMessage("Who?", {
+        item: null,
+        selection: null,
+        subject: { kind: "person", name: "Louis de Boisot" },
+      }),
+    ).toContain('the person "Louis de Boisot"');
+  });
 });

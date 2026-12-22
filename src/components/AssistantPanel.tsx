@@ -5,7 +5,9 @@ import { safeHref } from "@scholarkit/editor/lib/safe-href";
 import { KINDS, kindLabel, type Item, type Kind } from "@/lib/binder";
 import {
   PARTS,
+  PROPOSAL_PARTS,
   hasProposal,
+  proposedEvents,
   proposedHighlights,
   type AssistantNote,
   type PartId,
@@ -325,6 +327,7 @@ export function AssistantPanel(props: AssistantPanelProps) {
   }
 
   const proposed = proposedHighlights(note);
+  const events = proposedEvents(note);
   // The file names a model on this computer "this computer", in English.
   const where =
     note.provider === "this computer"
@@ -381,7 +384,7 @@ export function AssistantPanel(props: AssistantPanelProps) {
           onDismiss={props.onDismissProposal}
         />
       )}
-      {PARTS.filter((part) => part.id !== "highlights").map((known) => {
+      {PARTS.filter((part) => !PROPOSAL_PARTS.includes(part.id)).map((known) => {
         const part = note.parts.find((p) => p.id === known.id);
         if (!part) return null;
         return (
@@ -421,14 +424,21 @@ export function AssistantPanel(props: AssistantPanelProps) {
           </section>
         );
       })}
-      {proposed.length > 0 && !readOnly && (
+      {proposed.length + events.length > 0 && !readOnly && (
         <div className="assistant-row">
           <span className="flex-1">
-            {tn(
-              proposed.length,
-              "{count} proposed highlight.",
-              "{count} proposed highlights.",
-            )}{" "}
+            {proposed.length > 0 &&
+              tn(
+                proposed.length,
+                "{count} proposed highlight.",
+                "{count} proposed highlights.",
+              )}{" "}
+            {events.length > 0 &&
+              tn(
+                events.length,
+                "{count} proposed event.",
+                "{count} proposed events.",
+              )}{" "}
             <span className="text-muted-foreground">
               {t("Keep the ones you want in the reader.")}
             </span>
