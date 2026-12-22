@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.29.0 (unreleased)
+## 0.29.0 (2026-12-22)
 
 - **Spelling**: Binder has its own spelling check, in the browser and in the desktop app. Right-click a word with a red underline for corrections, to add it to your dictionary or to ignore it in this binder. It used your system's check, which marked English words as wrong when it expected another language and showed no corrections.
 - **Spelling**: write in more than one language. Each paragraph is checked in the language it is written in: English, Dutch, German, French, Spanish or Italian. Choose the languages you write in under **Settings → Writing**, or set one with a right-click under **Spelling language**.
