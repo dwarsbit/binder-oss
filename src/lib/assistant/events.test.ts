@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readItem } from "../binder";
+import { NO_QUESTION, readItem } from "../binder";
 import { highlightLine, readHighlightLines } from "../highlights";
 import {
   checkEvents,
@@ -278,7 +278,7 @@ describe("reading for events", () => {
   const item = readItem("Relief.md", "---\nkind: book\ntitle: The relief\n---\n");
   const input = (answer: object): ReadingInput => ({
     item,
-    question: "",
+    about: NO_QUESTION,
     pages: PAGES,
     pdf: true,
     tags: [],

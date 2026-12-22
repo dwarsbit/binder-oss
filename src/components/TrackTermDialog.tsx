@@ -4,8 +4,7 @@ import {
   messageOf,
   PRIMARY_BUTTON,
 } from "@scholarkit/editor/components/Dialog";
-import { cn } from "@scholarkit/editor/lib/cn";
-import { Loader2, Plus, Sparkles, X } from "lucide-react";
+import { Loader2, Plus, Sparkles } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   conceptName,
@@ -18,6 +17,7 @@ import {
 } from "@/lib/concepts";
 import { useConceptUses, useVocabulary } from "@/lib/use-concepts";
 import { t, tn } from "@scholarkit/i18n";
+import { ChipBox } from "./ChipBox";
 
 /** What the dialog gives when it is done. */
 export interface TrackedTerm {
@@ -25,76 +25,6 @@ export interface TrackedTerm {
   about: string;
   forms: string[];
   leaveOut: string[];
-}
-
-/** A box of chips with a field at its end: Enter or a comma adds what was typed. */
-function ChipBox({
-  values,
-  counts,
-  label,
-  placeholder,
-  struck = false,
-  autoFocus = false,
-  onChange,
-}: {
-  values: string[];
-  /** How many uses each value finds, or keeps from counting; absent while Binder looks. */
-  counts: Record<string, number> | null;
-  label: string;
-  placeholder: string;
-  /** Shown struck through: what is left out. */
-  struck?: boolean;
-  autoFocus?: boolean;
-  onChange: (values: string[]) => void;
-}) {
-  const [draft, setDraft] = useState("");
-  const add = () => {
-    const next = uniqueForms([...values, ...draft.split(",")]);
-    setDraft("");
-    if (next.length !== values.length) onChange(next);
-  };
-  return (
-    <div className="ct-box">
-      {values.map((value) => (
-        <span key={value} className={cn("ct-chip", struck && "out")}>
-          {struck ? <s>“{value}”</s> : value}
-          {counts && <b>{counts[value] ?? 0}</b>}
-          <button
-            type="button"
-            className="x"
-            aria-label={t("Take off {name}", { name: value })}
-            title={t("Take off")}
-            onClick={() => onChange(values.filter((other) => other !== value))}
-          >
-            <X className="size-3" aria-hidden />
-          </button>
-        </span>
-      ))}
-      <input
-        autoFocus={autoFocus}
-        aria-label={label}
-        placeholder={placeholder}
-        value={draft}
-        maxLength={80}
-        onChange={(event) => {
-          const typed = event.target.value;
-          if (!typed.endsWith(",")) return setDraft(typed);
-          const next = uniqueForms([...values, ...typed.split(",")]);
-          setDraft("");
-          if (next.length !== values.length) onChange(next);
-        }}
-        onBlur={add}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") {
-            event.preventDefault();
-            add();
-          }
-          if (event.key === "Backspace" && !draft && values.length)
-            onChange(values.slice(0, -1));
-        }}
-      />
-    </div>
-  );
 }
 
 /** The assistant's part in the dialog: forms that find a use in the sources. */
@@ -243,6 +173,7 @@ export function TrackTermDialog({
           </span>
         </div>
         <ChipBox
+          unique={uniqueForms}
           values={forms}
           counts={uses?.forms ?? null}
           label={t("Add a form")}
@@ -345,6 +276,7 @@ export function TrackTermDialog({
           <span className="m">{t("Phrases where the word means something else.")}</span>
         </div>
         <ChipBox
+          unique={uniqueForms}
           values={leaveOut}
           counts={uses?.leftOut ?? null}
           label={t("Add a phrase")}

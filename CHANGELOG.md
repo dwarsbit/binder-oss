@@ -2,6 +2,8 @@
 
 ## 0.28.0 (unreleased)
 
+- **Research question**: it now stands on one line under the binder's name, or **Add research question** when there is none yet. Click it to write more down in one place: the question, a description, the sub-questions and the keywords. The assistant reads all of them when it answers and when it reads a source for you, and people you share the binder with can open them too.
+- **Find a paper**: your binder's keywords show as searches you can click.
 - **Sidebar**: drag your lists to put them in order, as you do with topics. The order is kept in the binder. The list or topic you drag now follows the pointer, and a dashed slot shows where it lands.
 - **Sidebar**: click **Lists**, **Topics** or **Tags** to close that group, and again to open it. Binder remembers on each device which groups you closed.
 - **Tags**: sort the tags in the sidebar from A to Z or by most used, with the button next to **Tags**.

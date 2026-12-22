@@ -69,13 +69,16 @@ describe("saved lists", () => {
       "Missing a PDF",
       "Books and chapters",
     ]);
-    expect(readLists(writeBinderInfo(undefined, "A question?"))).toEqual(
+    expect(readLists(writeBinderInfo(undefined, { question: "A question?" }))).toEqual(
       defaultLists(),
     );
   });
 
   it("are none with an empty list", () => {
-    const source = writeLists(writeBinderInfo(undefined, "A question?"), []);
+    const source = writeLists(
+      writeBinderInfo(undefined, { question: "A question?" }),
+      [],
+    );
     expect(source).toBe("---\nbinder: 1\nlists: []\n---\n\nA question?\n");
     expect(readLists(source)).toEqual([]);
   });

@@ -128,6 +128,7 @@ export function AddDialog({
   onAddThought,
   onOpenNote,
   searchPapers,
+  keywords,
   paperSearchAccess,
   onAddPaper,
   sources,
@@ -152,6 +153,8 @@ export function AddDialog({
   onOpenNote: (text: string) => void;
   /** Searches OpenAlex through the account; absent without one. */
   searchPapers?: (q: string) => Promise<PaperSearch>;
+  /** The binder's keywords, offered as searches. */
+  keywords: string[];
   /** Asks, before any search, whether papers may be searched for. Rejects with the notice. */
   paperSearchAccess?: () => Promise<unknown>;
   /** Adds a paper a search found. Rejects with why not. */
@@ -234,6 +237,7 @@ export function AddDialog({
           {tab === "find" && (
             <FindTab
               searchPapers={searchPapers}
+              keywords={keywords}
               paperSearchAccess={paperSearchAccess}
               onAddPaper={onAddPaper}
               onSettings={() => onSettings("paper-search")}
@@ -452,6 +456,7 @@ const SEARCH_PAUSE_MS = 400;
 
 function FindTab({
   searchPapers,
+  keywords,
   paperSearchAccess,
   onAddPaper,
   onSettings,
@@ -459,6 +464,7 @@ function FindTab({
   onClose,
 }: {
   searchPapers?: (q: string) => Promise<PaperSearch>;
+  keywords: string[];
   paperSearchAccess?: () => Promise<unknown>;
   onAddPaper: (paper: FoundPaper) => Promise<void>;
   onSettings: () => void;
@@ -523,6 +529,8 @@ function FindTab({
   // refused key, too many searches) it waits for Search or Enter, so it doesn't ask again
   // and again for the same answer.
   const words = query.trim();
+  // A search takes three characters.
+  const searchable = keywords.filter((word) => word.length >= 3);
   const pending = words.length >= 3 && words !== searched && !stopped;
   useEffect(() => {
     if (!pending) return;
@@ -610,9 +618,33 @@ function FindTab({
       {stopped ? (
         <Stopped error={stopped} onSettings={onSettings} onPlans={onPlans} />
       ) : found === null ? (
-        <Hint problem={problem}>
-          {t("Search OpenAlex's 480 million works by their title or authors.")}
-        </Hint>
+        <>
+          {!words && searchable.length > 0 && (
+            <div
+              role="group"
+              aria-label={t("Search for a keyword")}
+              className="mt-2 flex flex-wrap gap-1.5"
+            >
+              {searchable.map((word) => (
+                <button
+                  key={word}
+                  type="button"
+                  className="ct-chip"
+                  onClick={() => {
+                    setQuery(word);
+                    void search(word);
+                  }}
+                >
+                  <Search className="size-3 text-muted-foreground" aria-hidden />
+                  {word}
+                </button>
+              ))}
+            </div>
+          )}
+          <Hint problem={problem}>
+            {t("Search OpenAlex's 480 million works by their title or authors.")}
+          </Hint>
+        </>
       ) : (
         <>
           <div className="mt-2 overflow-hidden rounded-md border">

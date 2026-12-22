@@ -100,7 +100,7 @@ async function fill(id: string, question: string) {
         resolve();
       });
     });
-    await store.writePage(BINDER_FILE, writeBinderInfo(undefined, question));
+    await store.writePage(BINDER_FILE, writeBinderInfo(undefined, { question }));
     await saved;
   } finally {
     store.close();

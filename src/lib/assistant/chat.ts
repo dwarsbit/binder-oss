@@ -145,7 +145,7 @@ export class BinderChat {
     return {
       send,
       kit: binderKit(this.proxy(), this.numbers),
-      system: () => systemPrompt(this.host().question(), this.features.papers),
+      system: () => systemPrompt(this.host().about(), this.features.papers),
       describeStart,
       memory: memoryOf("Binder", () => this.host().memory ?? null),
     };
@@ -158,7 +158,7 @@ export class BinderChat {
     return {
       items: () => latest().items(),
       allowed: (item) => latest().allowed(item),
-      question: () => latest().question(),
+      about: () => latest().about(),
       highlights: (path) => latest().highlights(path),
       topics: () => latest().topics(),
       pagesOf: (item) => latest().pagesOf(item),

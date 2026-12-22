@@ -3958,6 +3958,9 @@ button.ct-cite:hover {
   font-size: 12.5px;
   outline: none;
 }
+.confirm.question-dialog {
+  width: min(34rem, calc(100vw - 2rem));
+}
 .ct-row {
   display: flex;
   flex-wrap: wrap;

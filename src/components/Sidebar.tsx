@@ -24,7 +24,7 @@ import { startPointerDrag } from "@scholarkit/editor/lib/pointer-drag";
 import { HomeMark } from "@scholarkit/editor/components/AppShell";
 import { messageOf } from "@scholarkit/editor/components/Dialog";
 import { showMenu } from "@scholarkit/menu";
-import { sortTags } from "@/lib/binder";
+import { sortTags, type ResearchQuestion } from "@/lib/binder";
 import { viewKey, type View } from "@/lib/items";
 import {
   loadClosedGroups,
@@ -34,6 +34,7 @@ import {
   type SidebarGroupId,
 } from "@/lib/prefs";
 import { Mark } from "./Mark";
+import { QuestionDialog } from "./QuestionDialog";
 import { OrderedRows, SidebarGroup } from "./SidebarGroup";
 import { t } from "@scholarkit/i18n";
 
@@ -42,9 +43,10 @@ export type ViewMenu = (event: React.MouseEvent, view: View) => void;
 
 export interface SidebarProps {
   binderName: string;
-  question: string;
-  /** Writes down the research question; only where the binder can be changed. */
-  onQuestion?: (question: string) => void;
+  /** The research question and what goes with it. */
+  about: ResearchQuestion;
+  /** Writes down what changed of it; only where the binder can be changed. */
+  onAbout?: (changed: Partial<ResearchQuestion>) => void;
   view: View;
   onView: (view: View) => void;
   /** The right-click menu of a saved list or a topic. */
@@ -166,67 +168,28 @@ function BinderName({
   );
 }
 
-/** The research question, written down in the sidebar where it stays in view. */
-function Question({
-  question,
-  onChange,
+/** Under the binder's name: the research question on one line, or a way to add it. */
+function QuestionLine({
+  about,
+  onOpen,
 }: {
-  question: string;
-  onChange?: (question: string) => void;
+  about: ResearchQuestion;
+  onOpen: () => void;
 }) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const done = () => {
-    if (draft !== null && draft.trim() !== question.trim()) onChange?.(draft);
-    setDraft(null);
-  };
-  if (draft !== null) {
-    return (
-      <div className="px-2 pt-0.5 pb-2.5">
-        <label className="flex flex-col gap-1">
-          <span className="text-2xs text-muted-foreground">
-            {t("Research question")}
-          </span>
-          <textarea
-            autoFocus
-            rows={4}
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            onBlur={done}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && !event.shiftKey) {
-                event.preventDefault();
-                done();
-              }
-              if (event.key === "Escape") setDraft(null);
-            }}
-            placeholder={t("What do you want to find out?")}
-            className="w-full resize-none rounded-md border border-ring bg-background px-1.5 py-1 text-xs leading-[1.45] outline-none"
-          />
-        </label>
-      </div>
-    );
-  }
   return (
-    <div className="px-1 pt-0.5 pb-2.5">
-      <button
-        type="button"
-        disabled={!onChange}
-        title={onChange ? t("Change the research question") : undefined}
-        onClick={() => setDraft(question)}
-        className="flex w-full flex-col gap-0.5 rounded-md px-1 py-1 text-left enabled:hover:bg-accent"
-      >
-        <span className="text-2xs text-muted-foreground">{t("Research question")}</span>
-        {question ? (
-          <span className="line-clamp-5 leading-[1.45] text-secondary-foreground">
-            {question}
-          </span>
-        ) : (
-          <span className="leading-[1.45] text-muted-foreground">
-            {t("Add a question")}
-          </span>
-        )}
-      </button>
-    </div>
+    <button
+      type="button"
+      title={about.question || undefined}
+      aria-label={
+        about.question
+          ? t("Research question: {question}", { question: about.question })
+          : undefined
+      }
+      onClick={onOpen}
+      className="block max-w-full truncate rounded-md px-1 text-left text-2xs leading-[18px] font-normal text-muted-foreground hover:bg-accent hover:text-foreground"
+    >
+      {about.question || t("Add research question")}
+    </button>
   );
 }
 
@@ -545,6 +508,8 @@ const ICON = "size-3.5";
 /** The binder: its name and research question, the lists, the topics and the tags. */
 export function Sidebar(props: SidebarProps) {
   const active = viewKey(props.view);
+  const [asking, setAsking] = useState(false);
+  const questionLine = Boolean(props.onAbout || props.about.question);
   const [closed, setClosed] = useState(loadClosedGroups);
   const group = (id: SidebarGroupId): GroupState => ({
     open: !closed.includes(id),
@@ -559,7 +524,10 @@ export function Sidebar(props: SidebarProps) {
   return (
     <aside className="sidebar" aria-label={t("Binder")}>
       <div
-        className="sidebar-head flex h-11 flex-none items-center gap-1 px-2 text-sm font-semibold"
+        className={cn(
+          "sidebar-head flex h-11 flex-none items-center gap-1 px-2 text-sm font-semibold",
+          questionLine && "mb-1.5",
+        )}
         onPointerDown={dragWindow}
       >
         <HomeMark
@@ -570,7 +538,12 @@ export function Sidebar(props: SidebarProps) {
         >
           <Mark className="size-[22px]" />
         </HomeMark>
-        <BinderName name={props.binderName} onRename={props.onRenameBinder} />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <BinderName name={props.binderName} onRename={props.onRenameBinder} />
+          {questionLine && (
+            <QuestionLine about={props.about} onOpen={() => setAsking(true)} />
+          )}
+        </div>
         {props.onSwitchBinder && (
           <button
             type="button"
@@ -585,7 +558,6 @@ export function Sidebar(props: SidebarProps) {
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto pb-2">
-        <Question question={props.question} onChange={props.onQuestion} />
         {props.onAdd && (
           <button
             type="button"
@@ -740,6 +712,13 @@ export function Sidebar(props: SidebarProps) {
         </div>
       </div>
       <Resizer width={props.width} onResize={props.onResize} />
+      {asking && (
+        <QuestionDialog
+          about={props.about}
+          onSave={props.onAbout}
+          onClose={() => setAsking(false)}
+        />
+      )}
     </aside>
   );
 }

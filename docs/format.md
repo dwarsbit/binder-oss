@@ -77,6 +77,13 @@ Thesis/
 ```markdown
 ---
 binder: 1
+description: "My thesis on reading in the first term: a survey and a diary study."
+sub-questions:
+  [
+    How much of the assigned reading do they finish?,
+    "When do they choose a screen, and when paper?",
+  ]
+keywords: [academic reading, screen reading]
 ---
 
 How do first-year students read for their courses, and do they read less
@@ -87,11 +94,17 @@ on screen than on paper?
 | -------------------- | ------------------------------------------------------------------------------------------------------- |
 | `binder`             | The version of the format, a whole number. A folder with this property is a binder.                     |
 | `assistant`          | `false` keeps the assistant out of this binder. Without it, the assistant is on where you set one up.   |
+| `description`        | What the project is about, in a few sentences. From Binder 0.28.                                        |
+| `sub-questions`      | The questions the research question falls into, in their order, as a list. From Binder 0.28.            |
+| `keywords`           | The project's keywords, as a list. **Find a paper** offers them as searches. From Binder 0.28.          |
 | `lists`              | The saved lists in the sidebar: see [Lists](#lists).                                                    |
 | `topics`             | The order of the topics in the sidebar, by name, as a list: see [Topics](#topics).                      |
 | `hidden-suggestions` | Papers you hid from **Suggestions**, by DOI or OpenAlex ID, as a list: see [Suggestions](#suggestions). |
 
-The body is the research question, in Markdown. It can be empty.
+The body is the research question, in Markdown. It can be empty, and so
+can what goes with it: the description, the sub-questions and the
+keywords. They don't change the binder's version: older versions of
+Binder keep them as written.
 
 A folder without `binder.md` opens as a binder too: Binder writes the
 file when you first write down the research question.

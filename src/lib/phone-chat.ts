@@ -7,6 +7,7 @@ import { withAiConsent } from "@scholarkit/mobile";
 import {
   BINDER_FILE,
   itemsOf,
+  NO_QUESTION,
   readBinderInfo,
   readItem,
   setProperties,
@@ -119,9 +120,9 @@ export function phoneChatHost({
       const now = current();
       return Boolean(now && readBinderInfo(now).assistant) && entry.assistant;
     },
-    question: () => {
+    about: () => {
       const now = current();
-      return now ? readBinderInfo(now).question : "";
+      return now ? readBinderInfo(now) : NO_QUESTION;
     },
     highlights: (path) =>
       readHighlights(current()?.pages[highlightsPathOf(path)]).highlights,

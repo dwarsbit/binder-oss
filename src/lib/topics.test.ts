@@ -179,7 +179,7 @@ describe("topics", () => {
     const info = (source: string) =>
       readBinderInfo({ name: "B", folders: [], pages: { [BINDER_FILE]: source } })
         .format;
-    const one = writeBinderInfo(undefined, "Question");
+    const one = writeBinderInfo(undefined, { question: "Question" });
     expect(info(one)).toBe(FIRST_FORMAT);
     const two = writeBinderFormat(one, 2);
     expect(info(two)).toBe(2);

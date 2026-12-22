@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ToolOutcome } from "@scholarkit/assistant";
-import { readItem, type Item } from "../binder";
+import { NO_QUESTION, readItem, type Item } from "../binder";
 import {
   conceptUses,
   EMPTY_USES,
@@ -12,6 +12,7 @@ import type { Highlight } from "../highlights";
 import {
   binderKit,
   newNumbering,
+  systemPrompt,
   userMessage,
   type BinderCard,
   type BinderHost,
@@ -56,7 +57,10 @@ function host(overrides: Partial<BinderHost> = {}): BinderHost {
   return {
     items: () => [ROOFS, STREETS, PRIVATE, THOUGHT],
     allowed: (entry) => entry.assistant,
-    question: () => "How much do green roofs cool a city?",
+    about: () => ({
+      ...NO_QUESTION,
+      question: "How much do green roofs cool a city?",
+    }),
     highlights: (path) => highlights[path] ?? [],
     topics: () => [],
     pagesOf: async (entry) => (entry.file ? (TEXTS[entry.file] ?? null) : null),
@@ -561,5 +565,26 @@ describe("Binder's tools", () => {
         subject: { kind: "concept", name: "Virtue" },
       }),
     ).toContain('the concept "Virtue"');
+  });
+});
+
+describe("the system prompt", () => {
+  it("says what the project is about, as far as it is written down", () => {
+    const full = systemPrompt(
+      {
+        question: "How much do green roofs cool a city?",
+        description: "A thesis on roofs in Utrecht.",
+        subQuestions: ["In summer?", "At night?"],
+        keywords: ["heat island", "sedum"],
+      },
+      false,
+    );
+    expect(full).toContain('"How much do green roofs cool a city?"');
+    expect(full).toContain("A thesis on roofs in Utrecht.");
+    expect(full).toContain("1. In summer?\n2. At night?");
+    expect(full).toContain("heat island, sedum");
+    const none = systemPrompt(NO_QUESTION, false);
+    expect(none).not.toContain("The research question is");
+    expect(none).not.toContain("sub-questions are");
   });
 });

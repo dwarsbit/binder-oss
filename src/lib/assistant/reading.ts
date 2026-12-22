@@ -1,4 +1,4 @@
-import { KINDS, type Item, type Kind } from "../binder";
+import { KINDS, type Item, type Kind, type ResearchQuestion } from "../binder";
 import {
   CATEGORIES,
   newHighlightId,
@@ -45,8 +45,8 @@ import { t } from "@scholarkit/i18n";
 
 export interface ReadingInput {
   item: Item;
-  /** The binder's research question; may be empty. */
-  question: string;
+  /** The binder's research question and what goes with it; may be empty. */
+  about: ResearchQuestion;
   /** The source's text, by page; an EPUB's by chapter. */
   pages: string[];
   /** Whether its places are numbered: a PDF's pages or an EPUB's chapters, not a web page. */
@@ -186,9 +186,16 @@ const passageList = (passages: Passage[], unit: Unit = "page") =>
     .join("\n\n");
 
 function aboutItem(input: ReadingInput): string {
-  const { item } = input;
+  const { item, about } = input;
   return [
-    `Research question: ${input.question.trim() || "none written down yet"}`,
+    `Research question: ${about.question.trim() || "none written down yet"}`,
+    about.description.trim() ? `About the project: ${about.description.trim()}` : "",
+    about.subQuestions.length
+      ? `Sub-questions:\n${about.subQuestions.map((sub, n) => `${n + 1}. ${sub}`).join("\n")}`
+      : "",
+    about.keywords.length
+      ? `Keywords of the project: ${about.keywords.join(", ")}`
+      : "",
     `What the researcher has for this source: ${JSON.stringify({
       kind: item.kind,
       title: item.title,
@@ -363,8 +370,9 @@ export async function readWithAssistant(input: ReadingInput): Promise<Reading> {
     for (const passage of passages.slice(0, 6)) add(passage);
     for (const point of points) if (fits()) add(passages[point.passage - 1]);
     const index = new PassageIndex(passages);
-    for (const passage of index.search(`${input.question} ${input.item.title}`, 40))
-      if (fits()) add(passage);
+    const { question, subQuestions, keywords } = input.about;
+    const words = [question, ...subQuestions, ...keywords, input.item.title].join(" ");
+    for (const passage of index.search(words, 40)) if (fits()) add(passage);
     const notes = points.map((p) => `- ${p.text} [${p.passage}]`).join("\n");
     whole = await ask(
       input,

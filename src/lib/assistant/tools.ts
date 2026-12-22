@@ -21,6 +21,7 @@ import {
   statusLabel,
   type Item,
   type Kind,
+  type ResearchQuestion,
 } from "../binder";
 import {
   CATEGORIES,
@@ -191,8 +192,8 @@ export interface BinderHost {
   items(): Item[];
   /** Whether the assistant may look at an item: the binder and the item let it. */
   allowed(item: Item): boolean;
-  /** The binder's research question; may be empty. */
-  question(): string;
+  /** The binder's research question and what goes with it; may be empty. */
+  about(): ResearchQuestion;
   highlights(path: string): Highlight[];
   /** The binder's topics, in their order: what each covers and your notes on it. */
   topics(): Array<{ name: string; about: string; notes: string }>;
@@ -1633,9 +1634,22 @@ export function describeStart(tool: string): string {
   }
 }
 
+/** The research question as the model reads it, with what goes with it. */
+function aboutBinder(about: ResearchQuestion): string {
+  const parts = [
+    about.question.trim() && `The research question is: "${about.question.trim()}"`,
+    about.description.trim() &&
+      `The user describes the project as: "${about.description.trim()}"`,
+    about.subQuestions.length &&
+      `The sub-questions are:\n${about.subQuestions.map((sub, n) => `${n + 1}. ${sub}`).join("\n")}`,
+    about.keywords.length && `The project's keywords: ${about.keywords.join(", ")}.`,
+  ].filter(Boolean);
+  return parts.length ? `\n\n${parts.join("\n")}` : "";
+}
+
 /** What the assistant is and how it works in Binder. */
-export function systemPrompt(question: string, papers: boolean): string {
-  return `You are the assistant in Binder, where a researcher keeps the sources of a research project: articles, books, web pages, with their notes and highlights.${question ? ` The research question is: "${question}"` : ""}
+export function systemPrompt(about: ResearchQuestion, papers: boolean): string {
+  return `You are the assistant in Binder, where a researcher keeps the sources of a research project: articles, books, web pages, with their notes and highlights.${aboutBinder(about)}
 
 How you work:
 - Answer from the user's sources. Find passages with search_sources or read_source, then check each quote with the quote tool before you use it, and cite it as [n] right after the statement it backs, with the number the tool gave. Never make up a number, and never cite a quote the tool didn't check.

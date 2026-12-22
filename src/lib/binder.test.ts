@@ -9,6 +9,7 @@ import {
   itemsOf,
   kindOfFile,
   newItemSource,
+  NO_QUESTION,
   readBinderInfo,
   readItem,
   setProperties,
@@ -150,21 +151,68 @@ Body
 
 describe("the binder file", () => {
   it("reads and writes the research question and the format version", () => {
-    const written = writeBinderInfo(undefined, "Do students read less on screen?");
+    const written = writeBinderInfo(undefined, {
+      question: "Do students read less on screen?",
+    });
     expect(written).toBe("---\nbinder: 1\n---\n\nDo students read less on screen?\n");
     const project = { name: "Thesis", folders: [], pages: { "binder.md": written } };
     expect(readBinderInfo(project)).toEqual({
       format: 1,
       question: "Do students read less on screen?",
+      description: "",
+      subQuestions: [],
+      keywords: [],
       assistant: true,
     });
     expect(readBinderInfo({ ...project, pages: {} })).toEqual({
       format: 1,
-      question: "",
+      ...NO_QUESTION,
       assistant: true,
     });
     const later = { ...project, pages: { "binder.md": "---\nbinder: 3\n---\n" } };
     expect(readBinderInfo(later).format).toBe(3);
+  });
+
+  it("keeps what goes with the research question, and changes only what is given", () => {
+    const pages = (source: string) => ({
+      name: "Thesis",
+      folders: [],
+      pages: { "binder.md": source },
+    });
+    const about = {
+      question: "Do students read less on screen?",
+      description: "My thesis: a survey.\n\nAnd a diary study.",
+      subQuestions: [
+        'What counts as "a screen, or paper"?',
+        "How much do they finish, and when?",
+      ],
+      keywords: ["academic reading", "first-year students"],
+    };
+    const written = writeBinderInfo("---\nbinder: 2\nlists: []\n---\n\nOld?\n", about);
+    expect(written).toBe(
+      [
+        "---",
+        "binder: 2",
+        "lists: []",
+        'description: "My thesis: a survey.\\n\\nAnd a diary study."',
+        'sub-questions: ["What counts as \\"a screen, or paper\\"?", "How much do they finish, and when?"]',
+        "keywords: [academic reading, first-year students]",
+        "---",
+        "",
+        "Do students read less on screen?",
+        "",
+      ].join("\n"),
+    );
+    expect(readBinderInfo(pages(written))).toMatchObject(about);
+
+    const less = writeBinderInfo(written, { description: " ", subQuestions: [""] });
+    expect(readBinderInfo(pages(less))).toMatchObject({
+      ...about,
+      description: "",
+      subQuestions: [],
+    });
+    expect(less).not.toContain("description");
+    expect(less).not.toContain("sub-questions");
   });
 
   it("keeps the assistant out of a binder and lets it in again", () => {

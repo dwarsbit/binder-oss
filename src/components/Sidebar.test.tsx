@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { ContextMenuHost } from "@scholarkit/menu";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { NO_QUESTION } from "@/lib/binder";
 import { Sidebar, type SidebarProps } from "./Sidebar";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -19,7 +20,7 @@ async function show(props: Partial<SidebarProps> = {}) {
       <>
         <Sidebar
           binderName="Thesis"
-          question=""
+          about={NO_QUESTION}
           view={{ kind: "inbox" }}
           onView={() => {}}
           counts={{ inbox: 0, reading: 0, notes: 0 }}

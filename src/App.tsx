@@ -182,6 +182,7 @@ import {
   itemsOf,
   kindOfFile,
   newItemSource,
+  NO_QUESTION,
   PICTURE_TEXT_FORMAT,
   readBinderInfo,
   readItem,
@@ -203,6 +204,7 @@ import {
   zoteroLink,
   isOwnWriting,
   KINDS,
+  type ResearchQuestion,
   kindLabel,
   STATUSES,
   statusLabel,
@@ -843,7 +845,7 @@ export default function App({
     () =>
       project
         ? readBinderInfo(project)
-        : { format: FORMAT, question: "", assistant: true },
+        : { format: FORMAT, ...NO_QUESTION, assistant: true },
     [project],
   );
   const lists = useMemo(
@@ -2252,7 +2254,7 @@ export default function App({
     const before = earlier === undefined ? null : readAssistant(earlier);
     const { note, unchecked } = await readWithAssistant({
       item: entry,
-      question: readBinderInfo(current).question,
+      about: readBinderInfo(current),
       pages,
       pdf: isPaged(file),
       unit: unitOf(file),
@@ -2326,7 +2328,7 @@ export default function App({
     const highlights = readHighlights(current.pages[highlightsPathOf(path)]).highlights;
     const { events, names, unchecked } = await findEvents({
       item: entry,
-      question: readBinderInfo(current).question,
+      about: readBinderInfo(current),
       pages,
       pdf: isPaged(file),
       unit: unitOf(file),
@@ -2572,7 +2574,7 @@ export default function App({
       allowed: (entry) =>
         Boolean(fresh.current && readBinderInfo(fresh.current).assistant) &&
         entry.assistant,
-      question: () => (fresh.current ? readBinderInfo(fresh.current).question : ""),
+      about: () => (fresh.current ? readBinderInfo(fresh.current) : NO_QUESTION),
       highlights: (path) =>
         readHighlights(fresh.current?.pages[highlightsPathOf(path)]).highlights,
       topics: () => {
@@ -3088,10 +3090,10 @@ export default function App({
     }
   };
 
-  const setQuestion = (question: string) => {
+  const setQuestion = (changed: Partial<ResearchQuestion>) => {
     const latest = fresh.current;
     if (!latest) return;
-    writeSource(BINDER_FILE, writeBinderInfo(latest.pages[BINDER_FILE], question));
+    writeSource(BINDER_FILE, writeBinderInfo(latest.pages[BINDER_FILE], changed));
   };
 
   /** Writes the saved lists, changed from the ones in `binder.md` as it is now. */
@@ -5109,8 +5111,8 @@ export default function App({
       <Sidebar
         homeHref={homeHref}
         binderName={project.name}
-        question={info.question}
-        onQuestion={readOnly ? undefined : setQuestion}
+        about={info}
+        onAbout={readOnly ? undefined : setQuestion}
         view={view}
         onView={showView}
         onViewMenu={viewMenu}
@@ -5434,6 +5436,7 @@ export default function App({
             void addNote(parts.title, parts.markdown);
           }}
           searchPapers={store.searchPapers}
+          keywords={info.keywords}
           paperSearchAccess={store.paperSearchAccess}
           onAddPaper={addPaper}
           sources={store.sources}

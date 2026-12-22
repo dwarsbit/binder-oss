@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readItem } from "../binder";
+import { NO_QUESTION, readItem } from "../binder";
 import {
   assistantPathOf,
   isSpent,
@@ -210,7 +210,12 @@ describe("reading a source", () => {
     };
     const reading = await readWithAssistant({
       item,
-      question: "Do students read less on screen?",
+      about: {
+        question: "Do students read less on screen?",
+        description: "A thesis on first-year reading.",
+        subQuestions: ["How much do they finish?"],
+        keywords: ["academic reading"],
+      },
       pages: PAGES,
       pdf: true,
       tags: ["survey"],
@@ -229,6 +234,9 @@ describe("reading a source", () => {
     });
     expect(asked).toHaveLength(1);
     expect(asked[0][1].content).toContain("Do students read less on screen?");
+    expect(asked[0][1].content).toContain("A thesis on first-year reading.");
+    expect(asked[0][1].content).toContain("1. How much do they finish?");
+    expect(asked[0][1].content).toContain("academic reading");
     expect(asked[0][1].content).toContain("[3] (p. 3)");
     const summary = reading.note.parts.find((p) => p.id === "summary")!.markdown;
     expect(summary).toContain(
@@ -261,7 +269,7 @@ describe("reading a source", () => {
     let calls = 0;
     const reading = await readWithAssistant({
       item,
-      question: "",
+      about: NO_QUESTION,
       pages,
       pdf: true,
       tags: [],
@@ -303,7 +311,7 @@ describe("reading a source", () => {
     await expect(
       readWithAssistant({
         item,
-        question: "",
+        about: NO_QUESTION,
         pages: PAGES,
         pdf: true,
         tags: [],

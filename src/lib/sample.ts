@@ -243,10 +243,18 @@ export const SAMPLE_BINDER: Project = {
   folders: ["items", "topics"],
   pages: {
     "binder.md": writeBinderFormat(
-      writeBinderInfo(
-        undefined,
-        "How do first-year students read for their courses, and do they read less on screen than on paper?",
-      ),
+      writeBinderInfo(undefined, {
+        question:
+          "How do first-year students read for their courses, and do they read less on screen than on paper?",
+        description:
+          "My bachelor’s thesis on reading habits in the first term at university, with interviews and a survey.",
+        subQuestions: [
+          "How much of the assigned reading do they finish?",
+          "When do they choose a screen, and when paper?",
+          "Do they remember less of what they read on screen?",
+        ],
+        keywords: ["academic reading", "screen reading", "first-year students"],
+      }),
       4,
     ),
     "items/Interview with P03.transcript.md": writeTranscript(

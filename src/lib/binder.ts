@@ -424,10 +424,25 @@ export function newItemSource(item: NewItem, added = today()): string {
   });
 }
 
-/** The binder's research question and format version, from `binder.md`. */
-export interface BinderInfo {
-  format: number;
+/** What a binder is for: its research question, and what goes with it. */
+export interface ResearchQuestion {
   question: string;
+  /** What the project is about, in a few sentences. */
+  description: string;
+  subQuestions: string[];
+  keywords: string[];
+}
+
+export const NO_QUESTION: ResearchQuestion = {
+  question: "",
+  description: "",
+  subQuestions: [],
+  keywords: [],
+};
+
+/** The binder's research question and format version, from `binder.md`. */
+export interface BinderInfo extends ResearchQuestion {
+  format: number;
   /** False when the binder keeps the assistant out. */
   assistant: boolean;
 }
@@ -435,13 +450,16 @@ export interface BinderInfo {
 export function readBinderInfo(project: Project): BinderInfo {
   const source = project.pages[BINDER_FILE];
   if (source === undefined)
-    return { format: FIRST_FORMAT, question: "", assistant: true };
+    return { format: FIRST_FORMAT, ...NO_QUESTION, assistant: true };
   const page = readPage(source);
   const properties = parseProperties(page.properties);
   const version = Number(text(properties, "binder"));
   return {
     format: Number.isInteger(version) && version > 0 ? version : FIRST_FORMAT,
     question: page.markdown.trim(),
+    description: text(properties, "description"),
+    subQuestions: list(properties, "sub-questions"),
+    keywords: list(properties, "keywords"),
     assistant: !keepsOut(text(properties, "assistant")),
   };
 }
@@ -464,21 +482,50 @@ export function writeBinderAssistant(source: string | undefined, on: boolean): s
   return writePage({ ...page, properties: formatProperties(properties) });
 }
 
-/** `binder.md` with this research question. Its other lines stay as written. */
-export function writeBinderInfo(source: string | undefined, question: string): string {
+/** Texts on one line each, without the empty ones. */
+const lines = (values: string[]) =>
+  values.map((value) => value.replace(/\s+/g, " ").trim()).filter(Boolean);
+
+/**
+ * `binder.md` with this research question, or with these parts of it. What
+ * isn't given, and the file's other lines, stay as written.
+ */
+export function writeBinderInfo(
+  source: string | undefined,
+  { question, description, subQuestions, keywords }: Partial<ResearchQuestion>,
+): string {
   const page = readPage(source ?? "");
-  const properties = parseProperties(page.properties);
-  const at = properties.findIndex((p) => p.kind !== "raw" && p.key === "binder");
-  const version: Property = {
-    kind: "number",
-    key: "binder",
-    value: String(FIRST_FORMAT),
+  let properties = parseProperties(page.properties);
+  if (!properties.some((p) => p.kind !== "raw" && p.key === "binder"))
+    properties = [
+      { kind: "number", key: "binder", value: String(FIRST_FORMAT) },
+      ...properties,
+    ];
+  const put = (key: string, next: Property | null) => {
+    const at = properties.findIndex((p) => p.kind !== "raw" && p.key === key);
+    if (at >= 0) properties.splice(at, 1, ...(next ? [next] : []));
+    else if (next) properties.push(next);
   };
-  const next = at >= 0 ? properties : [version, ...properties];
+  if (description !== undefined) {
+    const value = description.trim();
+    put("description", value ? { kind: "text", key: "description", value } : null);
+  }
+  if (subQuestions) {
+    const value = lines(subQuestions);
+    put(
+      "sub-questions",
+      value.length ? { kind: "list", key: "sub-questions", value } : null,
+    );
+  }
+  if (keywords) {
+    const value = lines(keywords);
+    put("keywords", value.length ? { kind: "list", key: "keywords", value } : null);
+  }
+  const body = question === undefined ? page.markdown.trim() : question.trim();
   return writePage({
     title: page.title,
-    properties: formatProperties(next),
-    markdown: question.trim() ? `${question.trim()}\n` : "",
+    properties: formatProperties(properties),
+    markdown: body ? `${body}\n` : "",
   });
 }
 

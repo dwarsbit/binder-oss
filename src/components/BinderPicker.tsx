@@ -120,7 +120,7 @@ export function BinderPicker({
       await invoke("project_write_page", {
         dir,
         path: BINDER_FILE,
-        source: writeBinderInfo(undefined, question),
+        source: writeBinderInfo(undefined, { question }),
       }).catch(fail);
       await onOpen(dir);
     });
