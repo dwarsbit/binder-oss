@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Project } from "@scholarkit/editor/lib/paths";
+import type { AccountServer } from "@scholarkit/editor/lib/account";
+import { AnswerFoot } from "@scholarkit/mobile";
 import { t } from "@scholarkit/i18n";
 import { BinderChat, useChat, type ChatHost } from "@/lib/assistant/chat";
 import { NO_ASSISTANT, OUR_MODEL } from "@/lib/assistant/providers";
@@ -80,11 +82,14 @@ export function PhoneAsk({
   store,
   onOpenItem,
   onOpenQuote,
+  server,
 }: {
   chat: BinderChat;
   store: BinderStore;
   onOpenItem: (path: string) => void;
   onOpenQuote: (card: Extract<BinderCard, { type: "quote" }>) => void;
+  /** Takes a report of an answer. */
+  server?: Pick<AccountServer, "report">;
 }) {
   const state = useChat(chat);
   const source = useMemo(
@@ -100,6 +105,17 @@ export function PhoneAsk({
       source={source}
       onOpenItem={onOpenItem}
       onOpenQuote={onOpenQuote}
+      renderFoot={
+        server &&
+        ((answer, question) => (
+          <AnswerFoot
+            app="binder"
+            question={question}
+            answer={answer}
+            server={server}
+          />
+        ))
+      }
     />
   );
 }

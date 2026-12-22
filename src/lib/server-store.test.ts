@@ -9,7 +9,7 @@ import {
 } from "@scholarkit/editor/lib/project-doc";
 import type { Connect } from "@scholarkit/editor/lib/sync";
 import type { Body } from "@scholarkit/editor/lib/account";
-import { BinderServer } from "./server";
+import { BinderServer, readWebFile } from "./server";
 import { memoryFiles, serverStore, type AssetSource } from "./server-store";
 
 /** A server's document that every connected window's document follows, and its uploads. */
@@ -200,6 +200,33 @@ describe("serverStore", () => {
     expect(readAssets(remote)["items/Paper.pdf"]).toMatchObject({
       type: "application/pdf",
     });
+  });
+
+  it("fetches a link through the app on the phone, never from the window itself", async () => {
+    const { remote, open } = hub();
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const head = JSON.stringify({
+      url: "https://example.org/paper.pdf",
+      contentType: "Application/PDF; charset=binary",
+    });
+    const store = open({
+      web: async () =>
+        readWebFile(new TextEncoder().encode(`${head}\n%PDF-1.4\n1`).buffer),
+    });
+    await store.load();
+
+    expect(await store.fetchWeb!("https://doi.org/10.1000/xyz123")).toEqual({
+      url: "https://example.org/paper.pdf",
+      contentType: "application/pdf",
+      html: "",
+    });
+    await store.download!("https://example.org/paper.pdf", "items/Paper.pdf");
+    expect(readAssets(remote)["items/Paper.pdf"]).toMatchObject({
+      type: "application/pdf",
+      size: "%PDF-1.4\n1".length,
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("gives a page's HTML, and the server's message when it can't", async () => {

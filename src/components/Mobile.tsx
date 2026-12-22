@@ -14,7 +14,11 @@ import {
   requestPermissions,
   scan,
 } from "@tauri-apps/plugin-barcode-scanner";
-import { transportFetch, type Account } from "@scholarkit/editor/lib/account";
+import {
+  transportFetch,
+  type Account,
+  type ServerProject,
+} from "@scholarkit/editor/lib/account";
 import { connectTo, type Connect } from "@scholarkit/editor/lib/sync";
 import { setPaperSearch, setWorkLookup } from "@scholarkit/editor/references/lookup";
 import { t } from "@scholarkit/i18n";
@@ -25,6 +29,7 @@ import {
   fileCache,
   loadPhoneStore,
   usePurchases,
+  type SharedProject,
   type PhoneStore,
   indexedDbCache,
   indexedDbFiles,
@@ -34,7 +39,7 @@ import {
 } from "@scholarkit/mobile";
 import { pageAddress } from "@scholarkit/account-menu/addresses";
 import { UpgradeProvider } from "@scholarkit/account-menu";
-import { BinderServer, desktopTransport } from "@/lib/server";
+import { BinderServer, desktopTransport, readWebFile } from "@/lib/server";
 import {
   browserFiles,
   serverStore,
@@ -58,6 +63,11 @@ import type { Project } from "@scholarkit/editor/lib/paths";
 const server = new BinderServer(desktopTransport);
 /** The assistant's turns go through the app, which adds the account's token. */
 const phoneFetch = transportFetch(desktopTransport);
+/** Web pages and files behind links go through the app too. */
+const phoneWeb = (url: string) =>
+  invoke<ArrayBuffer>("web_read", { url }).then(readWebFile, (error: unknown) => {
+    throw error instanceof Error ? error : new Error(String(error));
+  });
 /** The phone's copies of the binders' documents. */
 const binders = indexedDbCache("binder-offline", "binders");
 /** The phone's copies of the binders' files: 2 GB at most, the oldest opened going first. */
@@ -277,6 +287,7 @@ async function saveToBinder(
     assets: phoneAssets(id),
     local: worked,
     info: binderInfo(id),
+    web: phoneWeb,
     fetch: phoneFetch,
   });
   try {
@@ -304,6 +315,7 @@ function OpenBinder({
   name,
   account,
   onHome,
+  onGone,
   onSignOut,
   shared,
   onShared,
@@ -312,6 +324,8 @@ function OpenBinder({
   name: string;
   account: Account;
   onHome: () => void;
+  /** Left: back to the list without it. */
+  onGone: () => void;
   onSignOut: () => Promise<void>;
   /** What another app shared, waiting to be saved. */
   shared: Shared | null;
@@ -325,6 +339,7 @@ function OpenBinder({
         assets: phoneAssets(id),
         local: worked,
         info: binderInfo(id),
+        web: phoneWeb,
         fetch: phoneFetch,
       }),
     [id],
@@ -398,6 +413,32 @@ function OpenBinder({
         done: onShared,
       }
     : null;
+  // Shared by someone else: who, with leaving and reporting it. Asked online, as both need it.
+  const [sharing, setSharing] = useState<ServerProject | null>(null);
+  useEffect(() => {
+    let current = true;
+    void server.project(id).then(
+      (found) => current && setSharing(found.role === "owner" ? null : found),
+      () => {},
+    );
+    return () => {
+      current = false;
+    };
+  }, [id, online]);
+  const sharedBy: SharedProject | null = sharing && {
+    by: sharing.owner.name,
+    // Through a team, access goes with the team, not with an invite.
+    leave: sharing.team
+      ? undefined
+      : async () => {
+          await server.removeMember(id, account.id);
+          store.close();
+          localStorage.removeItem(infoKey(id));
+          await binders.remove(id).catch(() => {});
+          onGone();
+        },
+    report: (report) => server.report({ about: "project", project: id, ...report }),
+  };
   const [purchaseStore, setPurchaseStore] = useState<PhoneStore | null>(null);
   useEffect(() => {
     void loadStore().then(setPurchaseStore);
@@ -447,6 +488,8 @@ function OpenBinder({
         }
         storage={storage}
         version={__APP_VERSION__}
+        shared={sharedBy}
+        server={server}
         onBinders={onHome}
         files={kept}
         id={id}
@@ -515,12 +558,13 @@ export function Mobile() {
         empty: t("Make a binder in the browser or the desktop app, and it shows here."),
       }}
     >
-      {({ project, account: signedIn, onHome, onSignOut }) => (
+      {({ project, account: signedIn, onHome, onGone, onSignOut }) => (
         <OpenBinder
           id={project.id}
           name={project.name}
           account={signedIn}
           onHome={onHome}
+          onGone={onGone}
           onSignOut={onSignOut}
           shared={shared}
           onShared={doneSharing}

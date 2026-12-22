@@ -106,6 +106,34 @@ describe("Composer", () => {
 });
 
 describe("ConversationView", () => {
+  it("shows the foot under finished answers, with their question", () => {
+    const answer = (id: number, status: "done" | "working"): Entry<never> => ({
+      kind: "assistant",
+      id,
+      text: `Answer ${id}`,
+      steps: [],
+      current: null,
+      attachments: [],
+      status,
+      error: null,
+    });
+    const entries: Entry<never>[] = [
+      { kind: "user", id: 1, text: "First?", chips: [] },
+      answer(2, "done"),
+      { kind: "user", id: 3, text: "Second?", chips: [] },
+      answer(4, "working"),
+    ];
+    const shown = render(
+      <ConversationView
+        entries={entries}
+        renderFoot={(entry, question) => <i>{`${question} ${entry.text}`}</i>}
+      />,
+    );
+    expect([...shown.querySelectorAll("i")].map((foot) => foot.textContent)).toEqual([
+      "First? Answer 2",
+    ]);
+  });
+
   const entries: Entry<string>[] = [
     {
       kind: "user",

@@ -845,7 +845,10 @@ export function AssistantDock(props: AssistantProps) {
  * under the phone's own header. Answers come from our model through the account.
  */
 export function AssistantPhone(
-  props: Omit<AssistantProps, "onLayout" | "reading" | "onSettings">,
+  props: Omit<AssistantProps, "onLayout" | "reading" | "onSettings"> & {
+    /** Copy and Report under each answer. */
+    renderFoot?: (answer: string, question: string) => ReactNode;
+  },
 ) {
   const { chat, source } = props;
   const { entries, working } = useChatEntries(chat);
@@ -864,11 +867,15 @@ export function AssistantPhone(
   return (
     <div className="assistant-phone">
       <div className="assistant-phone-conversation">
-        <ConversationView
+        <ConversationView<BinderCard>
           plan={chat.state.usage?.plan}
           entries={entries}
           renderAttachment={renderAttachment}
           onCite={onCite}
+          renderFoot={
+            props.renderFoot &&
+            ((entry, question) => props.renderFoot!(entry.text, question))
+          }
           empty={
             <EmptyState
               title={t("Ask your sources")}

@@ -117,6 +117,7 @@ pub fn run() {
             account::account_sign_out,
             account::server_request,
             assets::asset_read,
+            assets::web_read,
             links::open_in_browser,
             share::phone::share_take,
             share::phone::share_file_read,

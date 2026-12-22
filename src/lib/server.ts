@@ -47,6 +47,25 @@ export interface WebFile {
   bytes: ArrayBuffer;
 }
 
+/** A media type without its parameters: "text/html; charset=utf-8" is "text/html". */
+const mediaTypeOf = (header: string) => header.split(";")[0].trim().toLowerCase();
+
+/**
+ * What the phone app hands over for a link: a line of JSON with the address after redirects and
+ * the media type, then the bytes (`src-tauri/src/assets.rs`).
+ */
+export function readWebFile(answer: ArrayBuffer): WebFile {
+  const end = new Uint8Array(answer).indexOf(10);
+  const { url, contentType } = JSON.parse(
+    new TextDecoder().decode(answer.slice(0, end)),
+  ) as { url: string; contentType: string };
+  return {
+    url,
+    contentType: mediaTypeOf(contentType),
+    bytes: answer.slice(end + 1),
+  };
+}
+
 /**
  * The server as the desktop app reaches it: through the app, which adds
  * the account's token. The window never sees the token.
@@ -253,10 +272,7 @@ export class BinderServer extends AccountServer {
     }
     return {
       url: response.headers.get("x-fetched-url") ?? url,
-      contentType: (response.headers.get("content-type") ?? "")
-        .split(";")[0]
-        .trim()
-        .toLowerCase(),
+      contentType: mediaTypeOf(response.headers.get("content-type") ?? ""),
       bytes: await response.arrayBuffer(),
     };
   }

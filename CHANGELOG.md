@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.27.0 (unreleased)
+
+- **Phone app**: **Copy** and **Report** under each answer of the assistant. In a binder someone shared with you, tap its name to leave or report it.
+- **Phone app**: saving a link or a DOI now fetches its open-access PDF or keeps the web page.
+
 ## 0.26.0 (2026-12-22)
 
 - **Phone app**: Binder on your iPhone or Android phone, a reading companion to your binders. Read and highlight your sources, write notes, add a DOI, a link, a book's barcode, a found paper or a file, save from any app's **Share** button and ask the assistant. Your binders and the files you opened work offline. Plans and AI credits are sold in the App Store and Google Play.

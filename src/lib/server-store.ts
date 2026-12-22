@@ -22,7 +22,12 @@ import {
   type Connect,
   type Connection,
 } from "@scholarkit/editor/lib/sync";
-import { openAlexKeyOf, type BinderServer, type ServerProject } from "./server";
+import {
+  openAlexKeyOf,
+  type BinderServer,
+  type ServerProject,
+  type WebFile,
+} from "./server";
 import type { BinderStore } from "./store";
 import { t } from "@scholarkit/i18n";
 
@@ -145,6 +150,7 @@ export function serverStore(
     local = browserFiles(),
     assets = sameOriginAssets(id),
     info = () => server.project(id),
+    web = (url) => server.fetchWeb(url),
     fetch,
   }: {
     connect?: Connect;
@@ -152,6 +158,8 @@ export function serverStore(
     assets?: AssetSource;
     /** The binder's name and role; the phone keeps the last answer for when it's offline. */
     info?: () => Promise<BinderInfo>;
+    /** Reads a web page or a file behind a link: on the phone, through the app. */
+    web?: (url: string) => Promise<WebFile>;
     /** How the assistant reaches the server: on the phone, through the app. The page's own when left out. */
     fetch?: typeof globalThis.fetch;
   } = {},
@@ -304,7 +312,7 @@ export function serverStore(
         Object.entries(readAssets(doc)).map(([path, ref]) => [path, ref.hash]),
       ),
     fetchWeb: async (url) => {
-      const file = await server.fetchWeb(url);
+      const file = await web(url);
       remember(file.url, file);
       return {
         url: file.url,
@@ -326,7 +334,7 @@ export function serverStore(
     assistantMemory: memoryAt(server, "Binder", { project: id }),
     usage: () => server.usage(),
     download: async (url, path) => {
-      const file = fetched.get(url) ?? (await server.fetchWeb(url));
+      const file = fetched.get(url) ?? (await web(url));
       fetched.delete(url);
       await writeFile(
         path,

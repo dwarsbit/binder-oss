@@ -92,6 +92,8 @@ builds once the iOS project is in `src-tauri/gen/apple`, made on a Mac with
 | `ANDROID_KEY_BASE64`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | The upload key: `base64 -i upload.jks`, its alias and password. The build writes `src-tauri/gen/android/keystore.properties` from them                                           |
 | `PLAY_SERVICE_ACCOUNT_JSON`                                       | A Google Cloud service account's JSON key, added in Play Console with release rights for Binder                                                                                  |
 
+`scripts/play/upload-keys.mjs` in Scholarkit makes the upload key and stores its three secrets; docs/google-play.md there covers it, the products and the store page.
+
 Google wants the first build of a new app uploaded by hand: take the
 `.aab` from the run's downloads and upload it in Play Console under
 Testing, Internal testing. While the app is a draft, Play only takes draft
@@ -99,10 +101,14 @@ releases; set the repository variable `PLAY_RELEASE_STATUS` to `completed`
 once it is published.
 
 Before you submit a version for review, open **Admin → Store review** on
-the account pages and choose **Reset review account**. Paste the password
-it shows once, with **Copy review notes**, into App Store Connect (App
-Review Information) and Play Console (App access). The store listings link
-to [Delete your account](https://scholarkit.app/docs/binder/reference/delete-your-account/)
+the account pages. It has two accounts, both with samples for every app:
+one on Free for Apple, one on Pro for Google. Choose **Reset account**
+on the one you need, and paste its password, shown once, with **Copy
+review notes** into App Store Connect (App Review Information) or Play
+Console (App access). The four apps share the accounts, so reset once
+and paste the same password in each app you submit. The store listings
+link to [Delete your
+account](https://scholarkit.app/docs/binder/reference/delete-your-account/)
 for Google's account deletion question.
 
 ## The Binder Clipper

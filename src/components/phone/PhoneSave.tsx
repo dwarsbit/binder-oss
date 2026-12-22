@@ -278,7 +278,7 @@ function Preview({
               {t("Open-access PDF found")}
             </>
           ) : (
-            <span className="pl-8 text-muted-foreground">
+            <span className="pl-9 text-muted-foreground">
               {t("No open-access PDF. You can add the PDF later.")}
             </span>
           )}

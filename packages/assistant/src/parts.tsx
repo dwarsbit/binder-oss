@@ -119,6 +119,7 @@ export function AssistantTurn<A>({
   onCite,
   openSteps = false,
   plan,
+  foot,
 }: {
   entry: AssistantEntry<A>;
   renderAttachment?: (attachment: A, entry: AssistantEntry<A>) => ReactNode;
@@ -127,6 +128,8 @@ export function AssistantTurn<A>({
   openSteps?: boolean;
   /** The account's plan, so a used-up month on Plus can offer Pro. */
   plan?: string | null;
+  /** Under the answer once it is there, such as Copy and Report on the phone. */
+  foot?: ReactNode;
 }) {
   const working = entry.status === "working" || entry.status === "waiting";
   return (
@@ -173,8 +176,18 @@ export function AssistantTurn<A>({
           />
         </div>
       )}
+      {!working && entry.text && foot}
     </div>
   );
+}
+
+/** The question an answer is to: the person's last one before it. */
+function questionBefore<A>(entries: Entry<A>[], at: number): string {
+  for (let i = at - 1; i >= 0; i--) {
+    const entry = entries[i]!;
+    if (entry.kind === "user") return entry.text;
+  }
+  return "";
 }
 
 /** The conversation, newest at the bottom, following the answer as it streams. */
@@ -184,6 +197,7 @@ export function ConversationView<A>({
   onCite,
   empty,
   plan,
+  renderFoot,
 }: {
   entries: Entry<A>[];
   renderAttachment?: (attachment: A, entry: AssistantEntry<A>) => ReactNode;
@@ -192,6 +206,8 @@ export function ConversationView<A>({
   empty?: ReactNode;
   /** The account's plan, so a used-up month on Plus can offer Pro. */
   plan?: string | null;
+  /** What shows under each finished answer, with the question it answers. */
+  renderFoot?: (entry: AssistantEntry<A>, question: string) => ReactNode;
 }) {
   const end = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -212,7 +228,7 @@ export function ConversationView<A>({
       }}
     >
       {entries.length === 0 && empty}
-      {entries.map((entry) =>
+      {entries.map((entry, i) =>
         entry.kind === "user" ? (
           <div key={entry.id} className="assistant-question">
             {entry.chips.length > 0 && (
@@ -231,6 +247,7 @@ export function ConversationView<A>({
             renderAttachment={renderAttachment}
             onCite={onCite}
             plan={plan}
+            foot={renderFoot?.(entry, questionBefore(entries, i))}
           />
         ),
       )}

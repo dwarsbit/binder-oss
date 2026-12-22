@@ -17,11 +17,14 @@ import {
   Chips,
   HeaderButton,
   PhoneHeader,
+  SharedActions,
   Sheet,
   TabBar,
+  type SharedProject,
   type Tab,
 } from "@scholarkit/mobile";
 import type { PaperSearch } from "@scholarkit/editor/references/lookup";
+import type { AccountServer } from "@scholarkit/editor/lib/account";
 import { AppLoading } from "@scholarkit/editor/components/AppShell";
 import { cn } from "@scholarkit/editor/lib/cn";
 import { t } from "@scholarkit/i18n";
@@ -102,12 +105,18 @@ export function PhoneBinder({
   settings,
   storage,
   version,
+  shared,
+  server,
 }: {
   store: BinderStore;
   /** The account card and the plan's rows, for Settings. */
   settings?: ReactNode;
   /** The files kept on this phone, for Settings. */
   storage?: PhoneStorage;
+  /** Who shared the binder, with leaving and reporting it; absent for your own. */
+  shared?: SharedProject | null;
+  /** Takes a report of an assistant's answer. */
+  server?: Pick<AccountServer, "report">;
   /** The app's version, for Settings. */
   version?: string;
   /** The binder's id in the account. */
@@ -396,6 +405,7 @@ export function PhoneBinder({
           <PhoneAsk
             chat={chat}
             store={store}
+            server={server}
             onOpenItem={(path) => setOpen(path)}
             onOpenQuote={(card) => {
               setOpen(card.path);
@@ -492,6 +502,20 @@ export function PhoneBinder({
               </button>
             </li>
           </ul>
+          {shared && (
+            <SharedActions
+              shared={shared}
+              words={{
+                leave: t("Leave this binder"),
+                leaveTitle: t("Leave “{name}”?", { name }),
+                leaveText: t(
+                  "It goes from your binders. To open it again, ask {owner} for a new invite.",
+                  { owner: shared.by },
+                ),
+                report: t("Report this binder"),
+              }}
+            />
+          )}
           <p
             role="status"
             className={cn(
