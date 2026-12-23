@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.30.1 (unreleased)
+## 0.30.1 (2026-12-23)
 
 - **Phone app**: in an item's notes, the buttons in the bar above the keyboard, such as **Bold** and **Bulleted list**, work on the iPhone. They did nothing. Tap a list button once more to turn the list back into text.
 - **Phone app**: selecting text shows only your phone's own menu, with Cut, Copy and Paste. Binder's toolbar and its right-click menu showed on top of it.
