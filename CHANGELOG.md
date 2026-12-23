@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.30.0 (unreleased)
+## 0.30.0 (2026-12-23)
 
 - **Download the apps**: in the browser, a new button above **Settings** opens a dialog with the desktop app. It offers the installer for your computer first, with the other systems and formats in its menu. The phone app for iPhone and Android is there as **Coming soon**.
 - **Your binders**: in the browser, a binder that is made, renamed, shared with you or deleted on your phone or in another window shows right away. You had to reload the page. An open binder takes its new name too.
