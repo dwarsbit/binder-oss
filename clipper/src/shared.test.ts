@@ -9,6 +9,9 @@ describe("the clipper's shared helpers", () => {
     expect(binderPage("https://api.scholarkit.app", "")).toBe(
       "https://binder.scholarkit.app/projects",
     );
+    expect(binderPage("https://api.scholarkit.app", "abc", "items/A & B.md")).toBe(
+      "https://binder.scholarkit.app/projects/abc?item=items%2FA+%26+B.md",
+    );
   });
 
   it("keeps a page's highlights under its address without fragment or trailing slash", () => {

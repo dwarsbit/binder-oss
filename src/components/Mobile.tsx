@@ -43,7 +43,7 @@ import {
   type OpenAccount,
   type PhoneAccount,
 } from "@scholarkit/mobile";
-import { pageAddress } from "@scholarkit/account-menu/addresses";
+import { fromPhone, pageAddress } from "@scholarkit/account-menu/addresses";
 import { BinderServer, desktopTransport, readWebFile } from "@/lib/server";
 import {
   browserFiles,
@@ -208,9 +208,10 @@ const storage = {
   clear: () => files.clear(),
 };
 
+/** Opens a page of the account in the browser, without the plans and credits it sells there. */
 const openAccountPage = (path: string) =>
   void invoke<string>("account_server").then((url) =>
-    invoke("open_in_browser", { url: pageAddress(path, url) }),
+    invoke("open_in_browser", { url: pageAddress(fromPhone(path), url) }),
   );
 
 /** A binder of the account, from the phone's copy and in step with the server. */
@@ -510,6 +511,7 @@ function OpenBinder({
           shared={sharedBy}
           server={server}
           onBinders={onHome}
+          openLink={openLink}
           files={kept}
           id={id}
           me={others ? account.name : undefined}

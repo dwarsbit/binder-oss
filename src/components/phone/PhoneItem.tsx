@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { BookOpen, ChevronLeft, Ellipsis, Quote } from "lucide-react";
 import { CheckBox, Segmented, Sheet } from "@scholarkit/mobile";
 import { readPage, writePage } from "@scholarkit/editor/lib/page-file";
@@ -14,12 +14,10 @@ import {
 import { citationOf, copyCitation } from "@/lib/export";
 import { categoryLabel, placeText, unitOf, type Highlight } from "@/lib/highlights";
 import { fullByline, highlightsOf } from "@/lib/phone";
+import { PhoneNotes } from "./PhoneNotes";
 
 /** The statuses the item page switches between; Set aside is in its menu. */
 const SWITCH: Status[] = ["inbox", "to-read", "reading", "processed"];
-
-/** How long after the last key the notes are written. */
-const NOTES_DELAY = 600;
 
 /**
  * An item on the phone (mock 3): its title and where it appeared, its status, Read and Cite,
@@ -33,6 +31,9 @@ export function PhoneItem({
   onBack,
   onRead,
   onRemoveHighlight,
+  onLink,
+  onOpenItem,
+  fileUrl,
   kept,
 }: {
   project: Project;
@@ -43,6 +44,12 @@ export function PhoneItem({
   onRemoveHighlight: (id: string) => void;
   /** Opens the file in the reader; absent without one. */
   onRead?: (at?: Highlight) => void;
+  /** Follows a link in the notes. */
+  onLink: (href: string) => void;
+  /** Opens another item of the binder. */
+  onOpenItem: (path: string) => void;
+  /** An address the window can show one of the binder's files at. */
+  fileUrl: (path: string) => Promise<string | null>;
   /** Whether the file is on this phone, and keeping it there for reading offline. */
   kept?: { on: boolean; kept: boolean; onKeep: (keep: boolean) => void };
 }) {
@@ -194,13 +201,18 @@ export function PhoneItem({
 
         <section aria-label={t("Notes")}>
           <h2 className="binder-phone-head">{t("Notes")}</h2>
-          <Notes
+          <PhoneNotes
             key={item.path}
+            project={project}
+            path={item.path}
             markdown={item.markdown}
             readOnly={readOnly}
             onChange={(markdown) =>
               change((current) => writePage({ ...readPage(current), markdown }))
             }
+            onLink={onLink}
+            onOpenItem={onOpenItem}
+            fileUrl={fileUrl}
           />
         </section>
 
@@ -270,71 +282,5 @@ export function PhoneItem({
         </Sheet>
       )}
     </div>
-  );
-}
-
-/**
- * The item's notes as text, written a moment after typing stops and when the page closes. What
- * arrives from elsewhere shows while nothing is being typed.
- */
-function Notes({
-  markdown,
-  readOnly,
-  onChange,
-}: {
-  markdown: string;
-  readOnly?: boolean;
-  onChange: (markdown: string) => void;
-}) {
-  const [draft, setDraft] = useState(markdown);
-  const [typed, setTyped] = useState(false);
-  // What arrives from elsewhere shows while nothing waits to be written.
-  const [seen, setSeen] = useState(markdown);
-  if (markdown !== seen) {
-    setSeen(markdown);
-    // Our own notes coming back, with their closing newline, leave the text and cursor as they are.
-    if (!typed && markdown.trimEnd() !== draft.trimEnd()) setDraft(markdown);
-  }
-  const typing = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const pending = useRef<string | null>(null);
-  const save = useRef(onChange);
-  useEffect(() => {
-    save.current = onChange;
-  });
-
-  const flush = useCallback(() => {
-    clearTimeout(typing.current);
-    setTyped(false);
-    if (pending.current === null) return;
-    const text = pending.current;
-    pending.current = null;
-    save.current(text.endsWith("\n") || text === "" ? text : `${text}\n`);
-  }, []);
-  // Written when the page closes, too.
-  useEffect(() => flush, [flush]);
-
-  if (readOnly)
-    return markdown.trim() ? (
-      <p className="binder-phone-notes whitespace-pre-wrap">{markdown.trim()}</p>
-    ) : (
-      <p className="binder-phone-note">{t("No notes.")}</p>
-    );
-
-  return (
-    <textarea
-      className="binder-phone-notes"
-      value={draft}
-      rows={4}
-      placeholder={t("Your notes on this item")}
-      aria-label={t("Notes")}
-      onChange={(event) => {
-        setDraft(event.target.value);
-        setTyped(true);
-        pending.current = event.target.value;
-        clearTimeout(typing.current);
-        typing.current = setTimeout(flush, NOTES_DELAY);
-      }}
-      onBlur={flush}
-    />
   );
 }

@@ -1525,6 +1525,7 @@ main .assistant-floating {
   padding: 1.5em 1.5em 2.5em;
   box-shadow: 0 0 0 1px var(--border);
   line-height: 1.6;
+  container-type: inline-size;
 }
 .turn {
   display: grid;
@@ -1603,6 +1604,20 @@ button.turn-time:hover {
 .turn-topics:not(:empty) {
   border-left: 1px solid var(--border);
   padding-left: 0.75em;
+}
+/* Without room for a column of topics, as on a phone, they go under the words. */
+@container (max-width: 32em) {
+  .turn {
+    grid-template-columns: 3.4em minmax(0, 1fr);
+  }
+  .turn > .turn-topics {
+    grid-column: 2;
+    border-left: 0;
+    padding: 0.35em 0 0;
+  }
+  .turn > .turn-topics:empty {
+    display: none;
+  }
 }
 
 /* A kept web page, as text to read. */
@@ -2792,20 +2807,23 @@ textarea.event-input {
   color: var(--muted-foreground);
   font-size: 13.5px;
 }
+/* As tall as the notes; the whole of it takes a tap. */
 .binder-phone-notes {
-  display: block;
-  width: 100%;
-  min-height: 96px;
-  margin: 0;
   padding: 12px 14px;
   border: 1px solid var(--border);
   border-radius: 14px;
   background: var(--card);
-  color: var(--foreground);
-  font: inherit;
-  font-size: 16px;
-  line-height: 1.4;
-  resize: vertical;
+}
+.binder-phone-notes .doc[contenteditable="true"] {
+  min-height: 72px;
+}
+.binder-phone-notes .doc {
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.binder-phone-notes .doc a {
+  color: var(--tint-foreground);
+  text-decoration-color: var(--tint-edge);
 }
 .binder-phone-topics {
   display: flex;
@@ -2883,6 +2901,18 @@ textarea.event-input {
 }
 .reader[data-phone] .highlight-label {
   display: none;
+}
+/* A transcript fills the screen. */
+.reader[data-phone] .transcript {
+  width: auto;
+  margin: 0;
+  border-radius: 0;
+  background: none;
+  padding: 10px 20px 48px;
+  box-shadow: none;
+}
+.reader[data-phone] .reader-source:has(.transcript) {
+  background: var(--background);
 }
 .reader[data-phone] .pdf-pages {
   gap: 8px;

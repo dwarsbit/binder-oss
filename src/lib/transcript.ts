@@ -99,6 +99,27 @@ export function readTranscript(source: string | undefined): Transcript {
   };
 }
 
+/**
+ * The interview made from a recording of Rapport: the item whose transcript names it, also after
+ * a rename. `item` is where Rapport wrote it, for a transcript that names no recording. Null when
+ * the binder doesn't have it anymore.
+ */
+export function interviewOf(
+  pages: Record<string, string>,
+  recording: string,
+  item?: string,
+): string | null {
+  for (const [path, source] of Object.entries(pages)) {
+    if (!isTranscriptPath(path)) continue;
+    if (readTranscript(source).rapport !== recording) continue;
+    const owner = path.replace(/\.transcript\.md$/i, ".md");
+    if (owner in pages) return owner;
+  }
+  if (!item || !(item in pages)) return null;
+  const other = readTranscript(pages[transcriptPathOf(item)]).rapport;
+  return other ? null : item;
+}
+
 /** The transcript file for an item. */
 export function writeTranscript(itemPath: string, transcript: Transcript): string {
   return writePage({

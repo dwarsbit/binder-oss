@@ -1,4 +1,5 @@
-import type { Project } from "@scholarkit/editor/lib/paths";
+import { parentOf, type Project } from "@scholarkit/editor/lib/paths";
+import { safeHref } from "@scholarkit/editor/lib/safe-href";
 import { t } from "@scholarkit/i18n";
 import type { Resume } from "@scholarkit/mobile";
 import {
@@ -9,10 +10,19 @@ import {
   type Item,
   type Status,
 } from "./binder";
-import { highlightsPathOf, readHighlights, type Highlight } from "./highlights";
+import {
+  highlightsPathOf,
+  placeOfHref,
+  readHighlights,
+  resolveHref,
+  type Highlight,
+  type Place,
+} from "./highlights";
 import { inList, type SavedList } from "./lists";
 import { inView } from "./items";
 import { inOrder, type ItemOrders } from "./item-order";
+import { isReadable } from "./text";
+import { isTranscriptPath } from "./transcript";
 
 /** The phone's tabs: the inbox, everything in the binder, and your own notes. */
 export type PhoneTab = "inbox" | "library" | "notes";
@@ -75,6 +85,42 @@ export function libraryChips(
 /** The highlights next to an item. */
 export const highlightsOf = (project: Project, item: Item): Highlight[] =>
   readHighlights(project.pages[highlightsPathOf(item.path)]).highlights;
+
+/** Whether the phone's reader opens a file: a source Binder reads, or an interview's transcript. */
+export const opensOnPhone = (project: Project, file: string): boolean =>
+  isTranscriptPath(file)
+    ? file in project.pages
+    : isReadable(file) && (project.files ?? []).includes(file);
+
+/** Where a link in an item's notes leads: into a source, to another item, or out to the web. */
+export type NoteLink =
+  | { to: "place"; item: string; place: Place }
+  | { to: "item"; item: string }
+  | { to: "web"; url: string };
+
+/** What a link in the notes of the item at `from` leads to; null when the phone can't open it. */
+export function noteLink(
+  project: Project,
+  from: string,
+  href: string,
+): NoteLink | null {
+  if (/^https?:/i.test(href.trim())) {
+    const url = safeHref(href);
+    return url ? { to: "web", url } : null;
+  }
+  const dir = parentOf(from);
+  const place = placeOfHref(dir, href);
+  if (place) {
+    const owner = opensOnPhone(project, place.file)
+      ? itemsOf(project).find((item) => item.file === place.file)
+      : undefined;
+    return owner ? { to: "place", item: owner.path, place } : null;
+  }
+  const path = resolveHref(dir, href.replace(/#.*$/, ""));
+  return path && itemsOf(project).some((item) => item.path === path)
+    ? { to: "item", item: path }
+    : null;
+}
 
 /** Lower case without accents, so "Ö" finds "o". */
 const fold = (text: string) =>

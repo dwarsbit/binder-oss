@@ -764,7 +764,9 @@ function saved(
           type: "button",
           class: "primary",
           onclick: () =>
-            void chrome.tabs.create({ url: binderPage(answer.origin, clip.binder.id) }),
+            void chrome.tabs.create({
+              url: binderPage(answer.origin, clip.binder.id, clip.item.path),
+            }),
         },
         t("Open in Binder"),
       ),
@@ -872,7 +874,7 @@ function alreadySaved(
             class: "secondary",
             onclick: () =>
               void chrome.tabs.create({
-                url: binderPage(state.origin, first.binder.id),
+                url: binderPage(state.origin, first.binder.id, first.item.path),
               }),
           },
           t("Open in Binder"),

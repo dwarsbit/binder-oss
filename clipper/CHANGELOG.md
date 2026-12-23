@@ -4,6 +4,10 @@ The Binder Clipper's own versions. It is released on its own, to the Chrome
 Web Store, Edge Add-ons and Firefox Add-ons; see
 [docs/releasing.md](../docs/releasing.md#the-binder-clipper).
 
+## 1.0.2 (unreleased)
+
+- **Open in Binder**: opens the page or paper you saved, instead of only its binder.
+
 ## 1.0.1 (2026-12-14)
 
 - **Firefox**: the Clipper is for Firefox on the computer only. It can't sign in in Firefox for Android, so it's no longer offered there.

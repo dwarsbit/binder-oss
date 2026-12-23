@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.30.0 (unreleased)
+
+- **Download the apps**: in the browser, a new button above **Settings** opens a dialog with the desktop app. It offers the installer for your computer first, with the other systems and formats in its menu. The phone app for iPhone and Android is there as **Coming soon**.
+- **Your binders**: in the browser, a binder that is made, renamed, shared with you or deleted on your phone or in another window shows right away. You had to reload the page. An open binder takes its new name too.
+- **Interviews**: **Open in Binder** in Rapport opens the interview at its transcript, also after you rename it in Binder.
+- **Links to an item**: when the item a link opens is no longer in the binder, Binder says so. It opened the binder without a word.
+- **Interviews**: on a phone or in a narrow window, a transcript takes the full width, with its topics under the words. It showed about one word per line.
+- **Phone app**: **Manage account** opens your account page without plans or AI credits to buy. You buy those in the app, under **Settings**.
+- **Phone app**: an item's notes show with their formatting, and you write in them in place, with a bar for lists, to-dos and quotes above the keyboard. They showed as Markdown in a small box that cut them off.
+- **Phone app**: links in notes work. A mark you made in Rapport opens the transcript at that moment.
+- **Phone app**: interviews open at their transcript, with **Read** on the item's page.
+
 ## 0.29.1 (2026-12-22)
 
 - **Phone app**: binders open again, and **New binder** works. Both waited for half a minute and then asked you to connect to the internet, even with a connection.

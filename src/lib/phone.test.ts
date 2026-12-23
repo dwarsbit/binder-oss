@@ -10,6 +10,8 @@ import {
   libraryChips,
   listByline,
   noteLastRead,
+  noteLink,
+  opensOnPhone,
   phoneItems,
   readingPlace,
   searchItems,
@@ -131,5 +133,72 @@ describe("Continue reading", () => {
     });
     expect(readingPlace("items/Urban heat.md")).toBeNull();
     vi.unstubAllGlobals();
+  });
+});
+
+describe("a link in an item's notes", () => {
+  const recording = "items/Recording 22 dec, 20 40.md";
+  const transcript = "items/Recording 22 dec, 20 40.transcript.md";
+  const binder: Project = {
+    name: "Thesis",
+    folders: [],
+    files: ["items/Urban heat.pdf", "items/Data.xlsx"],
+    pages: {
+      ...project.pages,
+      [recording]: `---\ntitle: Recording\nkind: interview\nfile: "Recording 22 dec, 20 40.transcript.md"\n---\n\n`,
+      [transcript]: "[00:02] Hallo, wat is dit?\n",
+      "items/Paper.md":
+        "---\ntitle: Paper\nkind: article\nfile: Urban heat.pdf\n---\n\nNotes.\n",
+    },
+  };
+
+  it("leads to the moment in a transcript a mark was made at", () => {
+    expect(
+      noteLink(
+        binder,
+        recording,
+        "Recording%2022%20dec%2C%2020%2040.transcript.md#t=00:02&highlight=64cpkz",
+      ),
+    ).toEqual({
+      to: "place",
+      item: recording,
+      place: { file: transcript, page: 2, highlight: "64cpkz", text: null },
+    });
+  });
+
+  it("leads to a page of another item's source", () => {
+    expect(noteLink(binder, recording, "Urban%20heat.pdf#page=4")).toMatchObject({
+      to: "place",
+      item: "items/Paper.md",
+      place: { page: 4 },
+    });
+  });
+
+  it("leads to another item, and out to the web", () => {
+    expect(noteLink(binder, recording, "Paper.md")).toEqual({
+      to: "item",
+      item: "items/Paper.md",
+    });
+    expect(noteLink(binder, recording, "https://example.org/a")).toEqual({
+      to: "web",
+      url: "https://example.org/a",
+    });
+  });
+
+  it("leads nowhere for what the phone can't open", () => {
+    for (const href of [
+      "Gone.pdf#page=2",
+      "Data.xlsx",
+      "Gone.md",
+      "javascript:alert(1)",
+      "../../outside.pdf",
+    ])
+      expect(noteLink(binder, recording, href)).toBeNull();
+  });
+
+  it("opens a transcript the binder has, and no other Markdown", () => {
+    expect(opensOnPhone(binder, transcript)).toBe(true);
+    expect(opensOnPhone(binder, "items/Gone.transcript.md")).toBe(false);
+    expect(opensOnPhone(binder, "items/Paper.md")).toBe(false);
   });
 });

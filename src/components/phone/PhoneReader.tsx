@@ -18,6 +18,7 @@ import {
 } from "@/lib/highlights";
 import { citedPlace, numberingOf, printedScheme } from "@/lib/numbering";
 import { highlightsOf } from "@/lib/phone";
+import { isTranscriptPath } from "@/lib/transcript";
 import { Reader } from "../Reader";
 
 /**
@@ -70,7 +71,8 @@ export function PhoneReader({
     }
     write(path, writeHighlights(item.path, list, before, unit));
   };
-  const numbering = numberingOf(item);
+  // A transcript's places are times in the interview, whatever numbers the item has.
+  const numbering = isTranscriptPath(file) ? null : numberingOf(item);
 
   /** "Okafor 2021, p. 4": where a quote comes from. */
   const label = (highlight: Highlight) => citedPlace(item, highlight);
@@ -146,7 +148,7 @@ export function PhoneReader({
                 passage: passage.text,
                 nonce: 1,
               }
-            : page
+            : page != null
               ? { page, highlight: null, find: null, passage: null, nonce: 1 }
               : null
       }

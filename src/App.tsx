@@ -10,6 +10,7 @@ import {
   Tag,
   Upload,
   X,
+  CircleAlert,
 } from "lucide-react";
 import { EmptyState } from "@scholarkit/editor/components/EmptyState";
 import {
@@ -273,6 +274,7 @@ import {
   type Highlight,
 } from "@/lib/highlights";
 import {
+  interviewOf,
   isTranscriptPath,
   readTranscript,
   retargetTranscript,
@@ -601,6 +603,7 @@ const argumentHref = (source: string) =>
 export default function App({
   store: given,
   onSwitchBinder,
+  name,
   onRenameBinder,
   status,
   account,
@@ -616,6 +619,7 @@ export default function App({
   openItem,
   openAt,
   openRef,
+  openRecording,
   mover,
   onOpenPage,
   onActivated,
@@ -625,6 +629,8 @@ export default function App({
   store: BinderStore;
   /** Opens another binder, where the app can. */
   onSwitchBinder?: () => void;
+  /** The binder's name as the account has it now: it can be renamed elsewhere while it is open. */
+  name?: string;
   /** Gives the binder another name, where the app can. Rejects with why not. */
   onRenameBinder?: (name: string) => Promise<void>;
   /** What the status bar says in place of "Saved", such as "Saving…". */
@@ -656,6 +662,8 @@ export default function App({
   openAt?: AddressPlace | null;
   /** The passage of it a citation names, `514a`: its source opens there. */
   openRef?: string;
+  /** A recording of Rapport: its interview opens at the transcript, whatever it is called now. */
+  openRecording?: string;
   /** Moves items to the account's other binders, where this binder is in the account. */
   mover?: ItemMover;
   /** Opens a page of Scholarkit elsewhere, such as an interview in Rapport. */
@@ -682,6 +690,8 @@ export default function App({
   };
   const [view, setView] = useState<View>(() => viewOfKey(loadView()));
   const [selected, setSelected] = useState<string | null>(null);
+  /** What the address asked for isn't in the binder: a line above the inbox says so. */
+  const [missing, setMissing] = useState<"item" | "interview" | null>(null);
   // Counts the times an item was opened: each one starts a fresh editor.
   const [opened, setOpened] = useState(0);
   const [layout, setLayout] = useState(loadLayout);
@@ -844,6 +854,18 @@ export default function App({
     () => store.subscribe?.((changes) => takeChanges.current(changes)),
     [store],
   );
+
+  // Renamed elsewhere, such as on the phone.
+  const takeName = useRef<(name: string) => void>(() => {});
+  useEffect(() => {
+    takeName.current = (name) => {
+      const current = fresh.current;
+      if (current && current.name !== name) commit({ ...current, name });
+    };
+  });
+  useEffect(() => {
+    if (name) takeName.current(name);
+  }, [name]);
   useEffect(
     () =>
       store.onFiles?.((files) => {
@@ -1005,7 +1027,7 @@ export default function App({
   }, [selected]);
 
   // A wide window shows the first item of a list next to it.
-  if (project && !board && !selected && shown.length && wide()) {
+  if (project && !missing && !board && !selected && shown.length && wide()) {
     setSelected(shown[0].path);
     setOpened((n) => n + 1);
   }
@@ -1195,6 +1217,7 @@ export default function App({
 
   const open = (path: string | null) => {
     setReading(null);
+    setMissing(null);
     if (path !== selected) {
       syncFileName();
       setSelected(path);
@@ -1208,6 +1231,7 @@ export default function App({
     setTopicFocus(null);
     setRenamingList(false);
     setReading(null);
+    setMissing(null);
     setView(next);
     saveView(viewKey(next));
     setSelected(null);
@@ -2051,9 +2075,23 @@ export default function App({
   // The item a citation asked for, once the binder is there, read at the passage it cites.
   const shownItem = useRef(false);
   useEffect(() => {
-    if (!project || !openItem || shownItem.current) return;
+    if (!project || !(openItem || openRecording) || shownItem.current) return;
     shownItem.current = true;
-    if (!(openItem in project.pages)) return;
+    const interview = openRecording
+      ? interviewOf(project.pages, openRecording, openItem)
+      : null;
+    if (interview) {
+      const { file } = readItem(interview, project.pages[interview]);
+      if (file && isTranscriptPath(file) && file in project.pages)
+        readSource(interview);
+      else showItem(interview);
+      return;
+    }
+    if (openRecording || !openItem || !(openItem in project.pages)) {
+      showView({ kind: "inbox" });
+      setMissing(openRecording ? "interview" : "item");
+      return;
+    }
     showItem(openItem);
     const asked = itemsOf(project).find((entry) => entry.path === openItem);
     if (!asked?.file || !isReadable(asked.file)) return;
@@ -2077,7 +2115,7 @@ export default function App({
     }
     // showItem reads the view as it is now: run once, when the binder is first there.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [project, openItem]);
+  }, [project, openItem, openRecording]);
 
   /** A link in notes to a place in a source opens the reader there. */
   const followPlace = (event: React.MouseEvent, from: string) => {
@@ -5410,6 +5448,29 @@ export default function App({
                 {askButton}
                 {account}
               </header>
+
+              {missing && (
+                <div className="reader-notice" role="status">
+                  <CircleAlert className="size-4 flex-none" aria-hidden />
+                  <span className="min-w-0 flex-1">
+                    {missing === "interview"
+                      ? t(
+                          "This interview is no longer in this binder. It was deleted or moved to another binder.",
+                        )
+                      : t(
+                          "This item is no longer in this binder. It was deleted, renamed or moved to another binder.",
+                        )}
+                  </span>
+                  <button
+                    type="button"
+                    className="grid size-6 flex-none place-items-center rounded-md hover:bg-muted hover:text-foreground"
+                    aria-label={t("Close")}
+                    onClick={() => setMissing(null)}
+                  >
+                    <X className="size-3.5" />
+                  </button>
+                </div>
+              )}
 
               {list && (
                 // Read-only, a list's filters show what it holds, and don't change.

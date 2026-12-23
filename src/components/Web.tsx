@@ -1,6 +1,7 @@
 import {
   AppSwitcher,
   FeedbackProvider,
+  onAccountChange,
   ProjectsPage,
   SupportProvider,
   systemDetails,
@@ -295,9 +296,12 @@ function OpenBinder({ id, account }: { id: string; account: Account }) {
         },
       );
     void read();
+    // Renamed, or your role changed, elsewhere.
+    const stopChanges = onAccountChange(["projects"], read);
     const stop = store.onAccess(() => void read());
     return () => {
       current = false;
+      stopChanges();
       stop();
     };
   }, [id, store]);
@@ -330,26 +334,28 @@ function OpenBinder({ id, account }: { id: string; account: Account }) {
 
   // A citation's "Open in Binder" names the item: binder.<domain>/projects/<id>?item=<path>,
   // and "Open at 514a" the passage: &ref=514a.
-  const [{ openItem, openRef }] = useState(() => {
+  // Rapport's "Open in Binder" names the recording: &recording=<id>.
+  const [{ openItem, openRef, openRecording }] = useState(() => {
     const asked = new URLSearchParams(window.location.search);
     return {
       openItem: asked.get("item") ?? undefined,
       openRef: asked.get("ref") ?? undefined,
+      openRecording: asked.get("recording") ?? undefined,
     };
   });
   // A citation check names the passage too: &page=<n> or &chapter=<n>, &text=<its words>, &from=<app>.
   const [openAt] = useState(() => placeInAddress(window.location.search));
   useEffect(() => {
-    if (!openItem) return;
+    if (!openItem && !openRecording) return;
     const address = new URL(window.location.href);
-    for (const name of ["item", "ref", "page", "chapter", "text", "from"])
+    for (const name of ["item", "recording", "ref", "page", "chapter", "text", "from"])
       address.searchParams.delete(name);
     window.history.replaceState(
       null,
       "",
       address.pathname + address.search + address.hash,
     );
-  }, [openItem]);
+  }, [openItem, openRecording]);
 
   const mover = useMemo(
     () =>
@@ -380,6 +386,7 @@ function OpenBinder({ id, account }: { id: string; account: Account }) {
         status={status}
         openItem={openItem}
         openRef={openRef}
+        openRecording={openRecording}
         openAt={openAt}
         mover={mover}
         onOpenPage={(page) => window.open(pageAddress(page), "_blank", "noopener")}
@@ -394,6 +401,7 @@ function OpenBinder({ id, account }: { id: string; account: Account }) {
         readOnly={reader ? { owner: info.owner.name } : undefined}
         me={account.name}
         shared={others.length > 0}
+        name={info?.name}
         onRenameBinder={
           info?.role === "owner"
             ? async (name) => setInfo(await server.renameProject(id, name))

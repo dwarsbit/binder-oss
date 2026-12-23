@@ -17,9 +17,10 @@ import type {
 /** Where the Scholarkit server runs, unless the user sets another in the settings. */
 export const DEFAULT_ORIGIN = "https://api.scholarkit.app";
 
-/** Binder's page for a binder, for the server at `origin`. */
-export const binderPage = (origin: string, binder: string): string =>
-  projectPage("binder", binder, origin);
+/** Binder's page for a binder, or for the item at `item` in it, for the server at `origin`. */
+export const binderPage = (origin: string, binder: string, item = ""): string =>
+  projectPage("binder", binder, origin) +
+  (item ? `?${new URLSearchParams({ item }).toString()}` : "");
 
 /** A page of the account (sign-in, the Allow page), for the server at `origin`. */
 export const accountAddress = (origin: string, path: string): string =>

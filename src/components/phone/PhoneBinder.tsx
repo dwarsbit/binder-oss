@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   Check,
   ChevronRight,
@@ -32,10 +32,13 @@ import { BINDER_FILE, itemsOf, statusLabel, type Item } from "@/lib/binder";
 import { readItemOrders } from "@/lib/item-order";
 import { readLists } from "@/lib/lists";
 import {
+  highlightsOf,
   itemsInTab,
   libraryChips,
   listByline,
   noteLastRead,
+  noteLink,
+  opensOnPhone,
   phoneItems,
   searchItems,
   type LibraryFilter,
@@ -54,7 +57,7 @@ import { PhoneItem } from "./PhoneItem";
 import { PhoneSave, type SaveTarget, type Shared, type ToSave } from "./PhoneSave";
 import { binderAdder, type AddOptions } from "@/lib/phone-add";
 import { PhoneReader } from "./PhoneReader";
-import { isReadable } from "@/lib/text";
+import { isTranscriptPath } from "@/lib/transcript";
 import {
   highlightsPathOf,
   readHighlights,
@@ -99,6 +102,7 @@ export function PhoneBinder({
   saved,
   account,
   onBinders,
+  openLink,
   files,
   id,
   me,
@@ -147,6 +151,8 @@ export function PhoneBinder({
   account?: ReactNode;
   /** To the list of binders. */
   onBinders: () => void;
+  /** Opens a web page in the phone's browser. */
+  openLink: (url: string) => void;
   /** The binder's files on this phone; absent where nothing is kept. */
   files?: PhoneFiles;
 }) {
@@ -168,17 +174,20 @@ export function PhoneBinder({
     setAdding(false);
     setQuery("");
     setTab("inbox");
+    setTrail([]);
     setOpen(path);
   };
   const [tab, setTab] = useState<PhoneTab | "ask">("library");
   const [filter, setFilter] = useState<LibraryFilter>("all");
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<string | null>(place?.path ?? null);
+  // The items whose notes led here, for Back.
+  const [trail, setTrail] = useState<string[]>([]);
   // The item's file open in the reader, at a highlight when one was tapped.
   const [reading, setReading] = useState<{
     at: Highlight | null;
     passage?: { page: number | null; text: string };
-    page?: number;
+    page?: number | null;
   } | null>(place ? { at: null, page: place.page } : null);
   const [picking, setPicking] = useState(false);
   // The files on this phone, by path, and whether each is kept on purpose.
@@ -221,6 +230,45 @@ export function PhoneBinder({
   );
   const inbox = useMemo(() => itemsInTab(items, "inbox").length, [items]);
   const item = open ? items.find((entry) => entry.path === open) : undefined;
+
+  /** Goes on to another item from the notes of the open one. */
+  const openFromNotes = (path: string) => {
+    if (!open || path === open) return;
+    setTrail([...trail, open]);
+    setOpen(path);
+  };
+  /** Follows a link in the open item's notes. */
+  const followLink = (href: string) => {
+    const link = project && open ? noteLink(project, open, href) : null;
+    if (!project || !link) return;
+    if (link.to === "web") {
+      openLink(link.url);
+      return;
+    }
+    openFromNotes(link.item);
+    if (link.to === "item") return;
+    const owner = items.find((entry) => entry.path === link.item);
+    const { page, highlight, text } = link.place;
+    setReading({
+      at:
+        (owner && highlightsOf(project, owner).find((h) => h.id === highlight)) ?? null,
+      passage: text ? { page, text } : undefined,
+      page,
+    });
+  };
+  const fileUrl = useCallback((path: string) => store.fileUrl(path), [store]);
+  // A transcript is a Markdown file of the binder: the reader gets its text as bytes.
+  const transcript =
+    item?.file && isTranscriptPath(item.file) ? project?.pages[item.file] : undefined;
+  const readBytes = useCallback(
+    async (path: string) =>
+      isTranscriptPath(path)
+        ? transcript === undefined
+          ? null
+          : (new TextEncoder().encode(transcript).buffer as ArrayBuffer)
+        : store.readBytes(path),
+    [store, transcript],
+  );
 
   if (!project) {
     return (
@@ -271,7 +319,7 @@ export function PhoneBinder({
           item={item}
           file={item.file}
           readOnly={readOnly}
-          readBytes={(path) => store.readBytes(path)}
+          readBytes={readBytes}
           write={write}
           at={reading.at}
           passage={reading.passage}
@@ -286,9 +334,7 @@ export function PhoneBinder({
   }
 
   if (item) {
-    const readable = Boolean(
-      item.file && isReadable(item.file) && (project.files ?? []).includes(item.file),
-    );
+    const readable = Boolean(item.file && opensOnPhone(project, item.file));
     return (
       <>
         {saving}
@@ -297,7 +343,13 @@ export function PhoneBinder({
           item={item}
           readOnly={readOnly}
           write={write}
-          onBack={() => setOpen(null)}
+          onBack={() => {
+            setOpen(trail.at(-1) ?? null);
+            setTrail(trail.slice(0, -1));
+          }}
+          onLink={followLink}
+          onOpenItem={openFromNotes}
+          fileUrl={fileUrl}
           onRead={readable ? (at) => setReading({ at: at ?? null }) : undefined}
           onRemoveHighlight={(id) => {
             const path = highlightsPathOf(item.path);
@@ -313,7 +365,7 @@ export function PhoneBinder({
             );
           }}
           kept={
-            files && readable && item.file
+            files && readable && item.file && !isTranscriptPath(item.file)
               ? {
                   on: onPhone.has(item.file),
                   kept: onPhone.get(item.file) ?? false,
@@ -422,7 +474,7 @@ export function PhoneBinder({
             onOpenQuote={(card) => {
               setOpen(card.path);
               const quoted = items.find((entry) => entry.path === card.path);
-              if (quoted?.file && isReadable(quoted.file))
+              if (quoted?.file && opensOnPhone(project, quoted.file))
                 setReading({
                   at: null,
                   passage: { page: card.page, text: card.quote },

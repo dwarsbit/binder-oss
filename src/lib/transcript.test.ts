@@ -11,6 +11,7 @@ import {
   readSubtitles,
   readTranscript,
   renameSpeakers,
+  interviewOf,
   retargetTranscript,
   speakersOf,
   transcriptPathOf,
@@ -234,5 +235,37 @@ describe("importing", () => {
       { time: 3, speaker: "Speaker 1", text: "When you get a reading?" },
       { time: 9, speaker: "Speaker 2", text: "I open it." },
     ]);
+  });
+});
+
+describe("the interview of a recording", () => {
+  const made = (rapport?: string) =>
+    writeTranscript("items/P08.md", {
+      language: "en",
+      madeBy: "",
+      turns: [],
+      ...(rapport ? { rapport } : {}),
+    });
+
+  it("finds it by the recording its transcript names, also after a rename", () => {
+    const pages = {
+      "items/Pilot.md": "# Pilot",
+      "items/Pilot.transcript.md": made("r1"),
+    };
+    expect(interviewOf(pages, "r1", "items/P08.md")).toBe("items/Pilot.md");
+  });
+
+  it("falls back to where Rapport wrote it when the transcript names no recording", () => {
+    const pages = { "items/P08.md": "# P08", "items/P08.transcript.md": made() };
+    expect(interviewOf(pages, "r1", "items/P08.md")).toBe("items/P08.md");
+    expect(interviewOf(pages, "r1")).toBeNull();
+  });
+
+  it("finds none once it is deleted, also when another interview took its name", () => {
+    expect(
+      interviewOf({ "items/Other.md": "# Other" }, "r1", "items/P08.md"),
+    ).toBeNull();
+    const pages = { "items/P08.md": "# P08", "items/P08.transcript.md": made("r2") };
+    expect(interviewOf(pages, "r1", "items/P08.md")).toBeNull();
   });
 });

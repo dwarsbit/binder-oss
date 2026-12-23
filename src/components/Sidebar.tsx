@@ -8,6 +8,7 @@ import {
   LayoutGrid,
   ListChecks,
   ListFilter,
+  MonitorSmartphone,
   NotebookPen,
   Plus,
   Search,
@@ -17,6 +18,7 @@ import {
   TextSearch,
 } from "lucide-react";
 import { useRef, useState } from "react";
+import { DownloadApps } from "@scholarkit/account-menu";
 import { HelpButton } from "@scholarkit/editor/components/HelpButton";
 import { cn } from "@scholarkit/editor/lib/cn";
 import { dragWindow, shortcut } from "@scholarkit/editor/lib/platform";
@@ -684,6 +686,15 @@ export function Sidebar(props: SidebarProps) {
 
       <div className="flex-none border-t pt-1">
         {props.assistantStatus}
+        <DownloadApps app="binder">
+          {(open, label) => (
+            <NavRow
+              icon={<MonitorSmartphone className={ICON} aria-hidden />}
+              label={label}
+              onClick={open}
+            />
+          )}
+        </DownloadApps>
         <div className="flex items-center gap-1">
           <div className="min-w-0 flex-1">
             <NavRow
