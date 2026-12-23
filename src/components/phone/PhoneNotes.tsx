@@ -13,7 +13,7 @@ import {
 import { KeyboardBar, KeyboardButton } from "@scholarkit/mobile";
 import { Editor } from "@scholarkit/editor/components/Editor";
 import {
-  runBlock,
+  toggleBlock,
   useEditorFocus,
   useFieldFocus,
 } from "@scholarkit/editor/lib/editor-focus";
@@ -147,6 +147,7 @@ export function PhoneNotes({
             readOnly={readOnly}
             editorRef={editorRef}
             offers={offers}
+            phone
             placeholder={t("Your notes on this item")}
             onChange={(change) => {
               const next = asRead(change.markdown);
@@ -188,28 +189,28 @@ function NotesBar({ editor }: { editor: TiptapEditor | null }) {
           <KeyboardButton
             label={t("Bulleted list")}
             pressed={editor.isActive("bulletList")}
-            onPress={() => runBlock(editor, "bulleted-list")}
+            onPress={() => toggleBlock(editor, "bulleted-list")}
           >
             <List aria-hidden />
           </KeyboardButton>
           <KeyboardButton
             label={t("Numbered list")}
             pressed={editor.isActive("orderedList")}
-            onPress={() => runBlock(editor, "numbered-list")}
+            onPress={() => toggleBlock(editor, "numbered-list")}
           >
             <ListOrdered aria-hidden />
           </KeyboardButton>
           <KeyboardButton
             label={t("To-do list")}
             pressed={editor.isActive("taskList")}
-            onPress={() => runBlock(editor, "to-do")}
+            onPress={() => toggleBlock(editor, "to-do")}
           >
             <ListTodo aria-hidden />
           </KeyboardButton>
           <KeyboardButton
             label={t("Quote")}
             pressed={editor.isActive("blockquote")}
-            onPress={() => runBlock(editor, "quote")}
+            onPress={() => toggleBlock(editor, "quote")}
           >
             <Quote aria-hidden />
           </KeyboardButton>
