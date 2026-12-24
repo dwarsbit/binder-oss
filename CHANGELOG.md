@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.31.0 (unreleased)
+## 0.31.0 (2026-12-24)
 
 - **Automata**: an item you saved from Automata, our app for automata and grammars, shows its picture. **Open in Automata** opens it there, to change it.
 - **Figure**: a diagram you saved from Figure, our app for diagrams, shows its picture too, with **Open in Figure**.
