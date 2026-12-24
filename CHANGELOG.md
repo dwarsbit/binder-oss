@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.31.0 (unreleased)
+
+- **Loading screen**: the four shapes of the Scholarkit icon go round while Binder opens. A ring turned there. They stand still when your device asks for less motion.
+
 ## 0.30.1 (2026-12-23)
 
 - **Phone app**: in an item's notes, the buttons in the bar above the keyboard, such as **Bold** and **Bulleted list**, work on the iPhone. They did nothing. Tap a list button once more to turn the list back into text.
