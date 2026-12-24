@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.33.1 (unreleased)
+
+- **Desktop and phone apps**: the Mac, Windows and iPhone versions of 0.33.0 couldn't be built, so 0.33.0 only reached the browser. This version has everything from it.
+
 ## 0.33.0 (2026-12-24)
 
 - **Phone app**: every button, row and tab shows that you pressed it, and your phone gives a light tap when you switch tabs or add a source.
