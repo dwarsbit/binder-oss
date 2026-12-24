@@ -1,4 +1,5 @@
 import { BookOpen, Ellipsis, ExternalLink, FileText } from "lucide-react";
+import { madeIn } from "@scholarkit/account-menu/work";
 import { baseName } from "@scholarkit/editor/lib/paths";
 import { t, tn } from "@scholarkit/i18n";
 import { showMenu, type MenuItem } from "@scholarkit/menu";
@@ -24,6 +25,8 @@ export function splitName(name: string): [head: string, tail: string] {
 /** What sort of file it is, for a reader: "PDF", "Web page". */
 function sortOf(item: Item, name: string): string {
   if (item.kind === "interview") return t("Transcript");
+  const app = madeIn(name);
+  if (app) return t("Made in {app}", { app: app.name });
   const extension = /[^.]\.([a-z0-9]{1,5})$/i.exec(name)?.[1]?.toLowerCase();
   if (!extension) return t("File");
   return extension === "html" || extension === "htm"
@@ -36,7 +39,9 @@ export function FileCard({
   item,
   file,
   highlights,
+  picture,
   onOpen,
+  onOpenWork,
   onRead,
   onEditInRapport,
   onReplace,
@@ -46,8 +51,12 @@ export function FileCard({
   /** The path of the item's file. */
   file: string;
   highlights: number;
+  /** The file's address, when it is a picture to show. */
+  picture?: string | null;
   /** Opens the file in another app, or in a tab. */
   onOpen: () => void;
+  /** Opens the file in the small app it was made in, instead of as a picture. */
+  onOpenWork?: () => void;
   onRead?: () => void;
   onEditInRapport?: () => void;
   /** Absent, with `onRemove`, where the file can't change. */
@@ -56,6 +65,7 @@ export function FileCard({
 }) {
   const name = baseName(file);
   const [head, tail] = splitName(name);
+  const app = madeIn(name);
   const about = [
     sortOf(item, name),
     highlights > 0 && tn(highlights, "{count} highlight", "{count} highlights"),
@@ -78,6 +88,11 @@ export function FileCard({
   );
   return (
     <div className="file-card" role="group" aria-label={t("File")}>
+      {picture && (
+        <div className="file-card-picture">
+          <img src={picture} alt="" draggable={false} />
+        </div>
+      )}
       <div className="file-card-row">
         <span className="file-card-icon" aria-hidden>
           <FileText className="size-4" />
@@ -103,7 +118,11 @@ export function FileCard({
               )}
           </>
         ) : (
-          button(t("Open"), <ExternalLink className="size-3" aria-hidden />, onOpen)
+          button(
+            app && onOpenWork ? t("Open in {app}", { app: app.name }) : t("Open"),
+            <ExternalLink className="size-3" aria-hidden />,
+            onOpenWork ?? onOpen,
+          )
         )}
         {entries.length > 0 && (
           <button

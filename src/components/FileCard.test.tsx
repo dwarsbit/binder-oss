@@ -98,6 +98,24 @@ describe("FileCard", () => {
     }
   });
 
+  it("shows a picture made in Automata, and opens it there", () => {
+    const [onOpen, onOpenWork] = [vi.fn(), vi.fn()];
+    const file = "items/Ends in 01.automata.svg";
+    show({ file, picture: "blob:1", onOpen, onOpenWork });
+    expect(host!.querySelector("img")?.getAttribute("src")).toBe("blob:1");
+    expect(host!.textContent).toContain("Made in Automata");
+    click(button("Open in Automata"));
+    expect(onOpenWork).toHaveBeenCalledOnce();
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it("opens such a picture as a file where Automata can't read the binder", () => {
+    const onOpen = vi.fn();
+    show({ file: "items/Ends in 01.automata.svg", picture: "blob:1", onOpen });
+    click(button("Open"));
+    expect(onOpen).toHaveBeenCalledOnce();
+  });
+
   it("has no menu where the file can't change", () => {
     show();
     expect(button("Open")).not.toBeNull();

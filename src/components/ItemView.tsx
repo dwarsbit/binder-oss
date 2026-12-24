@@ -398,6 +398,10 @@ export interface ItemViewProps {
   moveBar?: { latest: string | null; onLatest: () => void; onOther: () => void };
   /** An interview's recording, next to it: Listen opens the transcript with the player. */
   onListen?: () => void;
+  /** The address of the item's file, when it is a picture to show. */
+  picture?: string | null;
+  /** Opens the item's file in the small app it was made in, such as Automata. */
+  onOpenWork?: () => void;
   /** Opens the interview in Rapport, where it was transcribed. */
   onEditInRapport?: () => void;
   /**
@@ -658,6 +662,8 @@ export function ItemView({ focusRef, focusEndRef, titleRef, ...props }: ItemView
                 highlights={props.highlights}
                 onOpen={() => props.onOpenFile(file)}
                 onRead={props.onRead}
+                picture={props.picture}
+                onOpenWork={props.onOpenWork}
                 onEditInRapport={props.onEditInRapport}
                 onReplace={props.onChooseFile}
                 onRemove={props.onRemoveFile}

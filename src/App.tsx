@@ -241,6 +241,7 @@ import {
   type View,
 } from "@/lib/items";
 import { isOpenRights, itemOfSource, rightsOf, sourceIdOf } from "@/lib/sources";
+import { madeIn } from "@scholarkit/account-menu/work";
 import type { SourceDetails } from "@scholarkit/contracts";
 import { sameDoi } from "@/lib/doi";
 import { pdfDois } from "@/lib/pdf";
@@ -622,6 +623,7 @@ export default function App({
   openRecording,
   mover,
   onOpenPage,
+  onOpenWork,
   onActivated,
   ai,
   writing,
@@ -668,6 +670,8 @@ export default function App({
   mover?: ItemMover;
   /** Opens a page of Scholarkit elsewhere, such as an interview in Rapport. */
   onOpenPage?: (page: string) => void;
+  /** Opens a picture of the binder in the small app it was made in, such as Automata. */
+  onOpenWork?: (path: string) => void;
   /** Binder's first real step: the binder grew to ACTIVATION_ITEMS items. Signed in only. */
   onActivated?: () => void;
   /** What the binder's team allows for AI; missing when no team shares it. */
@@ -3944,6 +3948,7 @@ export default function App({
           .catch((error: unknown) => setProblem(messageOf(error))),
       addFiles: (added) => latest.current.addAttachments(added),
       canAddFiles: true,
+      openWork: onOpenWork,
       writing,
       // Argument maps in notes: a passage link opens the source there; Check asks the assistant.
       arguments: {
@@ -3967,6 +3972,7 @@ export default function App({
       chat,
       docked,
       writing,
+      onOpenWork,
     ],
   );
   // The notes next to a source: a claim's source is picked in the text, and opens there.
@@ -4095,6 +4101,23 @@ export default function App({
       current = false;
     };
   }, [store, recordingPath, filesVersion]);
+  // A picture made in Automata or as a diagram shows on its item.
+  const picturePath =
+    item?.file && /\.(?:automata|figure)\.svg$/i.test(item.file) ? item.file : null;
+  const [picture, setPicture] = useState<{ path: string; url: string | null } | null>(
+    null,
+  );
+  useEffect(() => {
+    if (!picturePath) return;
+    let current = true;
+    store.fileUrl(picturePath).then(
+      (url) => current && setPicture({ path: picturePath, url }),
+      () => current && setPicture({ path: picturePath, url: null }),
+    );
+    return () => {
+      current = false;
+    };
+  }, [store, picturePath, filesVersion]);
   const marksSource =
     readingItem && project
       ? project.pages[highlightsPathOf(readingItem.path)]
@@ -4529,6 +4552,12 @@ export default function App({
         onListen={
           item.recording && item.file && opensInReader(item.file)
             ? () => readSource(item.path)
+            : undefined
+        }
+        picture={picturePath && picture?.path === picturePath ? picture.url : null}
+        onOpenWork={
+          onOpenWork && !readOnly && item.file && madeIn(item.file)
+            ? () => onOpenWork(item.file!)
             : undefined
         }
         onEditInRapport={

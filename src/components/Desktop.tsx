@@ -48,6 +48,7 @@ import {
   setBinderSource,
 } from "@scholarkit/editor/references/binders";
 import { pageAddress } from "@scholarkit/account-menu/addresses";
+import { workPage } from "@scholarkit/account-menu/work";
 
 const server = new BinderServer(desktopTransport);
 
@@ -553,6 +554,16 @@ export function Desktop() {
     [signedIn, linkedId, openAccountBinder],
   );
 
+  // A picture made in a small app opens there, from the binder in the account.
+  const workBinder = signedIn && session?.info?.writable ? linkedId : null;
+  const openWork = useCallback(
+    (path: string) => {
+      const page = workBinder && workPage(workBinder, path);
+      if (page) openAccountPage(page);
+    },
+    [workBinder],
+  );
+
   /** Share: signed out, it signs in first; a binder only on this computer syncs first. */
   const share = () => {
     if (!signedIn)
@@ -693,6 +704,7 @@ export function Desktop() {
             shared={others.length > 0}
             mover={mover}
             onOpenPage={openAccountPage}
+            onOpenWork={workBinder ? openWork : undefined}
             onActivated={signedIn ? () => void server.reportActivation() : undefined}
             ai={info?.policies?.ai}
           />

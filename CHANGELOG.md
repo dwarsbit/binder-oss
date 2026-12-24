@@ -2,6 +2,8 @@
 
 ## 0.31.0 (unreleased)
 
+- **Automata**: an item you saved from Automata, our app for automata and grammars, shows its picture. **Open in Automata** opens it there, to change it.
+- **Figure**: a diagram you saved from Figure, our app for diagrams, shows its picture too, with **Open in Figure**.
 - **Loading screen**: the four shapes of the Scholarkit icon go round while Binder opens. A ring turned there. They stand still when your device asks for less motion.
 
 ## 0.30.1 (2026-12-23)

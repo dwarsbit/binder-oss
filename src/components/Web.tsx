@@ -7,7 +7,14 @@ import {
   systemDetails,
   UpgradeProvider,
 } from "@scholarkit/account-menu";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import App from "@/App";
 import {
   BUTTON,
@@ -44,6 +51,7 @@ import {
   signInPage,
   unavailablePage,
 } from "@scholarkit/account-menu/addresses";
+import { workPage } from "@scholarkit/account-menu/work";
 import { ServerError } from "@scholarkit/editor/lib/account";
 import { t } from "@scholarkit/i18n";
 import { saveBeforeSwitch } from "@/lib/languages";
@@ -367,6 +375,15 @@ function OpenBinder({ id, account }: { id: string; account: Account }) {
     [id],
   );
 
+  // A picture made in a small app opens there.
+  const openWork = useCallback(
+    (path: string) => {
+      const page = workPage(id, path);
+      if (page) window.open(pageAddress(page), "_blank", "noopener");
+    },
+    [id],
+  );
+
   // Shared with you to read: the binder shows as it is, with nothing to change it with.
   const reader = info && (info.role === "viewer" || info.role === "commenter");
   const status = reader
@@ -390,6 +407,7 @@ function OpenBinder({ id, account }: { id: string; account: Account }) {
         openAt={openAt}
         mover={mover}
         onOpenPage={(page) => window.open(pageAddress(page), "_blank", "noopener")}
+        onOpenWork={info?.writable ? openWork : undefined}
         onSwitchBinder={() => go(ADDRESS.list)}
         onActivated={() => void server.reportActivation()}
         ai={info?.policies?.ai}
