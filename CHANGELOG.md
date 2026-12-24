@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.33.1 (unreleased)
+## 0.33.1 (2026-12-24)
 
 - **Desktop and phone apps**: the Mac, Windows and iPhone versions of 0.33.0 couldn't be built, so 0.33.0 only reached the browser. This version has everything from it.
 
