@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.33.0 (unreleased)
+## 0.33.0 (2026-12-24)
 
 - **Phone app**: every button, row and tab shows that you pressed it, and your phone gives a light tap when you switch tabs or add a source.
 - **Phone app**: a short message at the foot of the screen confirms what you did: **Added to your binder**, or **Highlight removed** with **Undo**. **Add** shows that it is working.
