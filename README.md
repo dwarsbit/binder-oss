@@ -81,7 +81,7 @@ Scholarkit account. It is open source and one of
 
 ## The Scholarkit apps
 
-Binder is one of eight open-source apps for students and academics. One free
+Binder is one of nine open-source apps for students and academics. One free
 Scholarkit account keeps your projects together.
 
 | App                                         | What it's for                                                   | Source code                                              |
@@ -94,6 +94,7 @@ Scholarkit account keeps your projects together.
 | [Rapport](https://scholarkit.app/rapport)   | Turn an interview recording into a checked transcript           | [rapport-oss](https://github.com/dwarsbit/rapport-oss)   |
 | [Automata](https://scholarkit.app/automata) | Build and test automata, parse with grammars and draw L-systems | [automata-oss](https://github.com/dwarsbit/automata-oss) |
 | [Figure](https://scholarkit.app/figure)     | Draw diagrams for your paper, slides and notes                  | [figure-oss](https://github.com/dwarsbit/figure-oss)     |
+| [Logic](https://scholarkit.app/logic)       | Make truth tables and write proofs that are checked as you go   | [logic-oss](https://github.com/dwarsbit/logic-oss)       |
 
 ## Develop
 
