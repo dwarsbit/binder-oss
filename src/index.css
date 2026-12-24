@@ -4077,3 +4077,24 @@ button.ct-cite:hover {
   gap: 5px;
   margin-top: 6px;
 }
+
+/* Every touch answers (as in the shared phone styles): pressed darkens at once, fades back. */
+.binder-phone-item,
+.binder-phone-paper {
+  transition: background-color 0.25s ease-out;
+}
+.binder-phone-save-close,
+.binder-phone-clear {
+  transition: opacity 0.25s ease-out;
+}
+:is(
+  .binder-phone-item,
+  .binder-phone-paper,
+  .binder-phone-save-close,
+  .binder-phone-clear
+):active {
+  transition-duration: 0.05s;
+}
+:is(.binder-phone-save-close, .binder-phone-clear):active {
+  opacity: 0.45;
+}

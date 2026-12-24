@@ -143,6 +143,7 @@ mod tests {
 
     #[test]
     fn fetches_web_addresses_only() {
+        scholarkit_tauri::start(crate::APP);
         assert!(fetchable("https://example.org/a"));
         assert!(!fetchable("zotero://select/library/items/X"));
         assert!(!fetchable("file:///etc/passwd"));

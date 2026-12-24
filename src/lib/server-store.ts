@@ -149,6 +149,7 @@ export function serverStore(
     connect = connectToServer,
     local = browserFiles(),
     assets = sameOriginAssets(id),
+    keepFiles = Infinity,
     info = () => server.project(id),
     web = (url) => server.fetchWeb(url),
     fetch,
@@ -156,6 +157,11 @@ export function serverStore(
     connect?: Connect;
     local?: LocalFiles;
     assets?: AssetSource;
+    /**
+     * How many files' bytes stay in memory once read, the last ones read: all of them when left
+     * out. The phone keeps few, as its own copy of a file is at hand.
+     */
+    keepFiles?: number;
     /** The binder's name and role; the phone keeps the last answer for when it's offline. */
     info?: () => Promise<BinderInfo>;
     /** Reads a web page or a file behind a link: on the phone, through the app. */
@@ -186,6 +192,15 @@ export function serverStore(
   let folders: string[] = [];
   // Files read once, by their hash: a file with the same bytes is the same file.
   const bytes = new Map<string, Promise<ArrayBuffer | null>>();
+  // Puts a file's bytes last in line, and lets go of the ones read longest ago.
+  const keepBytes = (hash: string, found: Promise<ArrayBuffer | null>) => {
+    bytes.delete(hash);
+    bytes.set(hash, found);
+    for (const oldest of bytes.keys()) {
+      if (bytes.size <= keepFiles) break;
+      bytes.delete(oldest);
+    }
+  };
   // The last links fetched, so saving one into the binder fetches it once.
   const fetched = new Map<string, { contentType: string; bytes: ArrayBuffer }>();
 
@@ -220,7 +235,7 @@ export function serverStore(
     const hash = await sha256(body);
     // The bytes go first, so every file the document names can be fetched.
     await server.uploadAsset(id, hash, body, type);
-    bytes.set(hash, Promise.resolve(content));
+    keepBytes(hash, Promise.resolve(content));
     await change(() => writeAsset(doc, path, { hash, size: body.length, type }));
   };
 
@@ -300,11 +315,14 @@ export function serverStore(
       if (!ref) return null;
       let found = bytes.get(ref.hash);
       if (!found) {
-        found = assets.read(ref).catch(() => null);
+        const reading = assets.read(ref).catch(() => null);
         // A failed read is tried again next time.
-        void found.then((read) => read || bytes.delete(ref.hash));
-        bytes.set(ref.hash, found);
+        void reading.then(
+          (read) => read || (bytes.get(ref.hash) === reading && bytes.delete(ref.hash)),
+        );
+        found = reading;
       }
+      keepBytes(ref.hash, found);
       return found;
     },
     fileHashes: async () =>

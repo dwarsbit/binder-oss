@@ -17,10 +17,15 @@ import {
   Chips,
   HeaderButton,
   PhoneHeader,
+  PhoneSkeleton,
   SharedActions,
   Sheet,
+  Stack,
   TabBar,
+  TabViews,
+  toast,
   type SharedProject,
+  type StackScreen,
   type Tab,
 } from "@scholarkit/mobile";
 import type { PaperSearch } from "@scholarkit/editor/references/lookup";
@@ -176,6 +181,7 @@ export function PhoneBinder({
     setTab("inbox");
     setTrail([]);
     setOpen(path);
+    toast(t("Added to your binder"));
   };
   const [tab, setTab] = useState<PhoneTab | "ask">("library");
   const [filter, setFilter] = useState<LibraryFilter>("all");
@@ -220,14 +226,18 @@ export function PhoneBinder({
   // A list that went away elsewhere: back to everything.
   const chosen = chips.some((chip) => chip.id === filter) ? filter : "all";
 
-  const inTab = useMemo(
-    () => (tab === "ask" ? [] : itemsInTab(items, tab, chosen, lists, orders)),
-    [items, tab, chosen, lists, orders],
-  );
-  const shown = useMemo(
-    () => (project && query.trim() ? searchItems(project, inTab, query) : inTab),
-    [project, inTab, query],
-  );
+  // What each tab lists: every tab's view stays as it was while another shows.
+  const shown = useMemo(() => {
+    const listed = (which: PhoneTab) => {
+      const inTab = itemsInTab(items, which, chosen, lists, orders);
+      return project && query.trim() ? searchItems(project, inTab, query) : inTab;
+    };
+    return {
+      inbox: listed("inbox"),
+      library: listed("library"),
+      notes: listed("notes"),
+    };
+  }, [project, items, chosen, lists, orders, query]);
   const inbox = useMemo(() => itemsInTab(items, "inbox").length, [items]);
   const item = open ? items.find((entry) => entry.path === open) : undefined;
 
@@ -270,18 +280,48 @@ export function PhoneBinder({
     [store, transcript],
   );
 
-  if (!project) {
+  if (!project && problem) {
     return (
       <AppLoading
         mark={<Mark className="size-[22px]" />}
         name={name}
-        status={problem ?? t("Opening {name}…", { name })}
-        failed={Boolean(problem)}
+        status={problem}
+        failed
       >
         <button type="button" className="phone-link" onClick={onBinders}>
           {t("Your binders")}
         </button>
       </AppLoading>
+    );
+  }
+  // On its way: the screen's shape, with rows that fill in.
+  if (!project) {
+    return (
+      <PhoneSkeleton
+        icon={<Mark />}
+        place={name}
+        title={
+          tab === "notes" ? t("Notes") : tab === "library" ? t("Library") : t("Inbox")
+        }
+        status={t("Opening {name}…", { name })}
+        foot={
+          <TabBar
+            tabs={[
+              { id: "inbox", label: t("Inbox"), icon: <Inbox /> },
+              { id: "library", label: t("Library"), icon: <Library /> },
+              { id: "notes", label: t("Notes"), icon: <NotebookPen /> },
+              { id: "ask", label: t("Ask"), icon: <Sparkles /> },
+            ]}
+            active={tab}
+            onSelect={setTab}
+            label={t("Views")}
+          />
+        }
+      >
+        <button type="button" className="phone-link" onClick={onBinders}>
+          {t("Your binders")}
+        </button>
+      </PhoneSkeleton>
     );
   }
 
@@ -310,43 +350,24 @@ export function PhoneBinder({
     />
   );
 
-  if (item && reading && item.file) {
-    return (
-      <>
-        {saving}
-        <PhoneReader
-          project={project}
-          item={item}
-          file={item.file}
-          readOnly={readOnly}
-          readBytes={readBytes}
-          write={write}
-          at={reading.at}
-          passage={reading.passage}
-          page={reading.page}
-          onPlace={(page) => {
-            if (id) noteLastRead(id, { path: item.path, page }, item.title);
-          }}
-          onBack={() => setReading(null)}
-        />
-      </>
-    );
-  }
-
-  if (item) {
+  /** One screen back: out of the file, to the item whose notes led here, or to the tabs. */
+  const back = () => {
+    if (item && reading && item.file) return setReading(null);
+    setOpen(trail.at(-1) ?? null);
+    setTrail(trail.slice(0, -1));
+  };
+  /** An item's screen: the open one, or one whose notes led to it. */
+  const itemScreen = (item: (typeof items)[number]): StackScreen => {
     const readable = Boolean(item.file && opensOnPhone(project, item.file));
-    return (
-      <>
-        {saving}
+    return {
+      key: `item:${item.path}`,
+      node: (
         <PhoneItem
           project={project}
           item={item}
           readOnly={readOnly}
           write={write}
-          onBack={() => {
-            setOpen(trail.at(-1) ?? null);
-            setTrail(trail.slice(0, -1));
-          }}
+          onBack={back}
           onLink={followLink}
           onOpenItem={openFromNotes}
           fileUrl={fileUrl}
@@ -363,6 +384,9 @@ export function PhoneBinder({
                 unitOf(item.file),
               ),
             );
+            // Its page as it was: the highlight with its note.
+            if (before !== undefined)
+              toast(t("Highlight removed"), { undo: () => write(path, before) });
           }}
           kept={
             files && readable && item.file && !isTranscriptPath(item.file)
@@ -377,9 +401,9 @@ export function PhoneBinder({
               : undefined
           }
         />
-      </>
-    );
-  }
+      ),
+    };
+  };
 
   const tabs: Tab<PhoneTab | "ask">[] = [
     { id: "inbox", label: t("Inbox"), icon: <Inbox />, badge: inbox },
@@ -395,15 +419,40 @@ export function PhoneBinder({
         : tab === "ask"
           ? t("Ask")
           : t("Library");
-  const empty = query.trim()
-    ? t("Nothing in this binder matches your search.")
-    : tab === "inbox"
-      ? t("Your inbox is empty. What you save to the binder comes here first.")
-      : tab === "notes"
-        ? t("No notes yet. Notes and thoughts you write in the binder show here.")
-        : t("Nothing here yet.");
+  const empty = (which: PhoneTab) =>
+    query.trim()
+      ? t("Nothing in this binder matches your search.")
+      : which === "inbox"
+        ? t("Your inbox is empty. What you save to the binder comes here first.")
+        : which === "notes"
+          ? t("No notes yet. Notes and thoughts you write in the binder show here.")
+          : t("Nothing here yet.");
+  const listView = (which: PhoneTab) => () => (
+    <div className="phone-scroll">
+      {problem && (
+        <p className="phone-problem mx-5 mt-3" role="alert">
+          {problem}
+        </p>
+      )}
+      {shown[which].length === 0 ? (
+        <p className="phone-empty">{empty(which)}</p>
+      ) : (
+        <ul className="binder-phone-items">
+          {shown[which].map((entry) => (
+            <li key={entry.path}>
+              <ItemRow
+                item={entry}
+                onPhone={Boolean(entry.file && onPhone.has(entry.file))}
+                onOpen={() => setOpen(entry.path)}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
 
-  return (
+  const shell = (
     <div className="phone-shell">
       <div className="phone-top">
         <PhoneHeader
@@ -464,51 +513,35 @@ export function PhoneBinder({
           />
         )}
       </div>
-      <div className="phone-view">
-        {tab === "ask" ? (
-          <PhoneAsk
-            chat={chat}
-            store={store}
-            server={server}
-            onOpenItem={(path) => setOpen(path)}
-            onOpenQuote={(card) => {
-              setOpen(card.path);
-              const quoted = items.find((entry) => entry.path === card.path);
-              if (quoted?.file && opensOnPhone(project, quoted.file))
-                setReading({
-                  at: null,
-                  passage: { page: card.page, text: card.quote },
-                });
-            }}
-          />
-        ) : (
-          <div className="phone-scroll">
-            {problem && (
-              <p className="phone-problem mx-5 mt-3" role="alert">
-                {problem}
-              </p>
-            )}
-            {shown.length === 0 ? (
-              <p className="phone-empty">{empty}</p>
-            ) : (
-              <ul className="binder-phone-items">
-                {shown.map((entry) => (
-                  <li key={entry.path}>
-                    <ItemRow
-                      item={entry}
-                      onPhone={Boolean(entry.file && onPhone.has(entry.file))}
-                      onOpen={() => setOpen(entry.path)}
-                    />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
+      <div className="phone-view phone-appear">
+        <TabViews
+          active={tab}
+          views={{
+            inbox: listView("inbox"),
+            library: listView("library"),
+            notes: listView("notes"),
+            ask: () => (
+              <PhoneAsk
+                chat={chat}
+                store={store}
+                server={server}
+                onOpenItem={(path) => setOpen(path)}
+                onOpenQuote={(card) => {
+                  setOpen(card.path);
+                  const quoted = items.find((entry) => entry.path === card.path);
+                  if (quoted?.file && opensOnPhone(project, quoted.file))
+                    setReading({
+                      at: null,
+                      passage: { page: card.page, text: card.quote },
+                    });
+                }}
+              />
+            ),
+          }}
+        />
       </div>
       <TabBar tabs={tabs} active={tab} onSelect={setTab} label={t("Views")} />
 
-      {saving}
       {adding && (
         <PhoneAdd
           adder={adder}
@@ -598,6 +631,44 @@ export function PhoneBinder({
         </Sheet>
       )}
     </div>
+  );
+
+  // The open item is over the tabs, over the items whose notes led to it, and its file opens
+  // over it. Each stays as it was under the next.
+  const screens: StackScreen[] = [{ key: "tabs", node: shell }];
+  if (item) {
+    for (const path of trail) {
+      const earlier = items.find((entry) => entry.path === path);
+      if (earlier && earlier.path !== item.path) screens.push(itemScreen(earlier));
+    }
+    screens.push(itemScreen(item));
+    if (reading && item.file)
+      screens.push({
+        key: `read:${item.path}`,
+        node: (
+          <PhoneReader
+            project={project}
+            item={item}
+            file={item.file}
+            readOnly={readOnly}
+            readBytes={readBytes}
+            write={write}
+            at={reading.at}
+            passage={reading.passage}
+            page={reading.page}
+            onPlace={(page) => {
+              if (id) noteLastRead(id, { path: item.path, page }, item.title);
+            }}
+            onBack={back}
+          />
+        ),
+      });
+  }
+  return (
+    <>
+      <Stack screens={screens} onBack={back} />
+      {saving}
+    </>
   );
 }
 

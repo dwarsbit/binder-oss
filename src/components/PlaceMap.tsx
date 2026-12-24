@@ -225,6 +225,7 @@ export function PlaceMap({
                 role={onSelect ? "button" : undefined}
                 tabIndex={onSelect ? 0 : undefined}
                 aria-label={place.name}
+                data-tooltip={place.name}
                 aria-pressed={onSelect ? on : undefined}
                 onClick={() => {
                   if (!drag.current?.moved) onSelect?.(place.name);
@@ -242,7 +243,6 @@ export function PlaceMap({
                     {place.events}
                   </text>
                 )}
-                <title>{place.name}</title>
                 <text
                   className={cn("mp-lbl", !labels.get(place.name) && "hidden")}
                   x={labels.get(place.name) === "left" ? x - r - 4 : x + r + 4}

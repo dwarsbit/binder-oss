@@ -66,13 +66,12 @@ function Row({
               ? t("The assistant is reading it")
               : t("The assistant has a proposal")
           }
-        >
-          <title>
-            {reading
+          data-tooltip={
+            reading
               ? t("The assistant is reading it")
-              : t("The assistant has a proposal")}
-          </title>
-        </Sparkles>
+              : t("The assistant has a proposal")
+          }
+        />
       )}
       {showStatus && item.status && (
         <span

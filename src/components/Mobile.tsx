@@ -31,9 +31,12 @@ import {
   PhoneApp,
   StoreServer,
   fileCache,
+  freeShownFiles,
   loadPhoneStore,
+  shownFiles,
   isOnline,
   subscribeOnline,
+  toast,
   type SharedProject,
   type PhoneStore,
   indexedDbCache,
@@ -42,6 +45,7 @@ import {
   type KeptCopies,
   type OpenAccount,
   type PhoneAccount,
+  type ShownFiles,
 } from "@scholarkit/mobile";
 import { fromPhone, pageAddress } from "@scholarkit/account-menu/addresses";
 import { BinderServer, desktopTransport, readWebFile } from "@/lib/server";
@@ -129,32 +133,21 @@ const binderInfo = (id: string) => async (): Promise<BinderInfo> => {
   }
 };
 
-/** Addresses the window shows a file from, one per file while the app runs. */
-const shown = new Map<string, Promise<string | null>>();
-
 /**
  * A binder's files on the phone: from the phone's copy, or else through the app, which adds the
- * account's token, and kept for next time.
+ * account's token, and kept for next time. The window shows them from addresses that are freed
+ * with `free`.
  */
-const phoneAssets = (id: string): AssetSource => {
+const phoneAssets = (id: string): AssetSource & Pick<ShownFiles, "free"> => {
+  const shown = shownFiles();
   const read: AssetSource["read"] = (ref) =>
     files.read(ref.hash, () =>
       invoke<ArrayBuffer>("asset_read", { projectId: id, hash: ref.hash }),
     );
   return {
     read,
-    url: (ref) => {
-      let url = shown.get(ref.hash);
-      if (!url) {
-        url = read(ref).then((bytes) =>
-          bytes ? URL.createObjectURL(new Blob([bytes], { type: ref.type })) : null,
-        );
-        // A file that couldn't be read is tried again next time.
-        void url.then((found) => found || shown.delete(ref.hash));
-        shown.set(ref.hash, url);
-      }
-      return url;
-    },
+    url: (ref) => shown.url(ref, () => read(ref)),
+    free: shown.free,
   };
 };
 
@@ -215,15 +208,27 @@ const openAccountPage = (path: string) =>
   );
 
 /** A binder of the account, from the phone's copy and in step with the server. */
-const binderStore = (id: string) =>
-  serverStore(server, id, {
+const binderStore = (id: string) => {
+  const assets = phoneAssets(id);
+  const store = serverStore(server, id, {
     connect,
-    assets: phoneAssets(id),
+    assets,
+    // The phone's copy of a file is at hand, so few stay in memory.
+    keepFiles: 3,
     local: worked,
     info: binderInfo(id),
     web: phoneWeb,
     fetch: phoneFetch,
   });
+  const close = store.close;
+  // The files the window showed go with the binder.
+  return Object.assign(store, {
+    close: () => {
+      close();
+      assets.free();
+    },
+  });
+};
 
 /** The account's menu and settings, on the list of binders and in an open one. */
 function Side({
@@ -308,12 +313,23 @@ interface SharedRaw {
   text: string | null;
   file: string | null;
   type: string | null;
+  /** The file is larger than a binder takes, so the app didn't keep it. */
+  large: boolean;
 }
 
 /** What another app shared and Binder can take: a link or text, a PDF or EPUB. */
 async function takeShared(): Promise<Shared | null> {
   const raw = await invoke<SharedRaw | null>("share_take").catch(() => null);
   if (!raw) return null;
+  if (raw.file && raw.large) {
+    toast(
+      t(
+        "This file wasn’t saved: it’s larger than 50 MB. Add it in Binder on your computer.",
+      ),
+      { failed: true },
+    );
+    return null;
+  }
   if (raw.file) {
     const bytes = await invoke<ArrayBuffer>("share_file_read", {
       name: raw.file,
@@ -541,9 +557,7 @@ const kept: KeptCopies = {
   docs: binders,
   server,
   clear: async () => {
-    for (const url of shown.values())
-      void url.then((found) => found && URL.revokeObjectURL(found));
-    shown.clear();
+    freeShownFiles();
     await files.clear();
     await worked.clear();
   },

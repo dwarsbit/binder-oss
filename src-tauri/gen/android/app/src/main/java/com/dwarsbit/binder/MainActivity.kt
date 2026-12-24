@@ -7,6 +7,11 @@ import android.os.Bundle
 import android.provider.OpenableColumns
 import androidx.activity.enableEdgeToEdge
 import java.io.File
+import java.io.InputStream
+import java.io.OutputStream
+
+/** The largest file a share brings in: what a binder takes (50 MB), as in src/share.rs. */
+private const val MOST_BYTES = 50L * 1024 * 1024
 
 /**
  * Binder's window. What another app shares with Binder (a link, text, a PDF or an EPUB) comes
@@ -67,10 +72,25 @@ class MainActivity : TauriActivity() {
         .take(120)
         .ifEmpty { "shared" }
       val input = contentResolver.openInputStream(uri) ?: return null
-      input.use { File(dir, name).outputStream().use { output -> it.copyTo(output) } }
+      // One byte past the most: the app sees a file that is too large and says so.
+      input.use {
+        File(dir, name).outputStream().use { output -> copyUpTo(it, output, MOST_BYTES + 1) }
+      }
       name
     } catch (_: Exception) {
       null
+    }
+  }
+
+  /** Copies at most this many bytes, so a share can't fill the phone. */
+  private fun copyUpTo(input: InputStream, output: OutputStream, most: Long) {
+    val buffer = ByteArray(64 * 1024)
+    var left = most
+    while (left > 0) {
+      val read = input.read(buffer, 0, minOf(buffer.size.toLong(), left).toInt())
+      if (read < 0) break
+      output.write(buffer, 0, read)
+      left -= read
     }
   }
 

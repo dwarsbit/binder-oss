@@ -167,12 +167,12 @@ pnpm build:web    # the browser app, into dist-web
   dialogs
 - `src-tauri`: the desktop app, which reads and writes the binder's
   folder, keeps the list of binders, signs in to the Scholarkit account
-  (`account.rs`, with the token in the system's credential store) and
+  (`packages/tauri-shared`, with the token in the system's credential store) and
   talks to the Zotero app. `BINDER_SERVER` sets another server, such as
   `http://localhost:3000` for a server on this computer.
 - [The binder format](docs/format.md): what Binder writes, version by
   version
-- `src-tauri/tauri.conf.json`: the desktop app's content security policy.
+- `src-tauri/tauri.conf.json`: the desktop app's content security policy. `tauri.android.conf.json` and `tauri.ios.conf.json` beside it give the phone app its own, shorter list of addresses it may connect to.
   Scripts come only from the app itself. Images may come from any `https:`
   address, because a page can show an image by its web address, as Markdown
   does; fetching them through the app instead is a change we may make later.

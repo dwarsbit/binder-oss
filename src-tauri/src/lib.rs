@@ -1,10 +1,8 @@
-mod account;
 mod assets;
 #[cfg(desktop)]
 mod assistant;
 #[cfg(desktop)]
 mod assistant_server;
-mod crash;
 #[cfg(desktop)]
 mod export;
 #[cfg(desktop)]
@@ -13,7 +11,6 @@ mod files;
 mod history;
 #[cfg(desktop)]
 mod link;
-mod links;
 #[cfg(desktop)]
 mod ocr;
 #[cfg(desktop)]
@@ -28,8 +25,20 @@ mod web;
 #[cfg(desktop)]
 mod zotero;
 
+use scholarkit_tauri::{account, crash, links};
+
+/// Which app this is, for the code the Scholarkit apps share (packages/tauri-shared).
+const APP: scholarkit_tauri::App = scholarkit_tauri::App {
+    name: "Binder",
+    key: "binder",
+    version: env!("CARGO_PKG_VERSION"),
+    slow: &[],
+    zotero: true,
+};
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    scholarkit_tauri::start(APP);
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init());
@@ -107,6 +116,7 @@ pub fn run() {
     let builder = builder
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_iap::init())
+        .plugin(tauri_plugin_haptics::init())
         .plugin(tauri_plugin_barcode_scanner::init())
         .invoke_handler(tauri::generate_handler![
             crash::take_last_crash,

@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.33.0 (unreleased)
+
+- **Phone app**: every button, row and tab shows that you pressed it, and your phone gives a light tap when you switch tabs or add a source.
+- **Phone app**: a short message at the foot of the screen confirms what you did: **Added to your binder**, or **Highlight removed** with **Undo**. **Add** shows that it is working.
+- **Phone app**: when a change can't be saved on your phone, a message says so. It looked saved.
+- **Phone app**: a binder, an item and its file slide in when you open them and slide out when you go back, and the list under them is where you left it. It jumped to the top. On an iPhone, swipe from the left edge to go back.
+- **Phone app**: on Android, the Back button goes back one screen or closes the sheet that is open. It left Binder.
+- **Phone app**: a sheet slides away when it closes, and you can drag it down by its handle. Each tab keeps its place while you look at another.
+- **Phone app**: while a binder or your list of binders opens, the screen shows its header and grey rows where the list comes, and the list fades in. A blank screen with a loader showed. Pull the list of binders down to load it again.
+- **Phone app**: a line shows under the header once the list under it is scrolled. On Android, the screen while Binder starts has Binder's own background, in light and dark.
+- **Phone app**: when your sign-in ends while Binder is open, the sign-in screen shows right away and says so. Requests failed one by one until you opened the app again. What you changed on the phone is still there once you sign in again.
+- **Phone app**: when another account signs in on the phone, what the phone kept for the account before is removed first, and the new account is asked about AI itself.
+- **Phone app**: **Save to Binder** shows what was shared and looks it up when you tap **Look it up** or **Save**. It looked it up as soon as the sheet opened.
+- **Phone app**: Binder uses less memory in a long session. It keeps the last few files you opened at hand and reads another one again from your phone when you return to it. Every file you opened stayed in memory.
+- **Phone app**: when you share a file larger than 50 MB to Binder, a message says that it wasn't saved. Binder tried to read it whole.
+- **Tooltips**: the name of a button now shows in Binder's own style, sooner than the grey one of your system, and also when you reach the button with **Tab**.
+- **Download the apps**: the menu with the other systems shows in full. The edge of the dialog could cut off its top.
+- **Settings**: the **Add Zotero** menu shows in full near the edge of the dialog, and closes with Escape or a click elsewhere.
+- **App list**: a line sets the smaller apps, from Rapport on, apart in the list behind Binder's icon.
+
 ## 0.32.0 (2026-12-24)
 
 - **App list**: the list behind Binder's icon at the top left has Automata, Figure and Logic too.

@@ -16,6 +16,9 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 tauri = { version = "2", features = [] }
+# The account, crash reports, links: what the Scholarkit apps share, a workspace package.
+# The mirror points this path at its own copy.
+scholarkit-tauri = { path = "../packages/tauri-shared" }
 tauri-plugin-dialog = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -26,7 +29,6 @@ tokio = { version = "1", features = ["sync", "macros"] }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "gzip", "brotli", "json"] }
 url = "2"
 base64 = "0.22"
-getrandom = "0.3"
 
 # The desktop app: window size and place, updates, restart, the trash, and the search index.
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
@@ -42,16 +44,10 @@ search-index = { package = "scholarkit-search-index", path = "../packages/search
 tauri-plugin-deep-link = "2"
 # In-app purchases: StoreKit 2 on iOS, Play Billing on Android (packages/mobile/src/store.ts).
 tauri-plugin-iap = "=0.9.1"
+# The phone's answer to a touch: a tick, a tap (packages/mobile/src/haptics.ts).
+tauri-plugin-haptics = "2"
 # A book's barcode, scanned to look up its ISBN (src/components/phone/PhoneAdd.tsx).
 tauri-plugin-barcode-scanner = "2"
-
-# The sign-in on Android, encrypted with a key of the Android Keystore (src/account.rs).
-[target.'cfg(target_os = "android")'.dependencies]
-android-native-keyring-store = "2"
-keyring-core = "1"
-
-[target.'cfg(unix)'.dependencies]
-libc = "0.2"
 
 [target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
 keyring = { version = "3.6", features = ["apple-native"] }

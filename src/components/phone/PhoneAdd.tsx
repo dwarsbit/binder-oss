@@ -13,7 +13,7 @@ import {
   paperSearchOffer,
   useUpgrade,
 } from "@scholarkit/account-menu";
-import { Sheet } from "@scholarkit/mobile";
+import { ActionButton, Sheet, haptic } from "@scholarkit/mobile";
 import { messageOf } from "@scholarkit/editor/components/Dialog";
 import { ServerError } from "@scholarkit/editor/lib/account";
 import type { FoundPaper, PaperSearch } from "@scholarkit/editor/references/lookup";
@@ -62,8 +62,12 @@ export function PhoneAdd({
     setProblem(null);
     try {
       const path = await work();
-      if (path) onAdded(path);
+      if (path) {
+        haptic("success");
+        onAdded(path);
+      }
     } catch (error) {
+      haptic("error");
       setProblem(messageOf(error));
     } finally {
       setBusy(false);
@@ -90,7 +94,12 @@ export function PhoneAdd({
         <FindPaper
           searchPapers={searchPapers}
           offline={offline}
-          onAdd={(paper) => adder.addPaper(paper).then(onAdded)}
+          onAdd={(paper) =>
+            adder.addPaper(paper).then((path) => {
+              haptic("success");
+              onAdded(path);
+            })
+          }
         />
         <button
           type="button"
@@ -162,13 +171,14 @@ export function PhoneAdd({
           enterKeyHint="go"
           inputMode="url"
         />
-        <button
+        <ActionButton
           type="submit"
-          className="phone-button phone-primary"
-          disabled={!text.trim() || busy}
+          state={busy ? "busy" : "idle"}
+          busyLabel={t("Adding…")}
+          disabled={!text.trim()}
         >
-          {busy ? t("Adding…") : t("Add")}
-        </button>
+          {t("Add")}
+        </ActionButton>
       </form>
       {problem && (
         <p className="phone-problem mt-3" role="alert">

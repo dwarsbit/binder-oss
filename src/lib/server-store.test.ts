@@ -162,6 +162,35 @@ describe("serverStore", () => {
     expect(asked).toEqual([hash, hash]);
   });
 
+  it("keeps the bytes of the last files read, as many as the phone says", async () => {
+    const { open } = hub();
+    const browser = open();
+    await browser.load();
+    for (const name of ["a", "b", "c"])
+      await browser.writeFile(
+        `items/${name}.pdf`,
+        new Blob([`%PDF ${name}`], { type: "application/pdf" }),
+      );
+    const asked: string[] = [];
+    const assets: AssetSource = {
+      read: async (ref) => {
+        asked.push(ref.hash);
+        return new ArrayBuffer(8);
+      },
+      url: async (ref) => `blob:${ref.hash}`,
+    };
+    const phone = open({ keepFiles: 2, assets });
+    await phone.load();
+    const hashes = await phone.fileHashes!();
+    const hash = (name: string) => hashes[`items/${name}.pdf`];
+    for (const name of ["a", "b", "a", "c", "a"])
+      await phone.readBytes(`items/${name}.pdf`);
+    // A file read again stays; the one read longest ago is read anew.
+    expect(asked).toEqual([hash("a"), hash("b"), hash("c")]);
+    await phone.readBytes("items/b.pdf");
+    expect(asked).toEqual([hash("a"), hash("b"), hash("c"), hash("b")]);
+  });
+
   it("keeps Binder's own files in this browser, not in the account", async () => {
     const { remote, uploads, open } = hub();
     const store = open();

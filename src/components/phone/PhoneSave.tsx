@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Check, ChevronDown, Loader2, X } from "lucide-react";
 import { messageOf } from "@scholarkit/editor/components/Dialog";
 import { t } from "@scholarkit/i18n";
@@ -29,7 +29,9 @@ export type ToSave = ToAdd | { kind: "file"; file: File };
 
 /**
  * Save to Binder (mock 4): what another app's Share button gave, looked up on our server with
- * its open-access PDF, saved to a binder with a status and a note.
+ * its open-access PDF, saved to a binder with a status and a note. Nothing is looked up before
+ * the person asks, with Look it up or Save: the address that opens this sheet can come from
+ * anywhere, with any text.
  */
 export function PhoneSave({
   shared,
@@ -70,36 +72,39 @@ export function PhoneSave({
   const [status, setStatus] = useState<Status>("inbox");
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
+  const [looking, setLooking] = useState(false);
 
-  useEffect(() => {
-    if (shared.kind !== "text") return;
-    let current = true;
-    prepare(shared.text).then(
-      (found) => {
-        if (!current) return;
-        setWhat(found);
-        if (found.kind === "work" && found.work.doi)
-          void freePdf(found.work.doi).then(
-            (url) => current && setPdf(url),
-            () => current && setPdf(null),
-          );
-      },
-      (error: unknown) => current && setProblem(messageOf(error)),
-    );
-    return () => {
-      current = false;
-    };
-  }, [shared, prepare, freePdf]);
-
-  const save = async () => {
-    if (!what || saving) return;
-    setSaving(true);
+  /** Looks up what the shared text names, and its open-access PDF. Null when that failed. */
+  const lookUp = async (): Promise<ToSave | null> => {
+    if (shared.kind !== "text") return what;
+    setLooking(true);
     setProblem(null);
     try {
-      await onSave(target, what, {
+      const found = await prepare(shared.text);
+      setWhat(found);
+      if (found.kind === "work" && found.work.doi)
+        void freePdf(found.work.doi).then(setPdf, () => setPdf(null));
+      return found;
+    } catch (error) {
+      setProblem(messageOf(error));
+      return null;
+    } finally {
+      setLooking(false);
+    }
+  };
+
+  const save = async () => {
+    if (saving || looking) return;
+    setSaving(true);
+    setProblem(null);
+    // Not looked up yet: saving looks it up first.
+    const found = what ?? (await lookUp());
+    if (!found) return setSaving(false);
+    try {
+      await onSave(target, found, {
         status,
         note,
-        ...(what.kind === "work" && pdf !== undefined && { pdf }),
+        ...(found.kind === "work" && pdf !== undefined && { pdf }),
       });
     } catch (error) {
       setProblem(messageOf(error));
@@ -130,7 +135,14 @@ export function PhoneSave({
           </button>
         </div>
         <div className="phone-sheet-body">
-          <Preview what={what} pdf={pdf} failed={Boolean(problem) && !what} />
+          <Preview
+            what={what}
+            pdf={pdf}
+            text={shared.kind === "text" ? shared.text : null}
+            looking={looking}
+            failed={Boolean(problem) && !what}
+            onLookUp={() => void lookUp()}
+          />
           <ul className="phone-list binder-phone-add-list">
             <li>
               <label className="phone-row binder-phone-pick">
@@ -191,7 +203,9 @@ export function PhoneSave({
           <button
             type="button"
             className="phone-button phone-primary mt-4"
-            disabled={!what || saving || !binders.length}
+            disabled={
+              (!what && shared.kind !== "text") || saving || looking || !binders.length
+            }
             onClick={() => void save()}
           >
             {saving ? t("Saving…") : t("Save")}
@@ -211,11 +225,18 @@ export function PhoneSave({
 function Preview({
   what,
   pdf,
+  text,
+  looking,
   failed,
+  onLookUp,
 }: {
   what: ToSave | null;
   pdf: string | null | undefined;
+  /** The shared text, while it isn't looked up. */
+  text: string | null;
+  looking: boolean;
   failed: boolean;
+  onLookUp: () => void;
 }) {
   let kind: Kind = "article";
   let title = "";
@@ -257,6 +278,19 @@ function Preview({
             <div className="min-w-0">
               <p className="binder-phone-item-title">{title}</p>
               {meta && <p className="binder-phone-item-meta">{meta}</p>}
+            </div>
+          </>
+        ) : text && !looking ? (
+          <>
+            <KindIcon kind="webpage" className="binder-phone-save-kind" />
+            <div className="min-w-0">
+              <p className="binder-phone-item-title">{text.trim().split(/\r?\n/)[0]}</p>
+              <p className="binder-phone-item-meta">
+                {failed && `${t("This couldn't be looked up.")} `}
+                <button type="button" className="phone-link" onClick={onLookUp}>
+                  {failed ? t("Try again") : t("Look it up")}
+                </button>
+              </p>
             </div>
           </>
         ) : (

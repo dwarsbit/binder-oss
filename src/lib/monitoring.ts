@@ -1,7 +1,7 @@
 // Error reports to Sentry, through the Scholarkit API's tunnel (see packages/monitoring). Off
 // without VITE_SENTRY_DSN, so a build from the public repository, and the demo, send nothing. The
 // browser build always reports; the desktop app reports unless "Send error reports" is off in
-// Settings, and also sends a panic of its Rust side at the next start (src-tauri/src/crash.rs).
+// Settings, and also sends a panic of its Rust side at the next start (packages/tauri-shared/src/crash.rs).
 
 import { invoke } from "@tauri-apps/api/core";
 import { isDesktop } from "@scholarkit/editor/lib/platform";
