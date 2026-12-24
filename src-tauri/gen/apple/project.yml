@@ -56,8 +56,8 @@ targets:
         # iPhone only, upright (as Info.ios.plist says).
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
-        CFBundleShortVersionString: "0.31.0"
-        CFBundleVersion: "0.31.0"
+        CFBundleShortVersionString: "0.32.0"
+        CFBundleVersion: "0.32.0"
         # Kept here so `xcodegen generate` doesn't drop them from Info.plist.
         ITSAppUsesNonExemptEncryption: false
         UIRequiresFullScreen: true
@@ -115,8 +115,8 @@ targets:
       path: ../../ios/Share/Info.plist
       properties:
         CFBundleDisplayName: Binder
-        CFBundleShortVersionString: "0.31.0"
-        CFBundleVersion: "0.31.0"
+        CFBundleShortVersionString: "0.32.0"
+        CFBundleVersion: "0.32.0"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.share-services
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
