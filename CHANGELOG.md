@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.32.0 (unreleased)
+
+- **App list**: the list behind Binder's icon at the top left has Automata, Figure and Logic too.
+- **Assistant**: its sign is now an outlined spark, and its icons have the same line as the others in Binder.
+
 ## 0.31.0 (2026-12-24)
 
 - **Automata**: an item you saved from Automata, our app for automata and grammars, shows its picture. **Open in Automata** opens it there, to change it.

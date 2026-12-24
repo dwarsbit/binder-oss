@@ -65,12 +65,14 @@ function h<K extends keyof HTMLElementTagNameMap>(
 }
 
 const SVG = "http://www.w3.org/2000/svg";
-function icon(paths: string, strokeWidth = "1.6", size = 16): SVGSVGElement {
+function icon(paths: string): SVGSVGElement {
   const svg = document.createElementNS(SVG, "svg");
-  svg.setAttribute("viewBox", `0 0 ${size} ${size}`);
+  svg.setAttribute("viewBox", "0 0 24 24");
   svg.setAttribute("fill", "none");
   svg.setAttribute("stroke", "currentColor");
-  svg.setAttribute("stroke-width", strokeWidth);
+  svg.setAttribute("stroke-width", "2");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
   svg.setAttribute("aria-hidden", "true");
   for (const d of paths.split("|")) {
     const path = document.createElementNS(SVG, "path");
@@ -79,11 +81,15 @@ function icon(paths: string, strokeWidth = "1.6", size = 16): SVGSVGElement {
   }
   return svg;
 }
-const CHECK = "m3.5 8.5 3 3 6-7";
-const FILE = "M4 1.8h5l3 3v9.4H4z|M9 1.8v3h3";
-const BOOKMARK = "M3 2.5h10v11l-5-3-5 3z";
-const CHEVRON = "m4 6 4 4 4-4";
-/** The settings gear the apps show (Lucide's "settings"), on a 24 grid. */
+// Lucide's icons (ISC), as in the apps: each path of a drawing, with a | between them.
+const CHECK = "M20 6 9 17l-5-5";
+const FILE =
+  "M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z|M14 2v5a1 1 0 0 0 1 1h5";
+const BOOKMARK =
+  "M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z";
+const CHEVRON = "m6 9 6 6 6-6";
+const CROSS = "M18 6 6 18|m6 6 12 12";
+/** The settings gear the apps show. */
 const GEAR =
   "M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915|M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0";
 
@@ -168,7 +174,7 @@ let state: ClipperState = { origin: "", user: null };
 function header() {
   const avatar = document.getElementById("avatar")!;
   const settings = document.getElementById("settings")!;
-  settings.replaceChildren(icon(GEAR, "2", 24));
+  settings.replaceChildren(icon(GEAR));
   settings.title = t("Clipper settings");
   settings.setAttribute("aria-label", t("Clipper settings"));
   settings.onclick = () => void chrome.runtime.openOptionsPage();
@@ -271,7 +277,7 @@ function workCard(report: Extract<PageReport, { ok: true }>) {
     h(
       "div",
       { class: "found" },
-      report.foundBy === "page" ? null : icon(CHECK, "2.2"),
+      report.foundBy === "page" ? null : icon(CHECK),
       foundBy,
     ),
   );
@@ -467,7 +473,7 @@ function tagsInput(tags: string[]) {
                 input.focus();
               },
             },
-            "×",
+            icon(CROSS),
           ),
         ),
       ),
@@ -711,7 +717,7 @@ function saved(
     h(
       "div",
       { class: "done" },
-      h("div", { class: "check" }, icon(CHECK, "2.2")),
+      h("div", { class: "check" }, icon(CHECK)),
       h("h1", {}, clip.added ? statusText : t("Added to the item you saved before")),
       h("p", {}, clip.binder.name),
       clip.pdfProblem
@@ -723,7 +729,7 @@ function saved(
         h(
           "div",
           {},
-          icon(FILE, "1.4"),
+          icon(FILE),
           h("span", {}, clip.item.title),
           h("span", {}, report.work ? kindName(report.work.type) : t("Web page")),
         ),
@@ -731,7 +737,7 @@ function saved(
           ? h(
               "div",
               {},
-              icon(FILE, "1.4"),
+              icon(FILE),
               h("span", {}, t("PDF")),
               h("span", {}, clip.bytes ? size(clip.bytes) : t("Kept")),
             )
@@ -740,7 +746,7 @@ function saved(
           ? h(
               "div",
               {},
-              icon(FILE, "1.4"),
+              icon(FILE),
               h("span", {}, t("The article text")),
               h("span", {}, t("Kept")),
             )

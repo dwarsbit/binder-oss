@@ -7,6 +7,7 @@ Web Store, Edge Add-ons and Firefox Add-ons; see
 ## 1.0.2 (unreleased)
 
 - **Open in Binder**: opens the page or paper you saved, instead of only its binder.
+- **Icons**: the same icons as in Binder.
 
 ## 1.0.1 (2026-12-14)
 

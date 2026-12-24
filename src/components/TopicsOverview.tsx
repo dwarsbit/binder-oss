@@ -2,7 +2,7 @@ import { HEADER_BUTTON } from "@scholarkit/editor/components/Dialog";
 import { useState } from "react";
 import { EmptyState } from "@scholarkit/editor/components/EmptyState";
 import { cn } from "@scholarkit/editor/lib/cn";
-import { Layers, LayoutGrid, Plus, Upload } from "lucide-react";
+import { Check, Layers, LayoutGrid, Plus, Upload } from "lucide-react";
 import {
   columnLabel,
   hasAnything,
@@ -337,7 +337,7 @@ export function TopicsOverview({
                                   aria-label={t("On topic")}
                                   onClick={() => onOpenTopic(topic.name, item.path)}
                                 >
-                                  ✓
+                                  <Check className="size-3" aria-hidden />
                                 </button>
                               ) : (
                                 <span className="text-muted-foreground/50" aria-hidden>
