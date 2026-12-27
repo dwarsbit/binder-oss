@@ -1,0 +1,86 @@
+import {
+  columnsOf,
+  dotsIn,
+  keptOf,
+  lostIn,
+  made as madeOf,
+  markOf,
+  MOST_DOTS,
+  texOf,
+  toPdf,
+  toSvg,
+  type Chart,
+  type Made,
+  type Source,
+} from "@scholarkit/chart";
+import { t } from "@scholarkit/i18n";
+import { newChart } from "./read";
+import { chartWords } from "./words";
+
+/** A chart as files for a document. */
+export interface ChartFiles {
+  /** What someone called it, or else its first sentence, such as “Box plot of Mass by Species”. */
+  name: string;
+  /** A short name for its file: its own, or that of its table. */
+  file: string;
+  /** What the chart shows, for people who can't see it. */
+  alt: string;
+  /** In CSS pixels. */
+  width: number;
+  /** Holds the table, so that the chart can be changed again. */
+  svg: string;
+  /** For a paper, which goes to others: without the table. */
+  pdf: () => Uint8Array;
+  /** As pgfplots code; null with more dots than LaTeX draws. */
+  tex: () => string | null;
+  /** Letters that the PDF can't show. */
+  lost: string[];
+}
+
+export function chartFiles(
+  chart: Chart,
+  own: Made | null = madeOf(chart, chartWords()),
+): ChartFiles {
+  if (!own)
+    throw new Error(t("There is no chart yet. Add a table with numbers first."));
+  return {
+    name: chart.name.trim() || firstSentence(own.plan.alt),
+    file: chart.name.trim() || chart.source?.name.trim() || firstSentence(own.plan.alt),
+    alt: own.plan.alt,
+    width: own.drawn.width,
+    svg: toSvg(own, keptOf(chart)),
+    pdf: () => toPdf(own),
+    tex: () => (dotsIn(own.drawn) > MOST_DOTS ? null : texOf(own)),
+    lost: lostIn(own),
+  };
+}
+
+const firstSentence = (text: string): string =>
+  (/^.*?[.!?](?=\s|$)/s.exec(text)?.[0] ?? text).replace(/\.$/, "").slice(0, 120);
+
+/** A table in a document, as rows of text. */
+export interface TableHere {
+  kind: Source["kind"];
+  name: string;
+  rows: string[][];
+  /** Whether the first row holds the names; without it we look. */
+  header?: boolean;
+}
+
+/** A file with a table beside the document, to start a chart with. */
+export interface FileHere {
+  name: string;
+  read: () => Promise<File>;
+}
+
+export const sourceOf = ({ kind, name, rows }: TableHere): Source => ({
+  kind,
+  name,
+  mark: markOf(rows),
+});
+
+/** A new chart of a table in a document; null when there is nothing in it. */
+export function chartFrom(table: TableHere, name = ""): Chart | null {
+  const read = columnsOf(table.rows, { header: table.header });
+  return read && newChart(name, read.columns, sourceOf(table));
+}

@@ -1,0 +1,48 @@
+{
+  "name": "@scholarkit/chart-editor",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The screens of Chart: the table, the chart with its settings and the numbers under it. For the app itself and for the dialog in Cursive and Polemic.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": [
+    "*.css"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./host": "./src/use-chart.tsx",
+    "./shown": "./src/shown.ts",
+    "./chart.css": "./src/chart.css"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@scholarkit/chart": "workspace:*",
+    "@scholarkit/i18n": "workspace:*",
+    "@scholarkit/menu": "workspace:*",
+    "@scholarkit/plots": "workspace:*",
+    "lucide-react": "^1.91.0",
+    "read-excel-file": "^9.3.32"
+  },
+  "peerDependencies": {
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@scholarkit/eslint-config": "workspace:*",
+    "@scholarkit/tsconfig": "workspace:*",
+    "@types/node": "catalog:",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "eslint": "catalog:",
+    "happy-dom": "catalog:",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "catalog:",
+    "vite": "^8.4.2",
+    "vitest": "catalog:"
+  }
+}

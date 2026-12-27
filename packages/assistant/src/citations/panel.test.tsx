@@ -94,6 +94,30 @@ const check = vi.fn(async (request: CheckRequest): Promise<CheckResponse> => ({
   meaning: "not_asked",
 }));
 
+const NONE: CitationPanelProps["references"] = {
+  rows: [],
+  where: "on this page",
+  notices: {
+    of: () => null,
+    marked: () => null,
+    setKnown: () => {},
+    at: 0,
+    renew: async () => {},
+    look: () => {},
+  },
+  versions: {
+    of: () => null,
+    open: [],
+    running: null,
+    stop: () => {},
+    problem: null,
+    turnDown: () => {},
+  },
+  signedIn: true,
+  citations: () => [],
+  onShow: () => {},
+};
+
 function render(props: Partial<CitationPanelProps> = {}) {
   host = document.createElement("div");
   document.body.append(host);
@@ -103,6 +127,7 @@ function render(props: Partial<CitationPanelProps> = {}) {
     cited,
     where: "on this page",
     draft: "page",
+    references: NONE,
     check,
     model: { state: "setup" },
     selected: null,

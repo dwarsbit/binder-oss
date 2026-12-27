@@ -2,14 +2,20 @@
  * The floating layout, the default in every app: a bar at the bottom of the
  * work area to ask from, and above it a sheet with the latest answer, its
  * steps and its cards. The whole conversation opens in the docked panel,
- * the other layout, one click away.
+ * the other layout, one click away, or in the sheet where there is no panel.
  */
 
 import { t } from "@scholarkit/i18n";
-import { useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import type { AssistantEntry, ContextChip as Chip, Entry } from "./conversation";
 import { AssistantMark, Icon } from "./icons";
-import { AssistantTurn, ContextChip } from "./parts";
+import { AssistantTurn, ContextChip, ConversationView } from "./parts";
 
 /** Where the assistant sits: floating over the work (the default), or docked on the right. */
 export type AssistantLayout = "floating" | "docked";
@@ -117,10 +123,17 @@ export interface AssistantFloatingProps<A> {
   open: boolean;
   /** Hides the sheet; the conversation stays. */
   onClose: () => void;
-  /** Opens the whole conversation in the docked panel. */
-  onDock: () => void;
+  /**
+   * Opens the whole conversation in the docked panel. An app without one leaves it out: the sheet
+   * then shows the whole conversation itself.
+   */
+  onDock?: () => void;
+  /** Starts over with a new conversation, where no docked panel has the button for it. */
+  onNew?: () => void;
   renderAttachment?: (attachment: A, entry: AssistantEntry<A>) => ReactNode;
   onCite?: (n: number) => void;
+  /** The account's plan, so a used-up month on Plus can offer Pro. */
+  plan?: string | null;
 }
 
 /**
@@ -129,10 +142,15 @@ export interface AssistantFloatingProps<A> {
  * around it.
  */
 export function AssistantFloating<A>(props: AssistantFloatingProps<A>) {
+  const { onDock } = props;
+  /** The whole conversation shows in the sheet, up to this answer. */
+  const [whole, setWhole] = useState<number | null>(null);
   const last = [...props.entries].reverse();
   const turn = last.find((e): e is AssistantEntry<A> => e.kind === "assistant");
   const question = turn ? props.entries.find((e) => e.id === turn.id - 1) : undefined;
   const earlier = props.entries.filter((e) => e.kind === "user").length - 1;
+  // The next question brings back its own answer alone.
+  const showsWhole = !onDock && earlier > 0 && turn !== undefined && whole === turn.id;
   return (
     <div
       className="assistant-floating"
@@ -150,7 +168,7 @@ export function AssistantFloating<A>(props: AssistantFloatingProps<A>) {
           aria-live="polite"
         >
           <header className="assistant-sheet-head">
-            {question?.kind === "user" && (
+            {!showsWhole && question?.kind === "user" && (
               <span className="assistant-sheet-question">{question.text}</span>
             )}
             <span className="assistant-grow" />
@@ -158,19 +176,32 @@ export function AssistantFloating<A>(props: AssistantFloatingProps<A>) {
               <button
                 type="button"
                 className="assistant-sheet-earlier"
-                onClick={props.onDock}
+                aria-expanded={onDock ? undefined : showsWhole}
+                onClick={onDock ?? (() => setWhole(showsWhole ? null : turn.id))}
               >
-                {t("Earlier questions")}
+                {showsWhole ? t("Only the last answer") : t("Earlier questions")}
               </button>
             )}
-            <button
-              type="button"
-              className="assistant-icon"
-              onClick={props.onDock}
-              title={t("Open in the side panel")}
-            >
-              <Icon name="panel-right" size={15} />
-            </button>
+            {props.onNew && (
+              <button
+                type="button"
+                className="assistant-icon"
+                onClick={props.onNew}
+                title={t("New conversation")}
+              >
+                <Icon name="plus" size={15} />
+              </button>
+            )}
+            {onDock && (
+              <button
+                type="button"
+                className="assistant-icon"
+                onClick={onDock}
+                title={t("Open in the side panel")}
+              >
+                <Icon name="panel-right" size={15} />
+              </button>
+            )}
             <button
               type="button"
               className="assistant-icon"
@@ -181,12 +212,22 @@ export function AssistantFloating<A>(props: AssistantFloatingProps<A>) {
             </button>
           </header>
           <div className="assistant-sheet-body">
-            <AssistantTurn
-              entry={turn}
-              renderAttachment={props.renderAttachment}
-              onCite={props.onCite}
-              openSteps
-            />
+            {showsWhole ? (
+              <ConversationView
+                entries={props.entries}
+                renderAttachment={props.renderAttachment}
+                onCite={props.onCite}
+                plan={props.plan}
+              />
+            ) : (
+              <AssistantTurn
+                entry={turn}
+                renderAttachment={props.renderAttachment}
+                onCite={props.onCite}
+                plan={props.plan}
+                openSteps
+              />
+            )}
           </div>
         </section>
       )}

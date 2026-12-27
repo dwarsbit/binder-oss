@@ -2,6 +2,8 @@
 
 /** The app's version from package.json (vite.config.ts). */
 declare const __APP_VERSION__: string;
+/** Whether Chart is on: always while developing, else as packages/chart-editor/src/shown.ts says. */
+declare const __CHART__: boolean;
 
 interface ImportMetaEnv {
   /** Sentry DSN for error reports; unset: none are sent (src/lib/monitoring.ts). */

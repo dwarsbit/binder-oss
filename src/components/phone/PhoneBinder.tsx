@@ -1,3 +1,4 @@
+import { NoticePill, type PaperNotice, useNotices } from "@scholarkit/assistant";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   Check,
@@ -34,6 +35,7 @@ import { AppLoading } from "@scholarkit/editor/components/AppShell";
 import { cn } from "@scholarkit/editor/lib/cn";
 import { t } from "@scholarkit/i18n";
 import { BINDER_FILE, itemsOf, statusLabel, type Item } from "@/lib/binder";
+import { checkedWorks } from "@/lib/reference-check";
 import { readItemOrders } from "@/lib/item-order";
 import { readLists } from "@/lib/lists";
 import {
@@ -221,6 +223,9 @@ export function PhoneBinder({
       ),
     [project],
   );
+  // The reference check: a retracted paper is marked in the lists and on its page.
+  const works = useMemo(() => checkedWorks(items), [items]);
+  const notices = useNotices(store.deviceKey ?? "", works, store.paperNotices);
   const orders = useMemo(() => readItemOrders(project?.pages[BINDER_FILE]), [project]);
   const chips = useMemo(() => libraryChips(items, lists), [items, lists]);
   // A list that went away elsewhere: back to everything.
@@ -370,6 +375,9 @@ export function PhoneBinder({
           onBack={back}
           onLink={followLink}
           onOpenItem={openFromNotes}
+          notice={notices.marked(item)}
+          onKnown={(notice) => notices.setKnown(notice, true)}
+          onOpenPage={openLink}
           fileUrl={fileUrl}
           onRead={readable ? (at) => setReading({ at: at ?? null }) : undefined}
           onRemoveHighlight={(id) => {
@@ -443,6 +451,7 @@ export function PhoneBinder({
               <ItemRow
                 item={entry}
                 onPhone={Boolean(entry.file && onPhone.has(entry.file))}
+                notice={notices.marked(entry)}
                 onOpen={() => setOpen(entry.path)}
               />
             </li>
@@ -676,11 +685,14 @@ export function PhoneBinder({
 function ItemRow({
   item,
   onPhone,
+  notice,
   onOpen,
 }: {
   item: Item;
   /** Its file is on this phone, to read offline. */
   onPhone: boolean;
+  /** The paper was retracted, or its journal warns about it. */
+  notice: PaperNotice | null;
   onOpen: () => void;
 }) {
   const byline = listByline(item);
@@ -692,6 +704,11 @@ function ItemRow({
       <span className="binder-phone-item-text">
         <span className="binder-phone-item-title">{item.title}</span>
         {byline && <span className="binder-phone-item-meta">{byline}</span>}
+        {notice && (
+          <span className="mt-1 flex">
+            <NoticePill notice={notice} />
+          </span>
+        )}
         {(item.status || onPhone) && (
           <span className="binder-phone-item-status">
             {item.status && (

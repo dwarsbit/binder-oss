@@ -60,8 +60,8 @@ function script(a: string[], b: string[]): DiffLine[] {
       for (let j = bm.length - 1; j >= 0; j--)
         lcs[i * w + j] =
           am[i] === bm[j]
-            ? lcs[(i + 1) * w + j + 1] + 1
-            : Math.max(lcs[(i + 1) * w + j], lcs[i * w + j + 1]);
+            ? lcs[(i + 1) * w + j + 1]! + 1
+            : Math.max(lcs[(i + 1) * w + j]!, lcs[i * w + j + 1]!);
     let i = 0;
     let j = 0;
     while (i < am.length || j < bm.length) {
@@ -71,7 +71,7 @@ function script(a: string[], b: string[]): DiffLine[] {
         j++;
       } else if (
         j < bm.length &&
-        (i === am.length || lcs[i * w + j + 1] > lcs[(i + 1) * w + j])
+        (i === am.length || lcs[i * w + j + 1]! > lcs[(i + 1) * w + j]!)
       ) {
         middle.push("add");
         j++;
@@ -85,16 +85,16 @@ function script(a: string[], b: string[]): DiffLine[] {
   let j = head;
   for (const kind of middle) {
     if (kind === "del") {
-      out.push({ kind, text: a[i], number: i + 1 });
+      out.push({ kind, text: a[i]!, number: i + 1 });
       i++;
     } else {
-      out.push({ kind, text: b[j], number: j + 1 });
+      out.push({ kind, text: b[j]!, number: j + 1 });
       j++;
       if (kind === "same") i++;
     }
   }
   for (let k = 0; k < tail; k++, j++)
-    out.push({ kind: "same", text: b[j], number: j + 1 });
+    out.push({ kind: "same", text: b[j]!, number: j + 1 });
   return out;
 }
 

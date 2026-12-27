@@ -20,7 +20,7 @@ export interface CitedWork {
 /** "Mill, John Stuart" and "John Stuart Mill" are both Mill. */
 export const familyName = (name: string) =>
   name.includes(",")
-    ? name.split(",")[0].trim()
+    ? name.split(",")[0]!.trim()
     : (name.trim().split(/\s+/).pop() ?? "");
 
 /** A work as a citation names it in the text: "Mill 1859", "Okafor and Brandt 2021". */
@@ -33,7 +33,7 @@ export function workLabel(
     names.length === 0
       ? key
       : names.length === 1
-        ? names[0]
+        ? names[0]!
         : names.length === 2
           ? `${names[0]} & ${names[1]}`
           : `${names[0]} et al.`;

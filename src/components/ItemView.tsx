@@ -351,6 +351,8 @@ export interface ItemViewProps {
   /** Shown in a narrow window, where the list and the item take turns. */
   onBack: () => void;
   backLabel: string;
+  /** The item takes the place of what it was opened from, in a wide window too. */
+  alone?: boolean;
   onTitle: (title: string) => void;
   /** The title field was left: the item's file gets its name. */
   onTitleDone: () => void;
@@ -388,6 +390,8 @@ export interface ItemViewProps {
   gettingFile?: boolean;
   /** Takes the item's file away; absent where it has none or can't change. */
   onRemoveFile?: () => void;
+  /** Above the file: that the paper was retracted, say. */
+  notice?: React.ReactNode;
   onDelete: () => void;
   /** Moves the item to another binder of the account; absent where the binder isn't in it. */
   onMove?: () => void;
@@ -547,7 +551,10 @@ export function ItemView({ focusRef, focusEndRef, titleRef, ...props }: ItemView
       <div className="flex h-10 flex-none items-center gap-1.5 border-b px-3 text-xs text-muted-foreground">
         <button
           type="button"
-          className="back-button size-6 flex-none items-center justify-center rounded-md hover:bg-muted hover:text-foreground"
+          className={cn(
+            "back-button size-6 flex-none items-center justify-center rounded-md hover:bg-muted hover:text-foreground",
+            props.alone && "is-alone",
+          )}
           aria-label={props.backLabel}
           title={props.backLabel}
           onClick={props.onBack}
@@ -655,6 +662,7 @@ export function ItemView({ focusRef, focusEndRef, titleRef, ...props }: ItemView
               onDone={props.onTitleDone}
               onEnter={() => focusRef.current?.()}
             />
+            {props.notice}
             {file && (
               <FileCard
                 item={item}

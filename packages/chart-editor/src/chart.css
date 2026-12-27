@@ -1,0 +1,882 @@
+/* The screens of Chart: the table, the chart and its settings. Plain CSS on the page's own tokens,
+   so each app shows them in its tint and in dark mode. Import it in the app's CSS. */
+
+.cht {
+  position: relative;
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(300px, 36%) minmax(0, 1fr);
+  min-height: 0;
+  color: var(--foreground);
+  font-size: 13px;
+  --cht-bad: oklch(54% 0.19 25);
+  --cht-used: color-mix(in oklab, var(--tint) 8%, var(--background));
+}
+.dark .cht {
+  --cht-bad: oklch(74% 0.15 25);
+  --cht-used: color-mix(in oklab, var(--tint) 13%, var(--background));
+}
+
+/* ---------- Controls ---------- */
+.cht-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 11px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.cht-button:hover:not(:disabled) {
+  background: var(--muted);
+}
+.cht-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.cht-button svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+.cht-button.is-primary {
+  border-color: transparent;
+  background: var(--primary-fill, var(--tint));
+  color: var(--primary-foreground);
+}
+.cht-button.is-primary:hover:not(:disabled) {
+  background: color-mix(
+    in oklab,
+    var(--primary-fill, var(--tint)) 86%,
+    var(--foreground)
+  );
+}
+.cht-button.is-quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted-foreground);
+}
+.cht-button.is-quiet:hover {
+  background: var(--muted);
+  color: var(--foreground);
+}
+.cht-button.is-bad {
+  color: var(--destructive);
+}
+.cht-button[aria-expanded="true"]:not(.cht-pick) {
+  border-color: var(--tint-edge);
+  background: var(--tint-soft);
+}
+/* The file field itself doesn't show, so its button does the focus. */
+.cht-button:focus-within:has(input:focus-visible) {
+  outline: 2px solid var(--tint-edge);
+  outline-offset: 1px;
+}
+.cht-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  color: var(--muted-foreground);
+}
+.cht-icon:hover:not(:disabled) {
+  background: var(--muted);
+  color: var(--foreground);
+}
+.cht-icon:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.cht-icon svg {
+  width: 16px;
+  height: 16px;
+}
+/* For who hears the page. */
+.cht-said {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.cht-field {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+}
+.cht-field > span:first-child:not(.cht-segments) {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.cht-pick {
+  position: relative;
+  justify-content: flex-start;
+  max-width: 260px;
+  font-weight: 450;
+}
+.cht-pick > svg:last-child {
+  margin-left: auto;
+  color: var(--muted-foreground);
+}
+.cht-picked {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  overflow: hidden;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+}
+.cht-picked > svg {
+  color: var(--muted-foreground);
+}
+.cht-segments {
+  display: inline-flex;
+  gap: 2px;
+  height: 30px;
+  padding: 2px;
+  border-radius: 7px;
+  background: var(--background);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.cht-segments button {
+  padding: 0 9px;
+  border-radius: 5px;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+.cht-segments button:hover {
+  color: var(--foreground);
+}
+.cht-segments [aria-pressed="true"] {
+  background: var(--tint-soft);
+  color: var(--foreground);
+  font-weight: 500;
+}
+.cht-toggle {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-end;
+  gap: 9px;
+  height: 30px;
+  padding: 0 2px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+.cht-toggle i {
+  position: relative;
+  width: 30px;
+  height: 18px;
+  border-radius: 99px;
+  background: color-mix(in oklab, var(--muted-foreground) 45%, var(--background));
+  transition: background 0.12s;
+}
+.cht-toggle i::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 99px;
+  background: white;
+  transition: transform 0.12s;
+}
+.cht-toggle[aria-checked="true"] i {
+  background: var(--tint);
+}
+.cht-toggle[aria-checked="true"] i::after {
+  transform: translateX(12px);
+}
+.dark .cht-toggle[aria-checked="true"] i::after {
+  background: var(--background);
+}
+.cht-input {
+  width: 100%;
+  height: 30px;
+  padding: 0 9px;
+  border: 1px solid var(--input);
+  border-radius: 7px;
+  background: var(--background);
+  outline: none;
+}
+.cht-input.is-short {
+  width: 92px;
+}
+.cht-input:focus {
+  border-color: var(--ring);
+  box-shadow: 0 0 0 3px var(--tint-soft);
+}
+.cht-input::placeholder {
+  color: var(--muted-foreground);
+  opacity: 0.8;
+}
+.cht-link {
+  color: var(--tint-foreground, var(--tint));
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+/* The sheet that shows. */
+.cht-link[aria-pressed="true"] {
+  color: var(--foreground);
+  text-decoration: none;
+}
+.cht-swatches {
+  display: inline-flex;
+  gap: 2px;
+}
+.cht-swatches i {
+  width: 9px;
+  height: 12px;
+  border-radius: 2px;
+}
+
+/* ---------- The table ---------- */
+.cht-data {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-right: 1px solid var(--border);
+  background: var(--background);
+}
+.cht-data > header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 46px;
+  padding: 0 10px 0 16px;
+}
+.cht-data > header b {
+  font-weight: 600;
+}
+.cht-data > header > span {
+  flex: 1;
+  overflow: hidden;
+  color: var(--muted-foreground);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cht-data > header .is-quiet {
+  padding: 0 8px;
+}
+.cht-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--tint-soft);
+  line-height: 1.45;
+}
+.cht-data > .cht-note {
+  flex: none;
+  padding-left: 16px;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+}
+.cht-note > span:first-child {
+  flex: 1 1 200px;
+}
+.cht-note button:not(.cht-link) {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  color: var(--muted-foreground);
+}
+.cht-note button:not(.cht-link):hover {
+  color: var(--foreground);
+}
+.cht-note button svg {
+  width: 14px;
+  height: 14px;
+}
+.cht-sheet {
+  position: relative;
+  flex: 1;
+  overflow: auto;
+  min-height: 0;
+  border-top: 1px solid var(--border);
+  outline: none;
+  touch-action: pan-x pan-y;
+}
+.cht-rows {
+  position: relative;
+}
+.cht-names,
+.cht-row {
+  display: grid;
+}
+.cht-names {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: 32px;
+  background: var(--background);
+  box-shadow: 0 1px 0 var(--border);
+}
+.cht-row {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 26px;
+}
+.cht-corner,
+.cht-number {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  border-right: 1px solid var(--border);
+  background: var(--background);
+}
+.cht-corner {
+  z-index: 3;
+}
+.cht-number {
+  padding-right: 9px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted-foreground);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  line-height: 26px;
+  text-align: right;
+}
+.cht-number[data-on] {
+  color: var(--foreground);
+}
+.cht-name {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  padding: 0 8px 0 4px;
+  border-right: 1px solid var(--border);
+  font-weight: 550;
+}
+.cht-name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cht-name > span[data-empty] {
+  color: var(--muted-foreground);
+  font-weight: 400;
+}
+.cht-name > button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  color: var(--muted-foreground);
+}
+.cht-name > button:hover {
+  background: color-mix(in oklab, var(--foreground) 8%, transparent);
+  color: var(--foreground);
+}
+.cht-name svg,
+.cht-add svg {
+  width: 14px;
+  height: 14px;
+}
+.cht-name[data-used] {
+  background: color-mix(in oklab, var(--tint) 13%, var(--background));
+  color: var(--tint-foreground, var(--tint));
+}
+.cht-name[data-used] > button {
+  color: inherit;
+}
+.cht-add {
+  display: grid;
+  place-items: center;
+  color: var(--muted-foreground);
+}
+.cht-add:hover {
+  color: var(--foreground);
+}
+.cht-cell {
+  position: relative;
+  overflow: hidden;
+  min-width: 0;
+  padding: 0 9px;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  line-height: 25px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cht-cell[data-type="number"] {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.cht-cell[data-used] {
+  background: var(--cht-used);
+}
+.cht-cell[data-missing] {
+  color: var(--muted-foreground);
+}
+.cht-cell[data-stray] {
+  color: var(--cht-bad);
+  text-decoration: underline wavy;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.cht-row[data-marked] .cht-cell {
+  background: color-mix(in oklab, var(--tint) 24%, var(--background));
+}
+.cht-sheet :is(.cht-cell, .cht-name)[aria-selected="true"] {
+  background: color-mix(in oklab, var(--tint) 18%, var(--background));
+}
+.cht-sheet :is(.cht-cell, .cht-name)[data-on] {
+  background: var(--background);
+  box-shadow: inset 0 0 0 1.5px var(--tint);
+}
+.cht-cell-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  padding: 0 8px;
+  background: var(--background);
+  box-shadow: inset 0 0 0 2px var(--tint);
+  color: var(--foreground);
+  font: inherit;
+  font-weight: 400;
+  outline: none;
+  text-align: inherit;
+}
+.cht-paste {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.cht-data > .cht-paste {
+  flex: 1;
+  padding: 0 16px 16px;
+}
+.cht-paste textarea {
+  flex: 1;
+  width: 100%;
+  min-height: 120px;
+  padding: 12px;
+  border: 1.5px dashed var(--tint-edge);
+  border-radius: 9px;
+  background: var(--tint-soft);
+  outline: none;
+  resize: none;
+}
+
+/* ---------- The chart ---------- */
+.cht-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+  min-width: 0;
+  padding: 14px 24px 28px;
+  background: var(--canvas, var(--sidebar));
+}
+.cht-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.cht-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-left: -2px;
+}
+.cht-kinds button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  color: var(--muted-foreground);
+}
+.cht-kinds button:hover {
+  color: var(--foreground);
+}
+.cht-kinds [aria-pressed="true"] {
+  border-color: var(--border);
+  background: var(--background);
+  color: var(--foreground);
+  font-weight: 600;
+}
+.cht-kinds [aria-pressed="true"] svg {
+  color: var(--tint);
+}
+.cht-kinds svg {
+  width: 16px;
+  height: 16px;
+}
+.cht-picks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 12px;
+}
+.cht-look-button {
+  margin-left: auto;
+}
+.cht-card {
+  flex: none;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--card, var(--background));
+}
+.cht-card:has(> .cht-picture) {
+  padding: 18px 20px;
+}
+.cht-picture {
+  position: relative;
+  width: 100%;
+}
+.cht-picture[data-over] {
+  cursor: pointer;
+}
+.cht-picture svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+.cht-tip {
+  position: absolute;
+  z-index: 3;
+  display: grid;
+  gap: 3px;
+  min-width: 90px;
+  max-width: 240px;
+  padding: 8px 11px;
+  border-radius: 8px;
+  background: var(--popover);
+  box-shadow: var(--pop-shadow);
+  color: var(--popover-foreground);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  pointer-events: none;
+  transform: translate(14px, -50%);
+}
+.cht-tip[data-left] {
+  transform: translate(calc(-100% - 14px), -50%);
+}
+.cht-tip b,
+.cht-numbers tbody th {
+  font-weight: 600;
+}
+.cht-tip span {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+}
+.cht-tip em {
+  color: var(--muted-foreground);
+  font-style: normal;
+}
+.cht-tip b i,
+.cht-numbers th i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 7px;
+  border-radius: 2.5px;
+}
+.cht-numbers {
+  padding: 8px 20px 8px;
+}
+.cht-table {
+  overflow-x: auto;
+}
+.cht-numbers table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.cht-numbers :is(th, td) {
+  height: 28px;
+  padding: 0 0 0 16px;
+  text-align: right;
+  white-space: nowrap;
+}
+.cht-numbers th:first-child,
+.cht-numbers tbody th {
+  padding-left: 0;
+  text-align: left;
+}
+.cht-numbers tbody th + th {
+  padding-left: 16px;
+}
+.cht-numbers thead th {
+  color: var(--muted-foreground);
+  font-weight: 450;
+}
+.cht-numbers tbody th {
+  font-weight: 450;
+}
+.cht-numbers tbody tr {
+  border-top: 1px solid var(--border);
+}
+.cht-numbers > p {
+  margin-top: 6px;
+  padding-top: 7px;
+  border-top: 1px solid var(--border);
+  line-height: 1.5;
+}
+.cht-numbers > p b {
+  font-weight: 600;
+}
+.cht-numbers footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 4px;
+  color: var(--muted-foreground);
+}
+.cht-numbers footer .cht-button {
+  margin-right: -8px;
+  padding: 0 8px;
+}
+.cht-look {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px 18px 18px;
+}
+.cht-texts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.cht-texts .is-wide {
+  grid-column: 1 / -1;
+}
+.cht-texts span {
+  display: block;
+  margin-bottom: 5px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.cht-nothing {
+  margin: auto;
+  max-width: 340px;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+/* ---------- Without a table yet ---------- */
+.cht-start {
+  width: min(720px, 100%);
+  margin: auto;
+  padding: 24px 0;
+}
+.cht-start h2 {
+  font-size: 23px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.cht-start h2 + p {
+  margin: 6px 0 18px;
+  color: var(--muted-foreground);
+  font-size: 14.5px;
+}
+.cht-start h3 {
+  margin: 34px 0 10px;
+  color: var(--muted-foreground);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.cht-tables {
+  display: grid;
+  gap: 6px;
+  max-width: 460px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cht-tables button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--background);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.cht-tables button:hover {
+  border-color: var(--tint-edge);
+}
+.cht-tables svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  color: var(--tint);
+}
+.cht-tables b {
+  flex: 1;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cht-tables small {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.cht-start-ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.cht-start-ways .cht-button {
+  height: 34px;
+  padding: 0 13px;
+}
+.cht-start .cht-note {
+  margin-top: 14px;
+}
+
+/* ---------- A phone, or a narrow dialog: the table and the chart in turn ---------- */
+.cht-tabs {
+  display: none;
+}
+
+/* ---------- Over a document ---------- */
+.cht-dialog {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  width: calc(100vw - 48px);
+  max-width: 1360px;
+  height: calc(100dvh - 48px);
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--background);
+  color: var(--foreground);
+  box-shadow: 0 24px 64px rgb(0 0 0 / 0.28);
+  font-size: 13px;
+}
+.cht-dialog:not([open]) {
+  display: none;
+}
+.cht-dialog::backdrop {
+  background: rgb(0 0 0 / 0.36);
+}
+.cht-dialog-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 8px 10px 8px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.cht-dialog-bar h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.cht-dialog-note {
+  flex: 1;
+  min-width: 0;
+  padding: 0 6px;
+  color: var(--muted-foreground);
+  text-align: right;
+}
+
+@media (max-width: 820px) {
+  .cht {
+    display: flex;
+    flex-direction: column;
+  }
+  .cht-tabs {
+    display: flex;
+    flex: none;
+    gap: 4px;
+    padding: 8px 14px;
+    border-bottom: 1px solid var(--border);
+    background: var(--background);
+  }
+  .cht-tabs button {
+    flex: 1;
+    height: 34px;
+    border-radius: 8px;
+    color: var(--muted-foreground);
+    font-weight: 500;
+  }
+  .cht-tabs [aria-pressed="true"] {
+    background: var(--tint-soft);
+    color: var(--foreground);
+  }
+  .cht-data {
+    flex: 1;
+    border-right: 0;
+  }
+  .cht-side {
+    flex: 1;
+    padding: 12px 14px 24px;
+  }
+  .cht[data-tab="data"] .cht-side,
+  .cht[data-tab="chart"] .cht-data {
+    display: none;
+  }
+  .cht-kinds button {
+    padding: 0 9px;
+  }
+  .cht-card:has(> .cht-picture) {
+    padding: 14px 12px;
+  }
+  .cht-numbers {
+    padding: 8px 14px;
+  }
+  .cht-look-button {
+    margin-left: 0;
+  }
+  .cht-texts {
+    grid-template-columns: 1fr;
+  }
+  .cht-dialog {
+    width: 100vw;
+    max-width: none;
+    height: 100dvh;
+    border: 0;
+    border-radius: 0;
+  }
+}

@@ -8,6 +8,11 @@
 import { formatDate, t, tn } from "@scholarkit/i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon, AssistantMark } from "../icons";
+import {
+  ReferenceTab,
+  toLookAt,
+  type ReferenceTabProps,
+} from "../references/ReferenceTab";
 import { UsageLine, type UsageSource } from "../parts";
 import { countCited } from "./cited";
 import { BATCH, runCheck, type RunOptions } from "./run";
@@ -57,6 +62,8 @@ export interface CitationMark {
   cited: Cited;
   tone: "bad" | "warn" | "gray";
   selected: boolean;
+  /** Mark the citation alone, not the sentence it backs: it is about the work. */
+  alone?: boolean;
 }
 
 /** A wording the person may put in place of a sentence or a quote. */
@@ -72,6 +79,8 @@ export interface Rewording {
 export interface CitationPanelProps {
   /** Names the project on this device: its results are kept under it. */
   project: string;
+  /** The other half of the check: the works the draft refers to. */
+  references: ReferenceTabProps;
   /** The citations to check: of the open page or file, or of the whole project. */
   cited: Cited[];
   /** Where they are, after the count: "on this page", "in chapter2.tex". */
@@ -693,6 +702,7 @@ const checkedAt = (at: number) =>
 export function CitationPanel(props: CitationPanelProps) {
   const { project, cited, model, check, draft } = props;
   const [kept, setKept] = useState<KeptCheck>(() => readKept(project));
+  const [tab, setTab] = useState<"citations" | "references">("citations");
   const [fresh, setFresh] = useState(false);
   const [running, setRunning] = useState<{ done: number; total: number } | null>(null);
   const [filter, setFilter] = useState<Group>("look");
@@ -788,6 +798,7 @@ export function CitationPanel(props: CitationPanelProps) {
 
   const { onMarks, selected } = props;
   useEffect(() => {
+    if (tab === "references") return;
     onMarks?.(
       view === "results"
         ? results.flatMap(({ cited: entry, result }) => {
@@ -810,7 +821,7 @@ export function CitationPanel(props: CitationPanelProps) {
         : [],
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the marks follow these alone
-  }, [results, fine, selected, view]);
+  }, [results, fine, selected, view, tab]);
   useEffect(() => () => onMarks?.([]), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const start = (entries: Cited[], withModel: boolean) => {
@@ -861,36 +872,80 @@ export function CitationPanel(props: CitationPanelProps) {
       });
   };
 
+  const alerts = toLookAt(props.references.rows);
+  const tabs = [
+    { id: "citations", label: t("Citations"), count: cited.length },
+    { id: "references", label: t("References"), count: props.references.rows.length },
+  ] as const;
+  const again =
+    tab === "references"
+      ? check && props.references.rows.length
+        ? () => void props.references.notices.renew().catch(() => {})
+        : null
+      : view === "results" && !running
+        ? () => {
+            props.onSelect(null);
+            setFresh(true);
+          }
+        : null;
   const head = (
-    <header className="assistant-panel-head">
-      <span className="citation-head-icon">
-        <Icon name="book-open-check" />
-      </span>
-      <h2>{t("Citation check")}</h2>
-      <span className="assistant-grow" />
-      {view === "results" && !running && (
+    <>
+      <header className="assistant-panel-head">
+        <span className="citation-head-icon">
+          <Icon name="book-open-check" />
+        </span>
+        <h2>{t("Check")}</h2>
+        <span className="assistant-grow" />
+        {again && (
+          <button
+            type="button"
+            className="assistant-icon"
+            title={t("Check again")}
+            onClick={again}
+          >
+            <Icon name="refresh-cw" />
+          </button>
+        )}
         <button
           type="button"
           className="assistant-icon"
-          title={t("Check again")}
-          onClick={() => {
-            props.onSelect(null);
-            setFresh(true);
-          }}
+          title={t("Close")}
+          onClick={props.onClose}
         >
-          <Icon name="refresh-cw" />
+          <Icon name="x" />
         </button>
-      )}
-      <button
-        type="button"
-        className="assistant-icon"
-        title={t("Close")}
-        onClick={props.onClose}
-      >
-        <Icon name="x" />
-      </button>
-    </header>
+      </header>
+      <div className="check-tabs" role="tablist" aria-label={t("What to check")}>
+        {tabs.map(({ id, label, count }) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
+            onClick={() => {
+              props.onSelect(null);
+              setTab(id);
+            }}
+          >
+            {label}
+            {id === "references" && alerts ? (
+              <b data-tone="bad">{alerts}</b>
+            ) : (
+              <b>{count}</b>
+            )}
+          </button>
+        ))}
+      </div>
+    </>
   );
+
+  if (tab === "references")
+    return (
+      <aside className="assistant-panel citation-panel" aria-label={t("Check")}>
+        {head}
+        <ReferenceTab {...props.references} onMarks={onMarks} />
+      </aside>
+    );
 
   if (view === "start") {
     const paraphrases = model.state === "ready" ? counts.paraphrases : 0;
@@ -911,10 +966,7 @@ export function CitationPanel(props: CitationPanelProps) {
       ).values(),
     ];
     return (
-      <aside
-        className="assistant-panel citation-panel"
-        aria-label={t("Citation check")}
-      >
+      <aside className="assistant-panel citation-panel" aria-label={t("Check")}>
         {head}
         <div className="citation-body">
           <p className="citation-intro">
@@ -1143,7 +1195,7 @@ export function CitationPanel(props: CitationPanelProps) {
   ];
   const shown = byGroup(filter);
   return (
-    <aside className="assistant-panel citation-panel" aria-label={t("Citation check")}>
+    <aside className="assistant-panel citation-panel" aria-label={t("Check")}>
       {head}
       <div className="citation-summary">
         <div className="citation-summary-line">

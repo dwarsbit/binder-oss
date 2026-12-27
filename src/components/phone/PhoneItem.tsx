@@ -1,3 +1,4 @@
+import { NoticeBanner, type PaperNotice } from "@scholarkit/assistant";
 import { useEffect, useState } from "react";
 import { BookOpen, ChevronLeft, Ellipsis, Quote } from "lucide-react";
 import { CheckBox, Segmented, Sheet } from "@scholarkit/mobile";
@@ -35,6 +36,9 @@ export function PhoneItem({
   onOpenItem,
   fileUrl,
   kept,
+  notice,
+  onKnown,
+  onOpenPage,
 }: {
   project: Project;
   item: Item;
@@ -52,6 +56,12 @@ export function PhoneItem({
   fileUrl: (path: string) => Promise<string | null>;
   /** Whether the file is on this phone, and keeping it there for reading offline. */
   kept?: { on: boolean; kept: boolean; onKeep: (keep: boolean) => void };
+  /** The paper was retracted, or its journal warns about it. */
+  notice: PaperNotice | null;
+  /** Stops marking the paper for this notice. */
+  onKnown: (notice: PaperNotice) => void;
+  /** Opens a web page in the phone's browser. */
+  onOpenPage: (url: string) => void;
 }) {
   const [menu, setMenu] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -102,6 +112,16 @@ export function PhoneItem({
       <div className="phone-scroll binder-phone-page">
         <h1 className="binder-phone-page-title">{item.title}</h1>
         {byline && <p className="binder-phone-page-byline">{byline}</p>}
+
+        {notice && (
+          <div className="mt-4">
+            <NoticeBanner
+              notice={notice}
+              onKnown={() => onKnown(notice)}
+              onOpen={onOpenPage}
+            />
+          </div>
+        )}
 
         {!own && item.status && (
           <div className="mt-4">

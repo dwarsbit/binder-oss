@@ -160,7 +160,7 @@ export async function runCheck(options: RunOptions): Promise<void> {
         const worst =
           quotes.find((quote) => quote.found === "none") ??
           quotes.find((quote) => quote.found === "close") ??
-          quotes[0];
+          quotes[0]!;
         finish({
           id: entry.id,
           kind: "quote",

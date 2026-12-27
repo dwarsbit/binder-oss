@@ -1,0 +1,35 @@
+{
+  "name": "@scholarkit/chart",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Turns a table of data into a chart: reading tables, summary numbers, the first chart for a table, and the chart as SVG, PDF and LaTeX. No interface and no React, so any app and the server can use it.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./node": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "lint": "eslint .",
+    "typecheck": "tsc",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@scholarkit/plots": "workspace:*",
+    "fflate": "catalog:"
+  },
+  "devDependencies": {
+    "@scholarkit/eslint-config": "workspace:*",
+    "@scholarkit/tsconfig": "workspace:*",
+    "@types/node": "catalog:",
+    "eslint": "catalog:",
+    "typescript": "catalog:",
+    "vite": "^8.4.2",
+    "vitest": "catalog:"
+  }
+}

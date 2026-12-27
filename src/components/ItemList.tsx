@@ -1,3 +1,4 @@
+import { NoticePill, type PaperNotice } from "@scholarkit/assistant";
 import { Sparkles } from "lucide-react";
 import { useState } from "react";
 import { createPortal } from "react-dom";
@@ -25,6 +26,7 @@ function Row({
   showStatus,
   proposal,
   reading,
+  notice,
   onOpen,
   onMenu,
 }: {
@@ -35,6 +37,8 @@ function Row({
   proposal: boolean;
   /** The assistant is reading the item. */
   reading: boolean;
+  /** The paper was retracted, or its journal warns about it. */
+  notice: PaperNotice | null;
   onOpen: (path: string) => void;
   onMenu?: ItemMenu;
 }) {
@@ -54,6 +58,11 @@ function Row({
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="item-title line-clamp-2">{item.title}</span>
         <span className="item-meta truncate">{itemByline(item)}</span>
+        {notice && (
+          <span className="mt-1 flex">
+            <NoticePill notice={notice} />
+          </span>
+        )}
       </span>
       {(proposal || reading) && (
         <Sparkles
@@ -98,6 +107,7 @@ export function ItemList({
   onMenu,
   proposals,
   reading = null,
+  noticeOf,
   onOrder,
 }: {
   items: Item[];
@@ -112,6 +122,8 @@ export function ItemList({
   proposals?: Set<string>;
   /** The item the assistant is reading. */
   reading?: string | null;
+  /** The retraction or concern to mark an item with. */
+  noticeOf?: (item: Item) => PaperNotice | null;
   /** Puts these items, all of the list or of one group, in this order, by their paths. */
   onOrder?: (paths: string[]) => void;
 }) {
@@ -130,6 +142,7 @@ export function ItemList({
           showStatus={withStatus}
           proposal={proposals?.has(item.path) ?? false}
           reading={item.path === reading}
+          notice={noticeOf?.(item) ?? null}
           onOpen={onOpen}
           onMenu={onMenu}
         />
@@ -164,7 +177,7 @@ export function ItemList({
 }
 
 /** What a card on the board says. */
-function CardText({ item }: { item: Item }) {
+function CardText({ item, notice }: { item: Item; notice: PaperNotice | null }) {
   return (
     <>
       <span className="item-title">{item.title}</span>
@@ -173,6 +186,11 @@ function CardText({ item }: { item: Item }) {
           .filter(Boolean)
           .join(" · ")}
       </span>
+      {notice && (
+        <span className="flex">
+          <NoticePill notice={notice} />
+        </span>
+      )}
       {item.tags.length > 0 && (
         <span className="flex flex-wrap gap-1">
           {item.tags.map((tag) => (
@@ -226,6 +244,7 @@ export function Board({
   onStatus,
   onMenu,
   arrange = (list) => list,
+  noticeOf,
 }: {
   items: Item[];
   onOpen: (path: string) => void;
@@ -233,6 +252,8 @@ export function Board({
   onMenu?: ItemMenu;
   /** Puts items in the order the board shows them, for a card on its way to another column. */
   arrange?: (items: Item[]) => Item[];
+  /** The retraction or concern to mark an item with. */
+  noticeOf?: (item: Item) => PaperNotice | null;
 }) {
   const [lifted, setLifted] = useState<LiftedCard | null>(null);
 
@@ -302,7 +323,7 @@ export function Board({
                   onClick={() => onOpen(item.path)}
                   onContextMenu={onMenu ? (event) => onMenu(event, item) : undefined}
                 >
-                  <CardText item={item} />
+                  <CardText item={item} notice={noticeOf?.(item) ?? null} />
                 </button>
               ),
             )}
@@ -317,7 +338,7 @@ export function Board({
             className="board-card board-card-lifted"
             style={{ left: lifted.left, top: lifted.top, width: lifted.width }}
           >
-            <CardText item={dragged} />
+            <CardText item={dragged} notice={noticeOf?.(dragged) ?? null} />
           </div>,
           document.body,
         )}

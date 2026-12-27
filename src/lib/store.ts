@@ -5,9 +5,11 @@ import type { Project } from "@scholarkit/editor/lib/paths";
 import type { Folder } from "@scholarkit/editor/lib/link-sync";
 import type { AssetRef, PageChange } from "@scholarkit/editor/lib/project-doc";
 import type { SendTurn } from "@scholarkit/assistant";
-import type { Usage } from "@scholarkit/editor/lib/account";
+import type { PaperNotices, Usage } from "@scholarkit/editor/lib/account";
 import type {
   LookedUpPlace,
+  ReferencesRequest,
+  ReferencesResponse,
   RelatedQuery,
   RelatedResponse,
   SourceDetails,
@@ -98,6 +100,15 @@ export interface BinderStore {
   related?(query: RelatedQuery): Promise<RelatedResponse>;
   /** Suggestions for the whole binder, from its papers' IDs: Pro. Only with a Scholarkit account. */
   suggestions?(request: SuggestionsRequest): Promise<SuggestionsResponse>;
+  /** What this device keeps its own notes about the binder under: its folder, or its ID. */
+  deviceKey?: string;
+  /**
+   * Retractions and expressions of concern of the papers whose hash starts like one of these:
+   * the reference check. Only with a Scholarkit account.
+   */
+  paperNotices?(prefixes: string[]): Promise<PaperNotices>;
+  /** Missing DOIs and published versions, a few works at a time. */
+  findReferences?(question: ReferencesRequest): Promise<ReferencesResponse>;
   /**
    * Find a source: old books, newspapers, letters and pictures from open collections, as the
    * Scholarkit server finds them. Only with a Scholarkit account, on every plan.

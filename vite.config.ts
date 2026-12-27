@@ -1,3 +1,4 @@
+import { chartShown } from "@scholarkit/chart-editor/shown";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
@@ -25,7 +26,7 @@ const sourceMaps = sentryToken
   : [];
 
 // https://vite.dev/config/
-export default defineConfig(({ mode }) => ({
+export default defineConfig(({ mode, command }) => ({
   // The web build is served at the root of its own host (binder.scholarkit.app and the like).
   base: "/",
   build: {
@@ -39,7 +40,11 @@ export default defineConfig(({ mode }) => ({
     ...sourceMaps,
     ...(mode === "web" ? [buildVersion()] : []),
   ],
-  define: { __APP_VERSION__: JSON.stringify(version) },
+  define: {
+    __APP_VERSION__: JSON.stringify(version),
+    // Chart: in a build once its package says so, always while developing.
+    __CHART__: JSON.stringify(command === "serve" || chartShown),
+  },
   resolve: {
     alias: [
       { find: "@", replacement: fileURLToPath(new URL("./src", import.meta.url)) },

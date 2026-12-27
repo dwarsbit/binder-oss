@@ -15,8 +15,8 @@ function itemsOf(inner: string): { key: string; locator: string }[] | null {
   const items: { key: string; locator: string }[] = [];
   for (const part of inner.split(";")) {
     const item = /^\s*@([^\s,;]+)\s*(?:,\s*(.*?))?\s*$/u.exec(part);
-    if (!item || !KEY.test(item[1]) || /[.:#$%&+?<>~/-]$/.test(item[1])) return null;
-    items.push({ key: item[1], locator: item[2] ?? "" });
+    if (!item || !KEY.test(item[1]!) || /[.:#$%&+?<>~/-]$/.test(item[1]!)) return null;
+    items.push({ key: item[1]!, locator: item[2] ?? "" });
   }
   return items;
 }
@@ -118,7 +118,7 @@ export function citationsInMarkdown(source: string): FoundCitation[] {
       for (const claim of claimsOf(piece)) {
         if (at >= here.length) break;
         found.push({
-          ...here[at++],
+          ...here[at++]!,
           sentence: claim.text,
           before: claim.before || before,
           quotes: quotesIn(claim.text),

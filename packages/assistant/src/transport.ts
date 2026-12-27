@@ -29,6 +29,8 @@ export class AssistantError extends Error {
     readonly code: AssistantErrorCode,
     message: string,
     readonly retryAfterSeconds: number | null = null,
+    /** The app has no other model to go on with. */
+    readonly onlyOurs = false,
   ) {
     super(message);
     this.name = "AssistantError";
@@ -92,7 +94,10 @@ export function errorFromServer(
   );
 }
 
-async function errorOf(res: Response): Promise<AssistantError> {
+/** Figure has no settings for a key of your own or a local model. */
+const onlyOurs = (app: AssistantApp) => app === "figure";
+
+async function errorOf(res: Response, app: AssistantApp): Promise<AssistantError> {
   let code = "";
   let message = "";
   try {
@@ -116,6 +121,7 @@ async function errorOf(res: Response): Promise<AssistantError> {
     mapped,
     message || `HTTP ${res.status}`,
     Number.isFinite(retry) && retry > 0 ? retry : null,
+    onlyOurs(app),
   );
 }
 
@@ -144,7 +150,7 @@ async function request(
 /** Whether this account may use our model, and how much of the month it used. */
 export async function loadAccess(options: ServerOptions): Promise<AssistantAccess> {
   const res = await request(options, "/api/assistant/access", { method: "GET" });
-  if (!res.ok) throw await errorOf(res);
+  if (!res.ok) throw await errorOf(res, options.app);
   return (await res.json()) as AssistantAccess;
 }
 
@@ -204,7 +210,7 @@ export function serverTurn(options: ServerOptions): SendTurn {
       }),
       signal,
     });
-    if (!res.ok || !res.body) throw await errorOf(res);
+    if (!res.ok || !res.body) throw await errorOf(res, options.app);
     let reply: AssistantReply | null = null;
     let failure: AssistantError | null = null;
     await readEvents(res.body, (event) => {
@@ -238,6 +244,10 @@ export function errorMessage(error: unknown): string {
         "The assistant on our model comes with Plus. Use your own key or a local model on Free.",
       );
     case "used_up":
+      if (error.onlyOurs)
+        return t(
+          "You've used this month's AI credits. You get new ones on the 1st, or buy extra credits to keep going.",
+        );
       return t(
         "You've used this month's AI credits. You get new ones on the 1st, or buy extra credits to keep going. Or use your own AI provider in the settings.",
       );

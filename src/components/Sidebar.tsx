@@ -1,6 +1,7 @@
 import {
   ArrowDownAZ,
   ArrowDownWideNarrow,
+  BookCheck,
   CalendarRange,
   FolderOpen,
   Inbox,
@@ -77,6 +78,11 @@ export interface SidebarProps {
    * `locked` where it shows a Pro badge.
    */
   suggestions?: "pro" | "locked";
+  /**
+   * The check of the binder's references, where there are works to check: how many of them
+   * were retracted or have an expression of concern.
+   */
+  references?: { alerts: number };
   onSettings: () => void;
   /** Gives the binder another name, where the app can. Rejects with why not. */
   onRenameBinder?: (name: string) => Promise<void>;
@@ -199,6 +205,7 @@ function NavRow({
   icon,
   label,
   count,
+  alert,
   hint,
   badge,
   active = false,
@@ -208,6 +215,8 @@ function NavRow({
   icon: React.ReactNode;
   label: string;
   count?: number;
+  /** A number to look into, in red. */
+  alert?: number;
   hint?: string;
   /** A plan the row comes with, such as Pro. */
   badge?: string;
@@ -230,6 +239,11 @@ function NavRow({
       {count !== undefined && count > 0 && (
         <span className="text-2xs font-normal text-muted-foreground tabular-nums">
           {count}
+        </span>
+      )}
+      {alert !== undefined && alert > 0 && (
+        <span className="rounded-full bg-destructive/10 px-1.5 text-2xs font-semibold text-destructive tabular-nums">
+          {alert}
         </span>
       )}
       {hint && (
@@ -611,6 +625,15 @@ export function Sidebar(props: SidebarProps) {
             active={active === "concepts" || active.startsWith("concept:")}
             onClick={() => props.onView({ kind: "concepts" })}
           />
+          {props.references && (
+            <NavRow
+              icon={<BookCheck className={ICON} aria-hidden />}
+              label={t("Reference check")}
+              alert={props.references.alerts}
+              active={active === "references"}
+              onClick={() => props.onView({ kind: "references" })}
+            />
+          )}
           <NavRow
             icon={<Search className={ICON} aria-hidden />}
             label={t("Search")}

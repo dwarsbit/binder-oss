@@ -1,7 +1,18 @@
-import type { TeamAi } from "@scholarkit/assistant";
+import {
+  NoticeBanner,
+  NoticeLink,
+  noticeSentence,
+  referenceRows,
+  type TeamAi,
+  useNotices,
+  useVersions,
+} from "@scholarkit/assistant";
+import { ReferencesPage } from "./components/ReferencesPage";
+import { changesFor, checkedWorks } from "./lib/reference-check";
 import {
   BookOpenCheck,
   Eye,
+  ChartColumn,
   LayoutGrid,
   List,
   ListFilter,
@@ -14,6 +25,7 @@ import {
 } from "lucide-react";
 import { EmptyState } from "@scholarkit/editor/components/EmptyState";
 import {
+  Suspense,
   useCallback,
   useEffect,
   useMemo,
@@ -31,6 +43,7 @@ import {
 import { AssistantPanel } from "@/components/AssistantPanel";
 import { ExportDialog } from "@/components/ExportDialog";
 import { Board, ItemList } from "@/components/ItemList";
+import { ShowAs } from "@/components/ShowAs";
 import { SortItems } from "@/components/SortItems";
 import { ItemView } from "@/components/ItemView";
 import { MoveDialog, type ItemMover, type MoveTarget } from "@/components/MoveDialog";
@@ -143,6 +156,7 @@ import {
   linkablePages,
   linkIndex,
   retargetLinks,
+  retitledLinks,
 } from "@scholarkit/editor/lib/links";
 import { readPage, writePage } from "@scholarkit/editor/lib/page-file";
 import {
@@ -189,6 +203,7 @@ import {
   BINDER_FILE,
   extensionOf,
   FORMAT,
+  fileNameFor,
   freeItemPath,
   isCompanionPath,
   ownFilePath,
@@ -242,11 +257,14 @@ import {
 } from "@/lib/items";
 import { isOpenRights, itemOfSource, rightsOf, sourceIdOf } from "@/lib/sources";
 import { madeIn } from "@scholarkit/account-menu/work";
+import type { ChartFiles } from "@scholarkit/chart-editor/host";
+import { hasChart, ListChart, useChartHere } from "@/lib/chart";
 import type { SourceDetails } from "@scholarkit/contracts";
 import { sameDoi } from "@/lib/doi";
 import { pdfDois } from "@/lib/pdf";
 import {
   loadLayout,
+  loadListLayout,
   loadRecognizeInBackground,
   loadRecognizeOnServer,
   loadSearchByMeaning,
@@ -256,6 +274,7 @@ import {
   loadTextLanguages,
   loadView,
   saveLayout,
+  saveListLayout,
   saveRecognizeInBackground,
   saveTextLanguages,
   saveSidebarWidth,
@@ -582,7 +601,8 @@ function freeFilePath(project: Project, dir: string, name: string): string {
       p.toLowerCase(),
     ),
   );
-  const dot = name.lastIndexOf(".");
+  // A chart keeps both its endings: "photo 2.chart.svg".
+  const dot = /\.chart\.svg$/i.exec(name)?.index ?? name.lastIndexOf(".");
   const stem = dot > 0 ? name.slice(0, dot) : name;
   const extension = dot > 0 ? name.slice(dot) : "";
   for (let n = 1; ; n++) {
@@ -699,6 +719,7 @@ export default function App({
   // Counts the times an item was opened: each one starts a fresh editor.
   const [opened, setOpened] = useState(0);
   const [layout, setLayout] = useState(loadLayout);
+  const [listLayout, setListLayout] = useState(loadListLayout);
   const [filesVersion, setFilesVersion] = useState(0);
   const [problem, setProblem] = useState<string | null>(null);
   const [navOpen, setNavOpen] = useState(false);
@@ -880,6 +901,10 @@ export default function App({
   );
 
   const items = useMemo(() => (project ? sortItems(itemsOf(project)) : []), [project]);
+  // The reference check: which of the binder's works were retracted.
+  const works = useMemo(() => checkedWorks(items), [items]);
+  const notices = useNotices(store.deviceKey ?? "", works, store.paperNotices);
+  const versions = useVersions(store.deviceKey ?? "", works, store.findReferences);
   useGrowthGoal(
     project ? items.length : null,
     ACTIVATION_ITEMS,
@@ -1001,6 +1026,9 @@ export default function App({
     [selected, source],
   );
   const board = view.kind === "reading" && layout === "board";
+  const charted = hasChart && list !== null && listLayout === "chart";
+  /** An item takes the place of what is shown, and doesn't open next to it. */
+  const alone = board || charted;
 
   // A list or topic that is gone, deleted or renamed elsewhere, makes way for the inbox.
   useEffect(() => {
@@ -1031,7 +1059,7 @@ export default function App({
   }, [selected]);
 
   // A wide window shows the first item of a list next to it.
-  if (project && !missing && !board && !selected && shown.length && wide()) {
+  if (project && !missing && !alone && !selected && shown.length && wide()) {
     setSelected(shown[0].path);
     setOpened((n) => n + 1);
   }
@@ -1054,8 +1082,10 @@ export default function App({
     before: Record<string, string>,
     from: string,
     to: string,
-  ): Project => {
-    const writes = retargetLinks(before, current.pages, from, to);
+  ): Project => writeLinks(current, retargetLinks(before, current.pages, from, to));
+
+  /** Writes the pages whose links changed. */
+  const writeLinks = (current: Project, writes: Array<[string, string]>): Project => {
     if (!writes.length) return current;
     const next = {
       ...current,
@@ -1070,16 +1100,8 @@ export default function App({
   const retitleLinks = (current: Project, path: string): Project => {
     const known = linked.current;
     if (!known || !(path in current.pages)) return current;
-    const title = readPage(current.pages[path]).title.trim();
-    linked.current = { path, title };
-    if (!known.title || (known.path === path && known.title === title)) return current;
-    const before = { ...current.pages };
-    delete before[path];
-    before[known.path] = writePage({
-      ...readPage(current.pages[path]),
-      title: known.title,
-    });
-    return relink(current, before, known.path, path);
+    linked.current = { path, title: readPage(current.pages[path]).title.trim() };
+    return writeLinks(current, retitledLinks(current.pages, known, path));
   };
 
   /**
@@ -1281,7 +1303,7 @@ export default function App({
       path === selected &&
       inView(before, view, lists) &&
       !inView(after, view, lists) &&
-      !board
+      !alone
     ) {
       const at = shown.findIndex((entry) => entry.path === path);
       const following = shown[at + 1] ?? shown[at - 1] ?? null;
@@ -3181,7 +3203,7 @@ export default function App({
     commit(next);
     if (selected === entry.path) {
       const at = shown.findIndex((other) => other.path === entry.path);
-      const following = board ? null : (shown[at + 1] ?? shown[at - 1] ?? null);
+      const following = alone ? null : (shown[at + 1] ?? shown[at - 1] ?? null);
       setSelected(following?.path ?? null);
       setOpened((n) => n + 1);
     }
@@ -3925,6 +3947,34 @@ export default function App({
     isTranscriptPath(file)
       ? Boolean(project && file in project.pages)
       : isReadable(file) && fileSet.has(file);
+  // Charts: pictures in the attachments folder that hold their tables.
+  const saveChart = async (path: string | null, { svg, file }: ChartFiles) => {
+    const picture = new File([svg], `${fileNameFor(file) || t("Chart")}.chart.svg`, {
+      type: "image/svg+xml",
+    });
+    if (path) {
+      await store.writeFile(path, picture);
+      setFilesVersion((n) => n + 1);
+      return path;
+    }
+    const [made] = await addAttachments([picture]);
+    if (!made) throw new Error(t("The chart couldn’t be saved. Try again."));
+    return made;
+  };
+  const chart = useChartHere({
+    read: async (path) => {
+      const bytes = await store.readBytes(path);
+      if (!bytes) throw new Error(t("The chart couldn’t be read. Try again."));
+      return new Uint8Array(bytes);
+    },
+    save: saveChart,
+    onProblem: setProblem,
+  });
+  const [makeChart, editChart, chartChanged] = [
+    chart?.make,
+    chart?.edit,
+    chart?.changed,
+  ];
   // Whether an assistant is set up to draft and check argument maps.
   const canAssist = !readOnly && modelFor(assistant) !== null;
   const docked = assistant.layout === "docked";
@@ -3949,6 +3999,19 @@ export default function App({
       addFiles: (added) => latest.current.addAttachments(added),
       canAddFiles: true,
       openWork: onOpenWork,
+      charts:
+        makeChart && editChart && chartChanged && !readOnly
+          ? {
+              create: async (start) => {
+                const made = await makeChart(start);
+                return made && { path: made.path, name: made.files.name };
+              },
+              edit: (path) => void editChart(path),
+              // A binder doesn't say who else is in it.
+              editing: () => null,
+              changed: chartChanged,
+            }
+          : undefined,
       writing,
       // Argument maps in notes: a passage link opens the source there; Check asks the assistant.
       arguments: {
@@ -3973,6 +4036,10 @@ export default function App({
       docked,
       writing,
       onOpenWork,
+      makeChart,
+      editChart,
+      chartChanged,
+      readOnly,
     ],
   );
   // The notes next to a source: a claim's source is picked in the text, and opens there.
@@ -4447,17 +4514,25 @@ export default function App({
     item?.kind === "interview" && project
       ? readTranscript(project.pages[transcriptPathOf(item.path)]).rapport
       : undefined;
+  const itemNotice = item && notices.marked(item);
   const itemView = item && source !== null && (
     <div className="contents" onClickCapture={(event) => followPlace(event, item.path)}>
       <ItemView
         item={item}
         title={readPage(source).title}
         opened={opened}
-        position={board ? null : position}
+        position={alone ? null : position}
         onPrevious={step(-1)}
         onNext={step(1)}
         onBack={() => open(null)}
-        backLabel={board ? t("Back to the board") : t("Back to {title}", { title })}
+        alone={charted}
+        backLabel={
+          board
+            ? t("Back to the board")
+            : charted
+              ? t("Back to the chart")
+              : t("Back to {title}", { title })
+        }
         onTitle={(next) => {
           const latestSource = fresh.current?.pages[item.path];
           if (latestSource === undefined) return;
@@ -4537,6 +4612,17 @@ export default function App({
             ? () => setFileChange({ item, replaceWith: null })
             : undefined
         }
+        notice={
+          itemNotice && (
+            <div className="mb-3.5">
+              <NoticeBanner
+                notice={itemNotice}
+                onKnown={() => notices.setKnown(itemNotice, true)}
+                onOpen={openExternal}
+              />
+            </div>
+          )
+        }
         onDelete={() => setDeleting(item)}
         onMove={mover && !readOnly ? () => setMoving({ item }) : undefined}
         moveBar={
@@ -4608,6 +4694,7 @@ export default function App({
     />
   );
 
+  const readingNotice = readingItem && notices.marked(readingItem);
   const reader = readingItem && readingItem.file && reading && (
     <Reader
       key={readingItem.file}
@@ -4669,25 +4756,40 @@ export default function App({
       }}
       target={reading.target}
       notice={
-        checkedFrom && reading.target.passage ? (
-          <div className="reader-notice" role="status">
-            <BookOpenCheck className="size-4 flex-none" />
-            <span className="min-w-0 flex-1">
-              {t(
-                "From the citation check in {app}. The marked passage is the one the check went by. Read around it before you change your text.",
-                { app: checkedFrom },
-              )}
-            </span>
-            <button
-              type="button"
-              className="grid size-6 flex-none place-items-center rounded-md hover:bg-muted hover:text-foreground"
-              aria-label={t("Close")}
-              onClick={() => setCheckedFrom(null)}
+        <>
+          {readingNotice && (
+            <div
+              className="reader-notice"
+              data-tone={readingNotice.kind === "retracted" ? "bad" : "warn"}
+              role="status"
             >
-              <X className="size-3.5" />
-            </button>
-          </div>
-        ) : null
+              <CircleAlert className="size-4 flex-none" aria-hidden />
+              <span className="min-w-0 flex-1">{noticeSentence(readingNotice)}</span>
+              {readingNotice.notice && (
+                <NoticeLink notice={readingNotice} onOpen={openExternal} />
+              )}
+            </div>
+          )}
+          {checkedFrom && reading.target.passage && (
+            <div className="reader-notice" role="status">
+              <BookOpenCheck className="size-4 flex-none" />
+              <span className="min-w-0 flex-1">
+                {t(
+                  "From the citation check in {app}. The marked passage is the one the check went by. Read around it before you change your text.",
+                  { app: checkedFrom },
+                )}
+              </span>
+              <button
+                type="button"
+                className="grid size-6 flex-none place-items-center rounded-md hover:bg-muted hover:text-foreground"
+                aria-label={t("Close")}
+                onClick={() => setCheckedFrom(null)}
+              >
+                <X className="size-3.5" />
+              </button>
+            </div>
+          )}
+        </>
       }
       actions={askButton}
       readOnly={Boolean(readOnly)}
@@ -4848,6 +4950,31 @@ export default function App({
         </>
       }
       readOnly={Boolean(readOnly)}
+    />
+  );
+  const referencesPage = view.kind === "references" && store.paperNotices && (
+    <ReferencesPage
+      rows={referenceRows(works, notices, versions)}
+      notices={notices}
+      versions={versions}
+      onUse={
+        readOnly
+          ? undefined
+          : (uses) =>
+              uses.forEach(({ work, proposal }) =>
+                changeItem(work.id, changesFor(proposal)),
+              )
+      }
+      onOpenItem={showItem}
+      onOpenLink={openExternal}
+      start={menuButton}
+      end={
+        <>
+          {share}
+          {askButton}
+          {account}
+        </>
+      }
     />
   );
   const overview = view.kind === "topics" && (
@@ -5335,6 +5462,11 @@ export default function App({
         suggestions={
           store.suggestions ? (suggestionsLocked ? "locked" : "pro") : undefined
         }
+        references={
+          store.paperNotices && works.length > 0
+            ? { alerts: works.filter((work) => notices.marked(work)).length }
+            : undefined
+        }
         onSettings={() => {
           setNavOpen(false);
           setSettings("general");
@@ -5396,6 +5528,7 @@ export default function App({
           topicPage ||
           overview ||
           suggestionsPage ||
+          referencesPage ||
           timelinePage ||
           conceptsPage ||
           conceptPage ||
@@ -5440,38 +5573,32 @@ export default function App({
                 )}
                 {view.kind === "reading" && !readOnly && sortItemsButton}
                 {view.kind === "reading" && (
-                  <div
-                    role="group"
-                    aria-label={t("Show as")}
-                    className="inline-flex flex-none gap-0.5 rounded-[7px] bg-muted p-0.5"
-                  >
-                    {(
-                      [
-                        { id: "list", label: t("List"), icon: List },
-                        { id: "board", label: t("Board"), icon: LayoutGrid },
-                      ] as const
-                    ).map((entry) => (
-                      <button
-                        key={entry.id}
-                        type="button"
-                        aria-pressed={layout === entry.id}
-                        onClick={() => {
-                          setLayout(entry.id);
-                          saveLayout(entry.id);
-                          if (entry.id === "board") open(null);
-                        }}
-                        className={cn(
-                          "inline-flex h-6 items-center gap-1.5 rounded-[5px] px-2.5 text-xs font-medium",
-                          layout === entry.id
-                            ? "bg-card text-foreground shadow-[0_1px_2px_oklch(0_0_0/8%),0_0_0_1px_var(--border)]"
-                            : "text-muted-foreground hover:text-foreground",
-                        )}
-                      >
-                        <entry.icon className="size-3.5" aria-hidden />
-                        {entry.label}
-                      </button>
-                    ))}
-                  </div>
+                  <ShowAs
+                    value={layout}
+                    options={[
+                      { id: "list", label: t("List"), icon: List },
+                      { id: "board", label: t("Board"), icon: LayoutGrid },
+                    ]}
+                    onChange={(next) => {
+                      setLayout(next);
+                      saveLayout(next);
+                      if (next === "board") open(null);
+                    }}
+                  />
+                )}
+                {hasChart && list && (
+                  <ShowAs
+                    value={listLayout}
+                    options={[
+                      { id: "list", label: t("List"), icon: List },
+                      { id: "chart", label: t("Chart"), icon: ChartColumn },
+                    ]}
+                    onChange={(next) => {
+                      setListLayout(next);
+                      saveListLayout(next);
+                      if (next === "chart") open(null);
+                    }}
+                  />
                 )}
                 {share}
                 {askButton}
@@ -5536,6 +5663,7 @@ export default function App({
                         onMenu={itemMenu}
                         onStatus={readOnly ? undefined : setStatus}
                         arrange={(list) => orderedIn(view, sortItems(list), orders)}
+                        noticeOf={notices.marked}
                       />
                     ) : (
                       emptyView
@@ -5544,6 +5672,24 @@ export default function App({
                 )
               ) : shown.length === 0 && !itemView ? (
                 emptyView
+              ) : charted ? (
+                itemView || (
+                  <Suspense fallback={null}>
+                    <ListChart
+                      key={list.name}
+                      name={list.name}
+                      items={shown}
+                      onOpen={open}
+                      onMenu={itemMenu}
+                      onSave={
+                        readOnly
+                          ? undefined
+                          : (files) => saveChart(null, files).then(() => {})
+                      }
+                      onOpenPage={onOpenPage}
+                    />
+                  </Suspense>
+                )
               ) : (
                 <div className={cn("split", item && "has-item")}>
                   <div className="list-pane" aria-label={title}>
@@ -5557,6 +5703,7 @@ export default function App({
                       onMenu={itemMenu}
                       proposals={proposals}
                       reading={runs.state.running?.path ?? null}
+                      noticeOf={notices.marked}
                       onOrder={
                         !readOnly && (list || view.kind === "reading")
                           ? orderItems
@@ -5673,6 +5820,7 @@ export default function App({
           onClose={() => setAdding(null)}
         />
       )}
+      {chart?.dialog}
       {exporting && (
         <ExportDialog
           binderName={project.name}
@@ -5820,7 +5968,7 @@ export default function App({
             if (reading?.path === path) setReading(null);
             if (selected === path) {
               const at = shown.findIndex((other) => other.path === path);
-              const following = board ? null : (shown[at + 1] ?? shown[at - 1] ?? null);
+              const following = alone ? null : (shown[at + 1] ?? shown[at - 1] ?? null);
               setSelected(following?.path ?? null);
               setOpened((n) => n + 1);
             }

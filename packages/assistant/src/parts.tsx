@@ -282,6 +282,25 @@ export function AssistantPlans({
   );
 }
 
+/**
+ * Why Free can't ask on our model, in few words, with the way to the plans: for a bar with no room
+ * for more. `ownKey`: the app also takes a key of one's own.
+ */
+export function usePlusNeeded(ownKey = false): {
+  words: string;
+  action?: { label: string; onClick: () => void };
+} {
+  const upgrade = useUpgrade();
+  return {
+    words: ownKey
+      ? t("Comes with Plus, or use your own key in Settings")
+      : t("Comes with Plus and Pro"),
+    ...(upgrade && {
+      action: { label: t("See plans"), onClick: () => upgrade(assistantOffer()) },
+    }),
+  };
+}
+
 /** Buy extra AI credits once this month's are used: opens the account page. */
 export function BuyCredits() {
   const buy = useBuyCredits();

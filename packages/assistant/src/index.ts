@@ -62,6 +62,7 @@ export {
   StepList,
   Suggestions,
   UsageLine,
+  usePlusNeeded,
   type UsageSource,
 } from "./parts";
 export { shortcutLabel, useAskShortcut, useConversation } from "./react";
@@ -158,3 +159,40 @@ export {
   type Passage as CitationPassage,
   type Verdict,
 } from "./citations/types";
+export {
+  NoticeBanner,
+  formatNoticeDay,
+  NoticeLink,
+  NoticePill,
+  noticeLabel,
+  noticeSentence,
+  reasonsSentence,
+} from "./references/NoticeParts";
+export {
+  ReferenceCheck,
+  referenceRows,
+  type ReferenceCheckProps,
+  type ReferenceGroup,
+  type ReferenceRow,
+} from "./references/ReferenceCheck";
+export {
+  findNotices,
+  knownKey,
+  noticeKeys,
+  noticeOf,
+  plainDoi,
+} from "./references/notices";
+export { toLookAt, type ReferenceTabProps } from "./references/ReferenceTab";
+export { isPreprint, lacks, type Proposal } from "./references/versions";
+export { useVersions, type Versions } from "./references/use-versions";
+export { useNotices, type Notices, type WorkNotice } from "./references/use-notices";
+export type {
+  AskNotices,
+  AskReferences,
+  CheckedWork,
+  FoundVersion,
+  NoticesAnswer,
+  PaperNotice,
+  ReferencesAnswer,
+  ReferencesQuestion,
+} from "./references/types";

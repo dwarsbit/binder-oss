@@ -1,4 +1,5 @@
 import type { TagSort } from "./binder";
+import { ASPECTS, FIRST_VIEW, type Aspect, type ListView } from "./list-view";
 
 /** Small things this window remembers; the app works without them. */
 function remember(key: string, value: string): void {
@@ -39,6 +40,28 @@ export const loadLayout = (): "list" | "board" =>
   recall("binder.layout") === "list" ? "list" : "board";
 export const saveLayout = (layout: "list" | "board") =>
   remember("binder.layout", layout);
+
+/** How a saved list shows: as a list or as a chart. */
+export const loadListLayout = (): "list" | "chart" =>
+  recall("binder.list-layout") === "chart" ? "chart" : "list";
+export const saveListLayout = (layout: "list" | "chart") =>
+  remember("binder.list-layout", layout);
+
+/** What the chart of a list shows. */
+export function loadListView(): ListView {
+  try {
+    const kept = JSON.parse(recall("binder.list-chart") ?? "null") as Partial<ListView>;
+    const known = (aspect: unknown): aspect is Aspect =>
+      ASPECTS.includes(aspect as Aspect);
+    if (known(kept?.across) && (kept.color === null || known(kept.color)))
+      return { across: kept.across, color: kept.color, shares: kept.shares === true };
+  } catch {
+    // Not ours, or cut short.
+  }
+  return FIRST_VIEW;
+}
+export const saveListView = (view: ListView) =>
+  remember("binder.list-chart", JSON.stringify(view));
 
 const SIDEBAR_WIDTH = 248;
 export function loadSidebarWidth(): number {

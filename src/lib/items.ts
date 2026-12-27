@@ -12,8 +12,8 @@ import { t } from "@scholarkit/i18n";
 
 /**
  * What the main pane shows: the inbox, the reading list, the notes, a
- * saved list, the items with a tag, a topic's page, all topics side by side, or the
- * papers suggested for the binder.
+ * saved list, the items with a tag, a topic's page, all topics side by side, the papers
+ * suggested for the binder, or the check of its references.
  */
 export type View =
   | { kind: "inbox" }
@@ -24,6 +24,7 @@ export type View =
   | { kind: "topic"; name: string }
   | { kind: "topics" }
   | { kind: "suggestions" }
+  | { kind: "references" }
   | { kind: "timeline" }
   | { kind: "people" }
   | { kind: "places" }
@@ -57,7 +58,7 @@ export function viewOfKey(key: string | null): View {
     return { kind: key };
   if (key?.startsWith("concept:")) return { kind: "concept", name: key.slice(8) };
   if (key === "timeline" || key === "people" || key === "places") return { kind: key };
-  if (key === "concepts") return { kind: key };
+  if (key === "concepts" || key === "references") return { kind: key };
   return { kind: "inbox" };
 }
 
@@ -78,9 +79,11 @@ export const viewTitle = (view: View) =>
               ? t("Timeline")
               : view.kind === "concepts"
                 ? t("Concepts")
-                : view.kind === "tag"
-                  ? view.tag
-                  : view.name;
+                : view.kind === "references"
+                  ? t("Reference check")
+                  : view.kind === "tag"
+                    ? view.tag
+                    : view.name;
 
 /** Whether an item shows in a view. A saved list's filters come from `lists`. */
 export function inView(item: Item, view: View, lists: SavedList[] = []): boolean {
@@ -104,6 +107,7 @@ export function inView(item: Item, view: View, lists: SavedList[] = []): boolean
     case "topic":
     case "topics":
     case "suggestions":
+    case "references":
     case "timeline":
     case "people":
     case "places":

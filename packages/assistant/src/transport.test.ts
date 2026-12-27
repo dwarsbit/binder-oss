@@ -164,6 +164,19 @@ describe("serverTurn", () => {
   });
 });
 
+describe("a used-up month", () => {
+  it("offers another model only where the app has one", async () => {
+    const said = (app: "cursive" | "figure") =>
+      serverTurn({
+        app,
+        fetch: async () =>
+          Response.json({ error: "assistant_used_up", message: "x" }, { status: 429 }),
+      })([], [], () => {}).catch(errorMessage);
+    expect(await said("cursive")).toContain("your own AI provider");
+    expect(await said("figure")).toMatch(/buy extra credits to keep going\.$/);
+  });
+});
+
 describe("loadAccess", () => {
   it("reads the provider and the share used", async () => {
     const access = await loadAccess({

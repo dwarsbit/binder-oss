@@ -22,14 +22,14 @@ export function blocksOf(markdown: string): Block[] {
     para = [];
   };
   for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
+    const line = lines[i]!;
     const fence = /^\s*```\s*([\w+-]*)\s*$/.exec(line);
     if (fence) {
       endPara();
       const code: string[] = [];
-      for (i++; i < lines.length && !/^\s*```\s*$/.test(lines[i]); i++)
-        code.push(lines[i]);
-      blocks.push({ kind: "code", lang: fence[1], text: code.join("\n") });
+      for (i++; i < lines.length && !/^\s*```\s*$/.test(lines[i]!); i++)
+        code.push(lines[i]!);
+      blocks.push({ kind: "code", lang: fence[1]!, text: code.join("\n") });
       continue;
     }
     const item = /^\s*(?:([-*+])|(\d+)[.)])\s+(.*)$/.exec(line);
@@ -37,8 +37,8 @@ export function blocksOf(markdown: string): Block[] {
       endPara();
       const kind = item[1] ? "ul" : "ol";
       const last = blocks[blocks.length - 1];
-      if (last && last.kind === kind) last.items.push(item[3]);
-      else blocks.push({ kind, items: [item[3]] });
+      if (last && last.kind === kind) last.items.push(item[3]!);
+      else blocks.push({ kind, items: [item[3]!] });
       continue;
     }
     if (line.trim() === "") {

@@ -33,7 +33,7 @@ export function sentencesOf(plain: string): string[] {
   const sentences: string[] = [];
   for (const piece of pieces) {
     const last = sentences.length - 1;
-    if (last >= 0 && SHORT.test(sentences[last].replaceAll(CITED, "").trimEnd()))
+    if (last >= 0 && SHORT.test(sentences[last]!.replaceAll(CITED, "").trimEnd()))
       sentences[last] += ` ${piece}`;
     else sentences.push(piece);
   }
@@ -62,9 +62,9 @@ export function claimsOf(sentence: string): { text: string; before: string }[] {
   const whole = withoutCited(sentence);
   const own = parts.slice(0, count).map((part) => withoutCited(part));
   // Words after the last citation belong to it, when there is more than a closing mark.
-  const tail = withoutCited(parts[count]);
+  const tail = withoutCited(parts[count]!);
   const wordy = (text: string) => /[\p{L}\p{N}]{2}/u.test(text);
-  if (own.filter(wordy).length <= 1 && !(wordy(tail) && wordy(own[count - 1])))
+  if (own.filter(wordy).length <= 1 && !(wordy(tail) && wordy(own[count - 1]!)))
     return own.map(() => ({ text: whole, before: "" }));
   const claims: { text: string; before: string }[] = [];
   let said = "";
@@ -139,8 +139,8 @@ export function pageOf(locator: string): { page: number; pageTo?: number } | nul
   if (!match[2]) return { page };
   // “131-3” is 131 to 133.
   let pageTo = Number(match[2]);
-  if (pageTo < page && match[2].length < match[1].length)
-    pageTo = Number(match[1].slice(0, match[1].length - match[2].length) + match[2]);
+  if (pageTo < page && match[2]!.length < match[1]!.length)
+    pageTo = Number(match[1]!.slice(0, match[1]!.length - match[2]!.length) + match[2]);
   return pageTo > page ? { page, pageTo } : { page };
 }
 
