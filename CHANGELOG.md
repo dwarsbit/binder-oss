@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.34.0 (unreleased)
+## 0.34.0 (2026-12-27)
 
 - **Logic**: a truth table or proof you saved from Logic, our app for logic courses, shows its picture. **Open in Logic** opens it there, to change it.
 - **AI apps**: an AI app you connected to your account can now highlight passages in your sources, only when a source has the words exactly. It can also check the citations of a text against your binders, and find free PDFs, related papers and primary sources.
