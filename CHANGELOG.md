@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.35.0 (unreleased)
+## 0.35.0 (2026-12-27)
 
 - **Reference check**: a paper that was retracted, or that its journal has published an expression of concern about, is marked in your lists, on its page and while you read it. You see when and why, with a link to the notice. **Reference check** in the sidebar lists them for the whole binder. We compare your sources with Retraction Watch's list, which we update every day.
 - **Reference check**: it also looks up a DOI for the articles, books and chapters that have none, and the published version of a preprint. Nothing changes until you choose **Add DOI** or **Use published version**. Your notes, highlights and file stay with the item.
