@@ -1,4 +1,5 @@
 import { chartShown, testsShown } from "@scholarkit/chart-editor/shown";
+import { moleculeShown } from "@scholarkit/molecule-editor/shown";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
@@ -42,9 +43,10 @@ export default defineConfig(({ mode, command }) => ({
   ],
   define: {
     __APP_VERSION__: JSON.stringify(version),
-    // Chart: in a build once its package says so, always while developing.
+    // Chart and Molecule: in a build once their packages say so, always while developing.
     __CHART__: JSON.stringify(command === "serve" || chartShown),
     __CHART_TESTS__: JSON.stringify(command === "serve" || testsShown),
+    __MOLECULE__: JSON.stringify(command === "serve" || moleculeShown),
   },
   resolve: {
     alias: [

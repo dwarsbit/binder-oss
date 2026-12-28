@@ -12,6 +12,7 @@ describe("catalogs", () => {
         "node_modules/@scholarkit/editor/src",
         "node_modules/@scholarkit/chart-editor/src",
         "node_modules/@scholarkit/chart/src/testing/words.ts",
+        "node_modules/@scholarkit/molecule-editor/src",
         "node_modules/@scholarkit/updates/src",
         "node_modules/@scholarkit/account-menu/src",
         "node_modules/@scholarkit/assistant/src",

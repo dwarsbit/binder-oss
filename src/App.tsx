@@ -259,6 +259,7 @@ import { isOpenRights, itemOfSource, rightsOf, sourceIdOf } from "@/lib/sources"
 import { madeIn } from "@scholarkit/account-menu/work";
 import { testedIn, type ChartFiles } from "@scholarkit/chart-editor/host";
 import { hasChart, ListChart, useChartHere } from "@/lib/chart";
+import { moleculeNames, useMoleculeHere } from "@/lib/molecule";
 import type { SourceDetails } from "@scholarkit/contracts";
 import { sameDoi } from "@/lib/doi";
 import { pdfDois } from "@/lib/pdf";
@@ -601,8 +602,8 @@ function freeFilePath(project: Project, dir: string, name: string): string {
       p.toLowerCase(),
     ),
   );
-  // A chart keeps both its endings: "photo 2.chart.svg".
-  const dot = /\.chart\.svg$/i.exec(name)?.index ?? name.lastIndexOf(".");
+  // A chart and a molecule keep both endings: "photo 2.chart.svg".
+  const dot = /\.(?:chart|molecule)\.svg$/i.exec(name)?.index ?? name.lastIndexOf(".");
   const stem = dot > 0 ? name.slice(0, dot) : name;
   const extension = dot > 0 ? name.slice(dot) : "";
   for (let n = 1; ; n++) {
@@ -3948,16 +3949,18 @@ export default function App({
       ? Boolean(project && file in project.pages)
       : isReadable(file) && fileSet.has(file);
   // Charts: pictures in the attachments folder that hold their tables.
-  const saveChart = async (path: string | null, { svg, file }: ChartFiles) => {
-    const picture = new File([svg], `${fileNameFor(file) || t("Chart")}.chart.svg`, {
-      type: "image/svg+xml",
-    });
+  const savePicture = async (path: string | null, name: string, svg: string) => {
+    const picture = new File([svg], name, { type: "image/svg+xml" });
     if (path) {
       await store.writeFile(path, picture);
       setFilesVersion((n) => n + 1);
       return path;
     }
-    const [made] = await addAttachments([picture]);
+    return (await addAttachments([picture]))[0];
+  };
+  const saveChart = async (path: string | null, { svg, file }: ChartFiles) => {
+    const name = `${fileNameFor(file) || t("Chart")}.chart.svg`;
+    const made = await savePicture(path, name, svg);
     if (!made) throw new Error(t("The chart couldn’t be saved. Try again."));
     return made;
   };
@@ -3975,6 +3978,23 @@ export default function App({
     chart?.edit,
     chart?.changed,
   ];
+  // Molecules and reactions: pictures in the attachments folder that hold their drawing.
+  const molecule = useMoleculeHere({
+    read: async (path) => {
+      const bytes = await store.readBytes(path);
+      if (!bytes) throw new Error(t("The molecule couldn’t be read. Try again."));
+      return new Uint8Array(bytes);
+    },
+    save: async (path, { svg, name }) => {
+      const file = `${fileNameFor(name) || t("Molecule")}.molecule.svg`;
+      const made = await savePicture(path, file, svg);
+      if (!made) throw new Error(t("The molecule couldn’t be saved. Try again."));
+      return made;
+    },
+    lookup: moleculeNames,
+    onProblem: setProblem,
+  });
+  const [makeMolecule, editMolecule] = [molecule?.make, molecule?.edit];
   // Whether an assistant is set up to draft and check argument maps.
   const canAssist = !readOnly && modelFor(assistant) !== null;
   const docked = assistant.layout === "docked";
@@ -4026,6 +4046,17 @@ export default function App({
               },
             }
           : undefined,
+      molecules:
+        makeMolecule && editMolecule && !readOnly
+          ? {
+              create: async () => {
+                const made = await makeMolecule();
+                return made && { path: made.path, name: made.files.name };
+              },
+              edit: (path) => void editMolecule(path),
+              editing: () => null,
+            }
+          : undefined,
       writing,
       // Argument maps in notes: a passage link opens the source there; Check asks the assistant.
       arguments: {
@@ -4053,6 +4084,8 @@ export default function App({
       makeChart,
       editChart,
       chartChanged,
+      makeMolecule,
+      editMolecule,
       readOnly,
     ],
   );
@@ -5835,6 +5868,7 @@ export default function App({
         />
       )}
       {chart?.dialog}
+      {molecule?.dialog}
       {exporting && (
         <ExportDialog
           binderName={project.name}

@@ -1,0 +1,38 @@
+{
+  "name": "@scholarkit/molecule",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Chemical structures and reactions: their drawing, formula, masses, checks and mechanisms, and files as SVG, PDF, LaTeX and Molfile. No interface and no React, so any app and the server can use it.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./chemistry": "./src/chemistry.ts",
+    "./mechanism": "./src/mechanism.ts",
+    "./node": {
+      "types": "./dist/node.d.ts",
+      "default": "./dist/node.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "lint": "eslint .",
+    "typecheck": "tsc",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@scholarkit/plots": "workspace:*",
+    "fflate": "catalog:",
+    "openchemlib": "^9.26.0"
+  },
+  "devDependencies": {
+    "@scholarkit/eslint-config": "workspace:*",
+    "@scholarkit/tsconfig": "workspace:*",
+    "@types/node": "catalog:",
+    "eslint": "catalog:",
+    "typescript": "catalog:",
+    "vite": "^8.4.2",
+    "vitest": "catalog:"
+  }
+}

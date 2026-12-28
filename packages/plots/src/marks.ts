@@ -12,6 +12,8 @@ export type Mark =
       color: string;
       width: number;
       dash?: number[];
+      /** With round ends, for lines that meet. */
+      round?: boolean;
       clipped?: boolean;
     }
   | {
@@ -40,6 +42,8 @@ export type Mark =
       color: string;
       anchor: "start" | "middle" | "end";
       bold?: boolean;
+      /** Its size, when it isn't that of the picture. */
+      size?: number;
       /** With paper around the letters, so that they read on a line too. */
       clear?: boolean;
     };
@@ -110,7 +114,7 @@ export function svgOf(marks: Iterable<Mark>, paper: Paper, id = "area"): string 
   for (const mark of marks)
     if (mark.is === "line")
       out.push(
-        `<path d="${pathOf(mark.points)}" fill="none" stroke="${mark.color}" stroke-width="${round(mark.width)}" stroke-linejoin="round"${mark.dash ? ` stroke-dasharray="${mark.dash.join(" ")}"` : ""}${clip(mark)}/>`,
+        `<path d="${pathOf(mark.points)}" fill="none" stroke="${mark.color}" stroke-width="${round(mark.width)}" stroke-linejoin="round"${mark.round ? ' stroke-linecap="round"' : ""}${mark.dash ? ` stroke-dasharray="${mark.dash.join(" ")}"` : ""}${clip(mark)}/>`,
       );
     else if (mark.is === "area")
       out.push(
@@ -134,7 +138,7 @@ export function svgOf(marks: Iterable<Mark>, paper: Paper, id = "area"): string 
       );
     else
       out.push(
-        `<text x="${round(mark.at.x)}" y="${round(mark.at.y)}" fill="${mark.color}" text-anchor="${mark.anchor}"${mark.bold ? ' font-weight="bold"' : ""}${mark.clear ? ` stroke="${white}" stroke-width="3" stroke-linejoin="round" paint-order="stroke"` : ""}>${escaped(mark.text)}</text>`,
+        `<text x="${round(mark.at.x)}" y="${round(mark.at.y)}" fill="${mark.color}" text-anchor="${mark.anchor}"${mark.bold ? ' font-weight="bold"' : ""}${mark.size ? ` font-size="${round(mark.size)}"` : ""}${mark.clear ? ` stroke="${white}" stroke-width="3" stroke-linejoin="round" paint-order="stroke"` : ""}>${escaped(mark.text)}</text>`,
       );
   return out.join("\n");
 }
@@ -168,7 +172,7 @@ export function pdfOf(
       );
     } else if (mark.is === "line") {
       out.push(
-        `q${clip(mark)} ${colorOf(mark.color)} RG ${round(mark.width)} w [${(mark.dash ?? []).join(" ")}] 0 d ${steps(mark.points)} S Q`,
+        `q${clip(mark)} ${colorOf(mark.color)} RG ${round(mark.width)} w${mark.round ? " 1 J" : ""} [${(mark.dash ?? []).join(" ")}] 0 d ${steps(mark.points)} S Q`,
       );
     } else if (mark.is === "dot") {
       const { open, cover, size = open ? 3.5 : 4 } = mark;
@@ -190,7 +194,8 @@ export function pdfOf(
       );
       out.push(`${colorOf(mark.color)} rg ${path.join(" ")} f`);
     } else {
-      const wide = wideOf(mark.text, face) * letters;
+      const size = mark.size ?? letters;
+      const wide = wideOf(mark.text, face) * size;
       const start =
         mark.at.x -
         (mark.anchor === "end" ? wide : mark.anchor === "middle" ? wide / 2 : 0);
@@ -200,9 +205,9 @@ export function pdfOf(
         for (const char of mark.text) {
           const { code, symbol, width: own } = charOf(char, face);
           out.push(
-            `BT ${drawn} ${colorOf(mark.color)} rg /${symbol ? "S" : mark.bold ? "B" : "T"} ${letters} Tf 1 0 0 -1 ${round(x)} ${round(mark.at.y)} Tm <${code.toString(16).padStart(2, "0")}> Tj ET`,
+            `BT ${drawn} ${colorOf(mark.color)} rg /${symbol ? "S" : mark.bold ? "B" : "T"} ${round(size)} Tf 1 0 0 -1 ${round(x)} ${round(mark.at.y)} Tm <${code.toString(16).padStart(2, "0")}> Tj ET`,
           );
-          x += own * letters;
+          x += own * size;
         }
       }
     }
