@@ -7,10 +7,15 @@ import {
   markOf,
   MOST_COLORS,
   needsOf,
+  NO_CHOICE,
   planOf,
+  testOf,
   withData,
   withTable,
+  withTried,
   type Chart,
+  type Design,
+  type TestChoice,
 } from "@scholarkit/chart";
 import { t, tn } from "@scholarkit/i18n";
 import { ClipboardPaste, FileUp, X } from "lucide-react";
@@ -30,7 +35,9 @@ import {
   TABLES,
   workbookOf,
 } from "./read";
-import { chartWords } from "./words";
+import { AskTest, TestPanel, TriedTests, type TestAssistant } from "./TestPanel";
+import { hasTests } from "./tests-on";
+import { chartWords, SAY } from "./words";
 
 export interface ChartViewProps {
   chart: Chart;
@@ -38,9 +45,32 @@ export interface ChartViewProps {
   onChange: (chart: Chart, key?: string) => void;
   /** Under the ways to start with a table, while there is none: examples. */
   start?: ReactNode;
+  /** To ask about the test, in an app with an assistant. */
+  assistant?: TestAssistant;
 }
 
 const NOTHING: readonly number[] = [];
+
+/** With the test that a chart has now in the list of what was tested. */
+export function withTested(chart: Chart): Chart {
+  if (!hasTests || !chart.test) return chart;
+  const result = testOf(chart, chart.test);
+  if (result.is === "refusal") return chart;
+  const tried = withTried(chart.tried, result, SAY);
+  return tried.length ? { ...chart, tried } : chart;
+}
+
+/** Other columns ask something else, for which the choices of a test may not fit. */
+const designed = (chart: Chart, design: Partial<Design>): Chart => {
+  const asksElse = (["x", "y", "color"] as const).some(
+    (key) => key in design && design[key] !== chart.design[key],
+  );
+  return {
+    ...chart,
+    design: { ...chart.design, ...design },
+    ...(chart.test && asksElse ? { test: NO_CHOICE } : {}),
+  };
+};
 
 /** The ways a whole table comes in: from the clipboard and from a file. */
 function useTables({ chart, onChange }: ChartViewProps) {
@@ -113,17 +143,25 @@ function OpenTable({
 
 /** A chart with everything to make it: its table at the left, and the chart with its numbers. */
 export function ChartView(props: ChartViewProps) {
-  const { chart, onChange, start } = props;
-  const [tab, setTab] = useState<"data" | "chart">("chart");
+  const { chart, start } = props;
+  const onChange = (next: Chart, key?: string) => props.onChange(withTested(next), key);
+  const [tab, setTab] = useState<"data" | "chart" | "test">("chart");
+  // The choices of a test that was closed, for when it opens again.
+  const [closed, setClosed] = useState<TestChoice>(NO_CHOICE);
   const [marked, setMarked] = useState<readonly number[]>(NOTHING);
   const [look, setLook] = useState(false);
   const words = useMemo(() => chartWords(), []);
   const plan = useMemo(() => planOf(chart, words), [chart, words]);
-  const tables = useTables(props);
+  const tables = useTables({ ...props, onChange });
   const empty = isEmpty(chart);
+  const test = hasTests && !empty && plan ? chart.test : undefined;
 
   return (
-    <div className="cht" data-tab={tab}>
+    <div
+      className="cht"
+      data-tab={tab === "test" && !test ? "chart" : tab}
+      data-testing={test ? true : undefined}
+    >
       <div className="cht-tabs" role="group" aria-label={t("What to show")}>
         <button
           type="button"
@@ -139,6 +177,15 @@ export function ChartView(props: ChartViewProps) {
         >
           {t("Chart")}
         </button>
+        {test && (
+          <button
+            type="button"
+            aria-pressed={tab === "test"}
+            onClick={() => setTab("test")}
+          >
+            {t("Test")}
+          </button>
+        )}
       </div>
       <DataPanel
         chart={chart}
@@ -192,9 +239,7 @@ export function ChartView(props: ChartViewProps) {
               chart={chart}
               look={look}
               onLook={() => setLook(!look)}
-              onChange={(design, key) =>
-                onChange({ ...chart, design: { ...chart.design, ...design } }, key)
-              }
+              onChange={(design, key) => onChange(designed(chart, design), key)}
             />
             {plan && look && <Look chart={chart} plan={plan} onChange={onChange} />}
             {plan ? (
@@ -215,7 +260,21 @@ export function ChartView(props: ChartViewProps) {
                     onRows={setMarked}
                   />
                 </section>
-                <Numbers chart={chart} plan={plan} />
+                <Numbers chart={chart} plan={plan}>
+                  {hasTests && (
+                    <AskTest
+                      chart={chart}
+                      open={test !== undefined}
+                      onOpen={() => {
+                        if (!test) onChange({ ...chart, test: closed });
+                        setTab("test");
+                      }}
+                    />
+                  )}
+                </Numbers>
+                {hasTests && (
+                  <TriedTests tried={chart.tried} numbers={chart.style.numbers} />
+                )}
               </>
             ) : (
               <p className="cht-nothing">{missingWords(chart)}</p>
@@ -223,6 +282,24 @@ export function ChartView(props: ChartViewProps) {
           </>
         )}
       </section>
+      {test && (
+        <TestPanel
+          chart={chart}
+          choice={test}
+          assistant={props.assistant}
+          onChoice={(choice) => onChange({ ...chart, test: choice })}
+          onRows={(rows) => {
+            setMarked(rows);
+            setTab("data");
+          }}
+          onClose={() => {
+            const { test: _, ...rest } = chart;
+            setClosed(test);
+            setTab("chart");
+            props.onChange(rest);
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -14,6 +14,7 @@ import {
 } from "./model.js";
 import { needsOf } from "./plan.js";
 import { suggest } from "./suggest.js";
+import { testWith } from "./testing/chosen.js";
 
 /** The row of the names, above the first row of cells. */
 export const NAMES = -1;
@@ -121,12 +122,18 @@ const isSame = (a: Design, b: Design) => FIELDS.every((key) => a[key] === b[key]
  */
 export function withTable(chart: Chart, columns: Column[]): Chart {
   if (isSame(chart.design, NO_DESIGN) || isSame(chart.design, suggest(chart.columns)))
-    return { ...chart, columns, design: suggest(columns) };
+    return {
+      ...chart,
+      ...testWith(chart, columns),
+      columns,
+      design: suggest(columns),
+    };
   const has = (id: string | null) =>
     id !== null && columns.some((column) => column.id === id) ? id : null;
   const { design } = chart;
   const next: Chart = {
     ...chart,
+    ...testWith(chart, columns),
     columns,
     design: {
       ...design,
@@ -158,9 +165,12 @@ export function withData(chart: Chart, columns: Column[], source?: Source): Char
     const [old] = free.splice(at, 1);
     return { ...column, id: old.id };
   });
-  const { source: _, ...rest } = chart;
+  const { source: _, tried, ...rest } = chart;
+  // Another table: what was tested in the old one says nothing about it.
+  const known = matched.some(({ id }) => chart.columns.some((old) => old.id === id));
   return {
     ...withTable(rest, matched),
+    ...(tried && known ? { tried } : {}),
     ...(source ? { source } : {}),
   };
 }

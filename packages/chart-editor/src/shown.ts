@@ -4,3 +4,9 @@
  * While it is false, a build has none of Chart; a dev server and tests always have it.
  */
 export const chartShown = false;
+
+/**
+ * Whether readers see the tests in Chart, and Check numbers in Cursive and Polemic. It works like
+ * the setting above, and apart from it: Chart can come out first.
+ */
+export const testsShown = false;

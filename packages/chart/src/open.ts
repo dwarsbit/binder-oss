@@ -19,6 +19,8 @@ import {
   type Style,
 } from "./model.js";
 
+import { readTest, readTried } from "./testing/chosen.js";
+
 type Fields = Record<string, unknown>;
 const fields = (value: unknown): Fields =>
   value !== null && typeof value === "object" ? (value as Fields) : {};
@@ -121,6 +123,9 @@ export function readChart(value: unknown): Chart | null {
     }) as Column[];
   if (!columns.length) return null;
   const source = readSource(own.source);
+  const test = readTest(own.test, columns);
+  const tried = readTried(own.tried);
+  const said = text(own.said, LIMITS.letters);
   return {
     id: newId(),
     name: text(own.name, 200),
@@ -129,5 +134,8 @@ export function readChart(value: unknown): Chart | null {
     style: readStyle(own.style),
     labels: readLabels(own.labels),
     ...(source ? { source } : {}),
+    ...(test ? { test } : {}),
+    ...(tried ? { tried } : {}),
+    ...(said ? { said } : {}),
   };
 }

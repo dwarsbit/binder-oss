@@ -1,5 +1,7 @@
 // The numbers that sum up a group. The same ones that R gives with its own settings.
 
+import { tAt } from "./testing/distributions.js";
+
 export interface Summary {
   n: number;
   mean: number;
@@ -115,61 +117,7 @@ const known = new Map<number, number>();
 export function t95(freedom: number): number {
   const found = known.get(freedom);
   if (found !== undefined) return found;
-  let [low, high] = [0, 1000];
-  for (let n = 0; n < 80; n++) {
-    const t = (low + high) / 2;
-    // The part of the values that lies further out than t.
-    if (beta(freedom / 2, 0.5, freedom / (freedom + t * t)) > 0.05) low = t;
-    else high = t;
-  }
-  known.set(freedom, low);
-  return low;
-}
-
-/** The regularized incomplete beta function, by its continued fraction. */
-function beta(a: number, b: number, x: number): number {
-  if (x <= 0) return 0;
-  if (x >= 1) return 1;
-  const front = Math.exp(
-    logGamma(a + b) - logGamma(a) - logGamma(b) + a * Math.log(x) + b * Math.log(1 - x),
-  );
-  return x < (a + 1) / (a + b + 2)
-    ? (front * fraction(a, b, x)) / a
-    : 1 - (front * fraction(b, a, 1 - x)) / b;
-}
-
-function fraction(a: number, b: number, x: number): number {
-  const tiny = 1e-300;
-  let c = 1;
-  let d = 1 / (1 - ((a + b) * x) / (a + 1) || tiny);
-  let sum = d;
-  for (let m = 1; m < 1000; m++) {
-    for (const step of [
-      (m * (b - m) * x) / ((a + 2 * m - 1) * (a + 2 * m)),
-      (-(a + m) * (a + b + m) * x) / ((a + 2 * m) * (a + 2 * m + 1)),
-    ]) {
-      d = 1 / (1 + step * d || tiny);
-      c = 1 + step / c || tiny;
-      sum *= d * c;
-    }
-    if (Math.abs(d * c - 1) < 1e-14) break;
-  }
-  return sum;
-}
-
-/** Lanczos. */
-function logGamma(z: number): number {
-  const parts = [
-    676.5203681218851, -1259.1392167224028, 771.3234287776531, -176.6150291621406,
-    12.507343278686905, -0.13857109526572012, 9.984369578019572e-6,
-    1.5056327351493116e-7,
-  ];
-  if (z < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * z)) - logGamma(1 - z);
-  const x = z - 1;
-  const t = x + 7.5;
-  const sum = parts.reduce(
-    (total, part, n) => total + part / (x + n + 1),
-    0.9999999999998099,
-  );
-  return 0.5 * Math.log(2 * Math.PI) + (x + 0.5) * Math.log(t) - t + Math.log(sum);
+  const t = tAt(0.05, freedom);
+  known.set(freedom, t);
+  return t;
 }

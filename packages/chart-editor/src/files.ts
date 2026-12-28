@@ -3,6 +3,10 @@ import {
   dotsIn,
   keptOf,
   lostIn,
+  piecesOf,
+  saidOf,
+  testOf,
+  toLatex,
   made as madeOf,
   markOf,
   MOST_DOTS,
@@ -11,11 +15,21 @@ import {
   toSvg,
   type Chart,
   type Made,
+  type Piece,
   type Source,
 } from "@scholarkit/chart";
 import { t } from "@scholarkit/i18n";
 import { newChart } from "./read";
+import { hasTests } from "./tests-on";
 import { chartWords } from "./words";
+
+/** What the test of a chart found, in one sentence for the text around it. */
+export interface Sentence {
+  /** With the letters that go in italics apart. */
+  pieces: Piece[];
+  /** For a paper in LaTeX. */
+  tex: string;
+}
 
 /** A chart as files for a document. */
 export interface ChartFiles {
@@ -35,7 +49,22 @@ export interface ChartFiles {
   tex: () => string | null;
   /** Letters that the PDF can't show. */
   lost: string[];
+  /** Null without a test. */
+  sentence: Sentence | null;
 }
+
+/** The answer of the test that a chart has open; null without one, or when it can't be done. */
+function answerOf(chart: Chart): string | null {
+  if (!hasTests || !chart.test) return null;
+  const result = testOf(chart, chart.test);
+  return result.is === "refusal" ? null : saidOf(chart, result).paper;
+}
+const sentenceOf = (said: string | null | undefined): Sentence | null =>
+  said ? { pieces: piecesOf(said), tex: toLatex(said) } : null;
+
+/** The sentence that went into the document when the chart was kept before. */
+export const sentenceBefore = (chart: Chart): Sentence | null =>
+  hasTests ? sentenceOf(chart.said) : null;
 
 export function chartFiles(
   chart: Chart,
@@ -43,15 +72,18 @@ export function chartFiles(
 ): ChartFiles {
   if (!own)
     throw new Error(t("There is no chart yet. Add a table with numbers first."));
+  const { said: _, ...rest } = chart;
+  const said = answerOf(chart);
   return {
     name: chart.name.trim() || firstSentence(own.plan.alt),
     file: chart.name.trim() || chart.source?.name.trim() || firstSentence(own.plan.alt),
     alt: own.plan.alt,
     width: own.drawn.width,
-    svg: toSvg(own, keptOf(chart)),
+    svg: toSvg(own, keptOf(said ? { ...rest, said } : rest)),
     pdf: () => toPdf(own),
     tex: () => (dotsIn(own.drawn) > MOST_DOTS ? null : texOf(own)),
     lost: lostIn(own),
+    sentence: sentenceOf(said),
   };
 }
 

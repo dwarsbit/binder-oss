@@ -1,5 +1,7 @@
 // A chart with the table it is made from. This is what is kept in a browser, a file and a link.
 
+import type { TestChoice, Tried } from "./testing/question.js";
+
 export type ColumnType = "number" | "date" | "text";
 
 export interface Column {
@@ -97,6 +99,12 @@ export interface Chart {
   style: Style;
   labels: Labels;
   source?: Source;
+  /** The test that goes along with the chart, with what was chosen for it. */
+  test?: TestChoice;
+  /** The tests that were done with this table, to say when luck becomes likely. */
+  tried?: Tried[];
+  /** The sentence that went into the document with it, to find it there when it changes. */
+  said?: string;
 }
 
 /** The most that Chart takes. A page stays quick with this many rows. */

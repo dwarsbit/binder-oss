@@ -1,4 +1,4 @@
-export { ChartView, type ChartViewProps } from "./ChartView";
+export { ChartView, withTested, type ChartViewProps } from "./ChartView";
 export { ChartDialog, type ChartDialogProps } from "./ChartDialog";
 export {
   chartFiles,
@@ -9,9 +9,12 @@ export {
 } from "./files";
 export { KindIcon } from "./Controls";
 export { TypeIcon } from "./DataSheet";
+export { Letters } from "./Letters";
 export { paletteName, sizeName } from "./Look";
+export { MarginLine } from "./MarginLine";
 export { clipboardText, PasteBox } from "./PasteBox";
 export { Picture } from "./Picture";
+export { PeopleNeeded } from "./PeopleNeeded";
 export { Pick, Segments, Toggle } from "./Pick";
 export {
   chartOf,
@@ -24,4 +27,6 @@ export {
   TABLES,
   type ReadFile,
 } from "./read";
-export { chartWords, kindName } from "./words";
+export type { TestAssistant } from "./TestPanel";
+export { hasTests } from "./tests-on";
+export { chartWords, kindName, SAY } from "./words";

@@ -32,7 +32,16 @@ interface Head {
 }
 
 /** The numbers behind the chart, for a text and for who can't see it. */
-export function Numbers({ chart, plan }: { chart: Chart; plan: Plan }) {
+export function Numbers({
+  chart,
+  plan,
+  children,
+}: {
+  chart: Chart;
+  plan: Plan;
+  /** Under the numbers: what else they can say. */
+  children?: ReactNode;
+}) {
   const dark = useDark();
   const [copied, setCopied] = useState(false);
   const { numbers, palette } = chart.style;
@@ -190,6 +199,7 @@ export function Numbers({ chart, plan }: { chart: Chart; plan: Plan }) {
           {copied ? t("Copied") : t("Copy numbers")}
         </button>
       </footer>
+      {children}
     </section>
   );
 }

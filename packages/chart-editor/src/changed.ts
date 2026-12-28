@@ -6,7 +6,14 @@ import {
   type Chart,
   type Column,
 } from "@scholarkit/chart";
-import { chartFiles, sourceOf, type ChartFiles, type TableHere } from "./files";
+import {
+  chartFiles,
+  sentenceBefore,
+  sourceOf,
+  type ChartFiles,
+  type Sentence,
+  type TableHere,
+} from "./files";
 
 /** The columns that a chart shows, by name. */
 const shownNames = ({ columns, design }: Chart): string[] =>
@@ -47,7 +54,12 @@ export function newerTable(
 export function changesIn(
   file: string | Uint8Array,
   tables: readonly TableHere[],
-): { updated: () => ChartFiles; kept: () => ChartFiles } | null {
+): {
+  updated: () => ChartFiles;
+  kept: () => ChartFiles;
+  /** What the document says of its test. */
+  before: Sentence | null;
+} | null {
   const chart = chartIn(file);
   const newer = chart && newerTable(chart, tables);
   if (!newer) return null;
@@ -56,5 +68,6 @@ export function changesIn(
     updated: () => chartFiles(withData(chart, newer.columns, source)),
     // The same chart, which knows this version of the table too.
     kept: () => chartFiles({ ...chart, source }),
+    before: sentenceBefore(chart),
   };
 }

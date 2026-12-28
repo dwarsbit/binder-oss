@@ -9,7 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import type { ChartFiles, FileHere, TableHere } from "./files";
+import type { ChartFiles, FileHere, Sentence, TableHere } from "./files";
 
 // The dialog and the engine are large: they load when someone makes or opens a chart.
 const parts = () => import("./lazy");
@@ -17,7 +17,7 @@ const Dialog = lazy(() =>
   parts().then(({ ChartDialog }) => ({ default: ChartDialog })),
 );
 
-export type { ChartFiles, FileHere, TableHere } from "./files";
+export type { ChartFiles, FileHere, Sentence, TableHere } from "./files";
 
 /** What Chart needs from an app and its project. */
 export interface ChartHost {
@@ -52,11 +52,22 @@ interface Open {
 export interface KeptChart {
   path: string;
   files: ChartFiles;
+  /** What the document said of its test until now. */
+  before: Sentence | null;
 }
 
+/** What a page says of a chart's test, before and after the chart was kept again. */
+export const testedIn = (kept: KeptChart | null) =>
+  kept && {
+    before: kept.before?.pieces ?? null,
+    after: kept.files.sentence?.pieces ?? null,
+  };
+
 export interface TableChange {
-  /** Draws the chart again from the table as it is now. */
-  update: () => Promise<void>;
+  /** Whether the document says something of its test, which is out of date too. */
+  tested: boolean;
+  /** Draws the chart again from the table as it is now. Null when that failed. */
+  update: () => Promise<KeptChart | null>;
   /** Leaves the chart, and doesn't ask again for this version of the table. */
   keep: () => Promise<void>;
 }
@@ -152,15 +163,23 @@ export function useChart(host: ChartHost): {
     ]);
     const found = changesIn(file, tables);
     if (!found) return null;
-    const keep = (files: () => ChartFiles) => async () => {
+    const { before } = found;
+    const keep = (make: () => ChartFiles) => async () => {
       const { save, onProblem } = latest.current;
       try {
-        await save(path, files(), false);
+        const files = make();
+        return { path: await save(path, files, false), files, before };
       } catch (error) {
         onProblem(error instanceof Error ? error.message : String(error));
+        return null;
       }
     };
-    return { update: keep(found.updated), keep: keep(found.kept) };
+    const leave = keep(found.kept);
+    return {
+      tested: before !== null,
+      update: keep(found.updated),
+      keep: async () => void (await leave()),
+    };
   }, []);
 
   const close = () => {
@@ -183,9 +202,13 @@ export function useChart(host: ChartHost): {
           existing={open.path !== null}
           editing={open.path ? (host.editing?.(open.path) ?? null) : null}
           onSave={async (chart, made, asCode) => {
-            const { chartFiles } = await parts();
+            const { chartFiles, sentenceBefore } = await parts();
             const files = chartFiles(chart, made);
-            open.done({ path: await host.save(open.path, files, asCode), files });
+            open.done({
+              path: await host.save(open.path, files, asCode),
+              files,
+              before: sentenceBefore(open.chart),
+            });
           }}
           onClose={close}
         />

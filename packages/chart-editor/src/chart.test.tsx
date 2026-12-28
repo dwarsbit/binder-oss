@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { chartIn, KINDS, readTable } from "@scholarkit/chart";
+import { chartIn, KINDS, NO_CHOICE, readTable } from "@scholarkit/chart";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { changesIn } from "./changed";
@@ -118,6 +118,25 @@ describe("a chart of a table", () => {
     const kept = changes.kept().svg;
     expect(chartIn(kept)!.columns[1].cells).toEqual(["2.1", "3.4", "4"]);
     expect(changesIn(kept, [later])).toBeNull();
+  });
+
+  it("holds the sentence of its test, which a new table changes", () => {
+    const rows = [2.1, 3.4, 4, 4.2, 6].map((n, day) => [String(day), String(n)]);
+    const chart = chartFrom(table(rows), "")!;
+    const [x, y] = chart.columns.map(({ id }) => id);
+    const files = chartFiles({
+      ...chart,
+      design: { ...chart.design, kind: "scatter", x, y },
+      test: NO_CHOICE,
+    });
+    const said = (sentence: typeof files.sentence) =>
+      sentence!.pieces.map(({ text }) => text).join("");
+    expect(said(files.sentence)).toContain("r(3) = ");
+    expect(files.sentence!.tex).toContain("\\textit{r}(3) = ");
+    const changes = changesIn(files.svg, [table([...rows, ["5", "5.5"]])])!;
+    expect(said(changes.before)).toBe(said(files.sentence));
+    expect(said(changes.updated().sentence)).not.toBe(said(files.sentence));
+    expect(changesIn(svg, [later])!.before).toBeNull();
   });
 
   it("doesn't guess between two tables", () => {

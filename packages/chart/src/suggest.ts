@@ -4,7 +4,7 @@ import { isMissing, isYears, valuesOf } from "./cells.js";
 import { NO_DESIGN, type Column, type Design, type Kind } from "./model.js";
 
 /** Numbers that only count the rows, or name them. */
-function isId(column: Column, first: Column | undefined): boolean {
+export function isId(column: Column, first: Column | undefined): boolean {
   if (
     /^(?:#|nr|no|id|index|row|rij|zeile|participant|subject)\.?(?:[ _-]?(?:id|nr|no))?$/i.test(
       column.name.trim(),
@@ -19,7 +19,7 @@ function isId(column: Column, first: Column | undefined): boolean {
   );
 }
 
-const different = (column: Column): number =>
+export const different = (column: Column): number =>
   new Set(column.cells.filter((cell) => !isMissing(cell)).map((cell) => cell.trim()))
     .size;
 

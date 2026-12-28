@@ -1,5 +1,20 @@
-import { ENGLISH, type ColumnType, type Kind, type Words } from "@scholarkit/chart";
+import {
+  ENGLISH,
+  type ColumnType,
+  type Kind,
+  type Say,
+  type Words,
+} from "@scholarkit/chart";
 import { currentLanguage, t, tn } from "@scholarkit/i18n";
+
+/** The words of a test's answer, in the reader's language. */
+export const SAY: Say = {
+  t,
+  tn,
+  get capitals() {
+    return currentLanguage() === "de";
+  },
+};
 
 /** What a chart says of itself, in the reader's language. */
 export const chartWords = (): Words => ({

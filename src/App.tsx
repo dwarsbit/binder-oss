@@ -257,7 +257,7 @@ import {
 } from "@/lib/items";
 import { isOpenRights, itemOfSource, rightsOf, sourceIdOf } from "@/lib/sources";
 import { madeIn } from "@scholarkit/account-menu/work";
-import type { ChartFiles } from "@scholarkit/chart-editor/host";
+import { testedIn, type ChartFiles } from "@scholarkit/chart-editor/host";
 import { hasChart, ListChart, useChartHere } from "@/lib/chart";
 import type { SourceDetails } from "@scholarkit/contracts";
 import { sameDoi } from "@/lib/doi";
@@ -4004,12 +4004,26 @@ export default function App({
           ? {
               create: async (start) => {
                 const made = await makeChart(start);
-                return made && { path: made.path, name: made.files.name };
+                return (
+                  made && {
+                    path: made.path,
+                    name: made.files.name,
+                    sentence: made.files.sentence?.pieces,
+                  }
+                );
               },
-              edit: (path) => void editChart(path),
+              edit: async (path) => testedIn(await editChart(path)),
               // A binder doesn't say who else is in it.
               editing: () => null,
-              changed: chartChanged,
+              changed: async (path, tables) => {
+                const change = await chartChanged(path, tables);
+                return (
+                  change && {
+                    ...change,
+                    update: async () => testedIn(await change.update()),
+                  }
+                );
+              },
             }
           : undefined,
       writing,

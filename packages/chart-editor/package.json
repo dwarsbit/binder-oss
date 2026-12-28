@@ -11,6 +11,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./host": "./src/use-chart.tsx",
+    "./number-check": "./src/number-check.tsx",
     "./shown": "./src/shown.ts",
     "./chart.css": "./src/chart.css"
   },

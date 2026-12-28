@@ -176,7 +176,11 @@ export function needsOf(chart: Chart): Need[] {
 }
 
 /** The names in a column and which one each row has; −1 for a row without. */
-function levelsOf(column: Column | undefined, language: string, byName: boolean) {
+export function levelsOf(
+  column: Column | undefined,
+  language: string,
+  byName: boolean,
+) {
   if (!column) return null;
   const { cells, type } = column;
   const found = new Map<string, { name: string; value: number; color: number }>();
