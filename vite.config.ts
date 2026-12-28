@@ -1,9 +1,8 @@
-import { chartShown, testsShown } from "@scholarkit/chart-editor/shown";
-import { moleculeShown } from "@scholarkit/molecule-editor/shown";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { sentryVitePlugin } from "@sentry/vite-plugin";
+import { inBuild } from "@scholarkit/features/vite";
 import { buildVersion } from "@scholarkit/updates/vite";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -43,10 +42,10 @@ export default defineConfig(({ mode, command }) => ({
   ],
   define: {
     __APP_VERSION__: JSON.stringify(version),
-    // Chart and Molecule: in a build once their packages say so, always while developing.
-    __CHART__: JSON.stringify(command === "serve" || chartShown),
-    __CHART_TESTS__: JSON.stringify(command === "serve" || testsShown),
-    __MOLECULE__: JSON.stringify(command === "serve" || moleculeShown),
+    // New features (packages/features): in every build but a phone's, until they may ship there.
+    __CHART__: inBuild("chart", command),
+    __CHART_TESTS__: inBuild("chart-tests", command),
+    __MOLECULE__: inBuild("molecule", command),
   },
   resolve: {
     alias: [

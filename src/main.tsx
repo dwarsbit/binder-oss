@@ -1,5 +1,6 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
+import { askThrough, startFeatures } from "@scholarkit/features";
 import { startLanguage } from "@scholarkit/i18n";
 import { guardStartUp } from "@scholarkit/updates/web/start-up";
 import { isDesktop } from "@scholarkit/editor/lib/platform";
@@ -31,13 +32,30 @@ if (isDesktop && !isPhone && import.meta.env.PROD) {
 
 void start().catch(startUp.failed);
 
+/** Which new features to show, asked through the Rust side. */
+const askServer = () =>
+  invoke<{ status: number; body: string }>("server_request", {
+    method: "GET",
+    path: "/api/features",
+    json: null,
+    bytes: null,
+  });
+
 /**
- * The language comes first: the app's modules translate their text as they
- * load, so they load once it is set.
+ * The language and the features come first: the app's modules translate
+ * their text and look at the features as they load, so they load once both
+ * are known.
  */
 async function start() {
   void startMonitoring();
-  await startLanguage({ loaders: catalogs, dev: import.meta.env.DEV });
+  await Promise.all([
+    startLanguage({ loaders: catalogs, dev: import.meta.env.DEV }),
+    startFeatures({
+      ask: isDesktop ? askThrough(askServer) : undefined,
+      phone: isPhone,
+      dev: import.meta.env.DEV,
+    }),
+  ]);
   const [
     { default: App },
     { Desktop },

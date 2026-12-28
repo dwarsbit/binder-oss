@@ -12,7 +12,6 @@
     ".": "./src/index.ts",
     "./host": "./src/use-chart.tsx",
     "./number-check": "./src/number-check.tsx",
-    "./shown": "./src/shown.ts",
     "./chart.css": "./src/chart.css"
   },
   "scripts": {
@@ -22,6 +21,7 @@
   },
   "dependencies": {
     "@scholarkit/chart": "workspace:*",
+    "@scholarkit/features": "workspace:*",
     "@scholarkit/i18n": "workspace:*",
     "@scholarkit/menu": "workspace:*",
     "@scholarkit/plots": "workspace:*",

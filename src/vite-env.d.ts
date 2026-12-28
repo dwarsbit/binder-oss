@@ -2,9 +2,9 @@
 
 /** The app's version from package.json (vite.config.ts). */
 declare const __APP_VERSION__: string;
-/** Whether Chart is on: always while developing, else as packages/chart-editor/src/shown.ts says. */
+/** Whether this build has Chart (packages/features). Its flag decides who sees it. */
 declare const __CHART__: boolean;
-/** Whether Molecule is on: always while developing, else as packages/molecule-editor/src/shown.ts says. */
+/** The same for Molecule. */
 declare const __MOLECULE__: boolean;
 
 interface ImportMetaEnv {
