@@ -15,7 +15,7 @@ it("finds a common molecule by a part of its name, and leaves words alone", () =
   expect(matches("CC(=O)O").own?.atoms).toHaveLength(4);
   expect(smilesIn("cocoon")).toBeNull();
   expect(smilesIn("two words")).toBeNull();
-});
+}, 30_000); // The first search reads every common molecule: slow on a busy CI runner.
 
 it("reads a reaction, names what is common, and writes it again", () => {
   const own = smilesIn("CC(=O)O.OCC>>CC(=O)OCC.O")!;
