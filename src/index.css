@@ -41,7 +41,7 @@
 .dark {
   --primary: oklch(77% 0.075 200);
   --primary-fill: oklch(77% 0.075 200);
-  --primary-edge: oklch(77% 0.075 200);
+  --primary-edge: color-mix(in oklab, var(--primary-fill) 80%, black);
   --ring: oklch(77% 0.075 200);
   --selection: oklch(77% 0.075 200 / 35%);
   --tint: oklch(77% 0.075 200);

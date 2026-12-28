@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.35.1 (unreleased)
+
+- **Dark mode**: main buttons have a thin border, as they have in light mode.
+
 ## 0.35.0 (2026-12-27)
 
 - **Reference check**: a paper that was retracted, or that its journal has published an expression of concern about, is marked in your lists, on its page and while you read it. You see when and why, with a link to the notice. **Reference check** in the sidebar lists them for the whole binder. We compare your sources with Retraction Watch's list, which we update every day.
