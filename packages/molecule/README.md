@@ -13,6 +13,7 @@ Draws chemical structures and reactions, and knows what they are. The app, its d
 | `reaction.ts`  | What reacts to what, whether both sides add up, and what is missing                                    |
 | `amounts.ts`   | From grams to moles, equivalents and the yield                                                         |
 | `edit.ts`      | Every change to a drawing: bonds, rings, moving, turning, joining                                      |
+| `room.ts`      | Keeps the distances in a reaction when its molecules get another shape                                 |
 | `draw.ts`      | A drawing as marks at their places, in the sizes journals ask for                                      |
 | `files.ts`     | SVG, PDF, links, and the drawing kept in its own file                                                  |
 | `tex.ts`       | The same drawing for LaTeX, with chemfig                                                               |

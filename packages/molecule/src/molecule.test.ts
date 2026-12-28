@@ -5,6 +5,7 @@ import {
   amountsOf,
   balanceOf,
   bondFrom,
+  boxOf,
   chargeOf,
   COMMON,
   comparedWith,
@@ -28,10 +29,12 @@ import {
   keptOf,
   labelAt,
   labelOf,
+  laidOut,
   lostIn,
   measuredWith,
   mechanismFrom,
   mechanismOf,
+  middleOf,
   mistakesOf,
   moleculesOf,
   newAtom,
@@ -413,6 +416,98 @@ test("keeps drawn hydrogens at their atom", () => {
   expect([...stereoOf(own).centers.values()]).toEqual([
     ...stereoOf(mol("O[C@H](F)Cl")).centers.values(),
   ]);
+});
+
+/** Everything on its own from left to right, as it is drawn: where it starts and ends. */
+const edges = (drawing: Drawing) =>
+  [
+    ...moleculesOf(drawing).map(({ atoms, bonds, part }) => ({
+      atoms,
+      bonds,
+      parts: [part],
+    })),
+    ...drawing.arrows.map((arrow) => ({ arrows: [arrow] })),
+    ...drawing.notes.map((note) => ({ notes: [note] })),
+  ]
+    .map((own) => {
+      const { box, unit } = drawn(newDrawing("", own), { names: true });
+      return {
+        left: box.x / unit,
+        right: (box.x + box.width) / unit,
+        top: box.y / unit,
+        bottom: (box.y + box.height) / unit,
+      };
+    })
+    .sort((one, other) => one.left - other.left);
+const gaps = (drawing: Drawing) =>
+  edges(drawing)
+    .slice(1)
+    .map(({ left }, n) => left - edges(drawing)[n].right);
+
+test("keeps the distances in a reaction when its molecules are laid out again", () => {
+  const drawing = aspirin({
+    acid: { name: "salicylic acid", count: 2 },
+    aspirin: { name: "aspirin" },
+  });
+  // The second time nothing is left to do.
+  for (const own of [laidOut(drawing), laidOut(laidOut(drawing))]) {
+    expect(own.arrows).toEqual(drawing.arrows);
+    gaps(own).forEach((gap, n) => expect(gap).toBeCloseTo(gaps(drawing)[n], 1));
+  }
+  const widths = (own: Drawing) =>
+    edges(own).map(({ left, right }) => Math.round((right - left) * 10));
+  expect(widths(laidOut(drawing))).not.toEqual(widths(drawing));
+});
+
+test("makes room for one molecule, also beside an arrow with a long text", () => {
+  const drawing = aspirin();
+  const [arrow] = drawing.arrows;
+  const long = {
+    ...drawing,
+    arrows: [{ ...arrow, below: "85 °C, 15 min, then water and ice" }],
+  };
+  const { id } = moleculesOf(long)[2].atoms[0];
+  const own = laidOut(long, new Set([id]));
+  expect(moleculesOf(own).slice(0, 2)).toEqual(moleculesOf(long).slice(0, 2));
+  gaps(own).forEach((gap, n) => expect(gap).toBeCloseTo(gaps(long)[n], 1));
+});
+
+test("keeps what is over an arrow, and other rows, out of the way", () => {
+  // Drawn flat and on its side, so that laying it out makes it higher.
+  const [{ from, to }] = aspirin().arrows;
+  const flat = mol(ASPIRIN);
+  const middle = (from.x + to.x) / 2;
+  const over = withDrawing(
+    aspirin(),
+    { ...flat, atoms: flat.atoms.map((atom) => ({ ...atom, y: atom.y / 4 })) },
+    { x: middle, y: -2.2 },
+  ).drawing;
+  const drawing = withDrawing(over, aspirin(), { x: middle, y: 5 }).drawing;
+  const own = laidOut(drawing);
+  const boxes = edges(own);
+  boxes.forEach((one, n) =>
+    boxes
+      .slice(n + 1)
+      .forEach((other) =>
+        expect(
+          one.right <= other.left || one.bottom <= other.top || other.bottom <= one.top,
+        ).toBe(true),
+      ),
+  );
+  expect(own.arrows[0]).toEqual(drawing.arrows[0]);
+});
+
+test("leaves a molecule on its own at its place", () => {
+  let drawing = newDrawing("", mol(ASPIRIN));
+  const middle = middleOf(boxOf(drawing)!);
+  // However often it is laid out.
+  for (let n = 0; n < 4; n++) {
+    drawing = laidOut(drawing);
+    const { x, y } = middleOf(boxOf(drawing)!);
+    expect(x).toBeCloseTo(middle.x, 2);
+    expect(y).toBeCloseTo(middle.y, 2);
+  }
+  expect(laidOut(newDrawing())).toMatchObject({ atoms: [], arrows: [] });
 });
 
 test("writes a reaction from SMILES", () => {

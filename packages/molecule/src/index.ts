@@ -11,6 +11,7 @@ export * from "./model.js";
 export * from "./molfile.js";
 export * from "./open.js";
 export * from "./reaction.js";
+export * from "./room.js";
 export * from "./tex.js";
 export * from "./words.js";
 export * from "./common.js";

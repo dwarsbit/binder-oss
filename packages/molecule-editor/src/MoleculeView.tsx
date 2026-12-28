@@ -31,7 +31,7 @@ import {
   type Ids,
   type Order,
 } from "@scholarkit/molecule";
-import { handedOf, tidied } from "@scholarkit/molecule/chemistry";
+import { handedOf, laidOut } from "@scholarkit/molecule/chemistry";
 import { t } from "@scholarkit/i18n";
 import { showMenu, type MenuItem } from "@scholarkit/menu";
 import { ChevronDown, Maximize, Undo2, WandSparkles } from "lucide-react";
@@ -308,24 +308,7 @@ export function MoleculeView({
   /** Bonds with their ends. */
   const whole = (ids: Ids) => movable(drawing, ids);
   /** Molecules that have something selected, or all of them. */
-  const layOut = () => {
-    const own = molecules.filter(
-      ({ atoms, bonds }) =>
-        !selected.size || [...atoms, ...bonds].some(({ id }) => selected.has(id)),
-    );
-    let next = drawing;
-    for (const one of own) {
-      const { atoms, bonds } = tidied(one);
-      const places = new Map(atoms.map((atom) => [atom.id, atom]));
-      const ways = new Map(bonds.map((bond) => [bond.id, bond]));
-      next = {
-        ...next,
-        atoms: next.atoms.map((atom) => places.get(atom.id) ?? atom),
-        bonds: next.bonds.map((bond) => ways.get(bond.id) ?? bond),
-      };
-    }
-    change(next);
-  };
+  const layOut = () => change(laidOut(drawing, selected));
   const charged = (ids: Ids, by: number) =>
     change(
       drawing.atoms

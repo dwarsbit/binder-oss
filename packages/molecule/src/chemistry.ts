@@ -8,6 +8,7 @@ import type { Handed } from "./draw.js";
 import { graphOf, moleculesOf, type Net } from "./graph.js";
 import { expanded, isAnything } from "./groups.js";
 import { toMolfile } from "./molfile.js";
+import { withRoom } from "./room.js";
 import {
   LIMITS,
   newAtom,
@@ -241,6 +242,30 @@ export function readMolfile(text: string): Net | null {
   }
 }
 
+/**
+ * Lays out the molecules that have one of these atoms or bonds, or all of them, and keeps what is
+ * beside them at the distance it had.
+ */
+export function laidOut(
+  drawing: Drawing,
+  ids: ReadonlySet<string> = new Set(),
+): Drawing {
+  const atoms = new Map<string, Atom>();
+  const bonds = new Map<string, Bond>();
+  for (const one of moleculesOf(drawing)) {
+    if (ids.size && ![...one.atoms, ...one.bonds].some(({ id }) => ids.has(id)))
+      continue;
+    const own = tidied(one);
+    own.atoms.forEach((atom) => atoms.set(atom.id, atom));
+    own.bonds.forEach((bond) => bonds.set(bond.id, bond));
+  }
+  return withRoom(drawing, {
+    ...drawing,
+    atoms: drawing.atoms.map((atom) => atoms.get(atom.id) ?? atom),
+    bonds: drawing.bonds.map((bond) => bonds.get(bond.id) ?? bond),
+  });
+}
+
 /** The same molecule with its atoms at tidy places, around the middle where it was. */
 export function tidied(net: Net): Net {
   // Groups stay groups: the engine places an atom in their stead.
@@ -265,16 +290,22 @@ export function tidied(net: Net): Net {
     return (Math.min(...all) + Math.max(...all)) / 2;
   };
   const [x, y] = [box(net.atoms, "x"), box(net.atoms, "y")];
-  // The engine turns it as it likes: put back the turn it had.
+  // The engine turns it as it likes: put back the turn it had, and then its middle.
   const turn = turnOf(net.atoms, placed.atoms, x, y);
-  const atoms = net.atoms.map((atom, n) => {
+  const turned = net.atoms.map((atom, n) => {
     const own = placed.atoms[n];
     return {
       ...atom,
-      x: round(x + own.x * Math.cos(turn) - own.y * Math.sin(turn)),
-      y: round(y + own.x * Math.sin(turn) + own.y * Math.cos(turn)),
+      x: own.x * Math.cos(turn) - own.y * Math.sin(turn),
+      y: own.x * Math.sin(turn) + own.y * Math.cos(turn),
     };
   });
+  const [dx, dy] = [x - box(turned, "x"), y - box(turned, "y")];
+  const atoms = turned.map((atom) => ({
+    ...atom,
+    x: round(atom.x + dx),
+    y: round(atom.y + dy),
+  }));
   const wedges = placed.bonds.map(({ a, b, wedge }) => ({
     from: net.atoms[placed.atoms.findIndex(({ id }) => id === a)].id,
     to: net.atoms[placed.atoms.findIndex(({ id }) => id === b)].id,
