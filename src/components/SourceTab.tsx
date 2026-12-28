@@ -530,6 +530,7 @@ export function SourceTab({ sources, onAdd, inBinder, onOpenLink }: SourceTabPro
       <div className="relative">
         <input
           autoFocus
+          data-first-focus
           value={query}
           aria-label={t("Title, author or subject")}
           placeholder={t("Words from the title, the author or the subject")}

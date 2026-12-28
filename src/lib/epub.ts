@@ -409,7 +409,12 @@ export function chapterTexts(book: EpubBook): string[] {
 
 /** The authors as Binder writes them, “Family, Given”, from names such as “Mira de Boer”. */
 export function authorsOf(book: EpubBook): string[] {
-  return book.authors.map((name) => {
+  return namesOf(book.authors);
+}
+
+/** Names as an item has them: "Ashish Vaswani" is "Vaswani, Ashish". */
+export function namesOf(names: string[]): string[] {
+  return names.map((name) => {
     if (name.includes(",")) return name;
     const words = name.split(/\s+/);
     if (words.length < 2) return name;

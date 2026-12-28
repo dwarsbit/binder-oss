@@ -3,6 +3,7 @@ import {
   NoticeLink,
   noticeSentence,
   referenceRows,
+  toLookAt,
   type TeamAi,
   useNotices,
   useVersions,
@@ -248,6 +249,7 @@ import {
   itemOfReference,
   sameWork,
   titleOfUrl,
+  typedLookup,
   urlOf,
   viewCounts,
   viewKey,
@@ -263,6 +265,7 @@ import { moleculeNames, useMoleculeHere } from "@/lib/molecule";
 import type { SourceDetails } from "@scholarkit/contracts";
 import { sameDoi } from "@/lib/doi";
 import { pdfDois } from "@/lib/pdf";
+import { aboutFile } from "@/lib/about-file";
 import {
   loadLayout,
   loadListLayout,
@@ -322,7 +325,6 @@ import {
 } from "@/lib/recognize";
 import { applyChanges, type PageChange } from "@scholarkit/editor/lib/project-doc";
 import {
-  isEpub,
   isPaged,
   isPdf,
   isReadable,
@@ -459,7 +461,6 @@ import {
   suggestionSources,
   writeHiddenSuggestion,
 } from "@/lib/suggestions";
-import { authorsOf, openEpub } from "@/lib/epub";
 import { t, tn } from "@scholarkit/i18n";
 import type { WritingChecks } from "@scholarkit/writing";
 import { openContextMenu, type MenuItem } from "@scholarkit/menu";
@@ -817,6 +818,17 @@ export default function App({
   const [findingPdf, setFindingPdf] = useState<ReadonlySet<string>>(new Set());
   /** The items a scan from an open collection is coming in for. */
   const [gettingScan, setGettingScan] = useState<ReadonlySet<string>>(new Set());
+  /** Why an item's scan didn't come, by its path: shown where you can get it again. */
+  const [scanProblems, setScanProblems] = useState<ReadonlyMap<string, string>>(
+    new Map(),
+  );
+  const setScanProblem = (path: string, why: string | null) =>
+    setScanProblems((all) => {
+      const next = new Map(all);
+      if (why) next.set(path, why);
+      else next.delete(path);
+      return next;
+    });
   const [noFreePdf, setNoFreePdf] = useState<ReadonlySet<string>>(new Set());
   // The open item's title and path as links last knew them.
   const linked = useRef<{ path: string; title: string } | null>(null);
@@ -1512,23 +1524,6 @@ export default function App({
     return path;
   };
 
-  /** What an EPUB says about itself, for its item; nothing when it can't be read. */
-  const bookOf = async (file: File): Promise<Partial<NewItem>> => {
-    try {
-      const book = openEpub(await file.arrayBuffer());
-      const found: Partial<NewItem> = {
-        authors: authorsOf(book),
-        year: book.year,
-        publisher: book.publisher,
-        isbn: book.isbn,
-      };
-      if (book.title) found.title = book.title;
-      return found;
-    } catch {
-      return {};
-    }
-  };
-
   /** The item without a file that has a DOI this PDF gives for itself, if any. */
   const itemForPdf = async (file: File): Promise<Item | undefined> => {
     if (!isPdf(file.name) || !fresh.current) return undefined;
@@ -1582,7 +1577,7 @@ export default function App({
           {
             title: titleOfFile(file.name) || t("Untitled"),
             kind: kindOfFile(file.name),
-            ...(isEpub(file.name) ? await bookOf(file) : {}),
+            ...(await aboutFile(file)),
           },
           { data: file, extension: extensionOf(file.name) },
         );
@@ -1603,7 +1598,7 @@ export default function App({
 
   /** Adds what was typed in Add to binder: a DOI, an ISBN, an arXiv or PubMed ID, a link or a thought. */
   const addText = async (text: string) => {
-    const lookup = lookupOf(text);
+    const lookup = typedLookup(text);
     let path: string | null;
     if (lookup) {
       const inBinder = (found: Item | undefined) => {
@@ -1769,6 +1764,7 @@ export default function App({
         return next;
       });
     toggle(true);
+    setScanProblem(path, null);
     try {
       await store.sources.save(scan.path, target);
       // The item may have been renamed or deleted while the scan came in.
@@ -1782,12 +1778,9 @@ export default function App({
       if (file !== target) await store.rename(target, file);
       attachFile(now, file);
     } catch (error) {
-      throw new Error(
-        t("The scan wasn’t saved. {error}", { error: messageOf(error) }),
-        {
-          cause: error,
-        },
-      );
+      const why = t("The scan wasn’t saved. {error}", { error: messageOf(error) });
+      setScanProblem(pathNow(path), why);
+      throw new Error(why, { cause: error });
     } finally {
       toggle(false);
     }
@@ -1802,9 +1795,8 @@ export default function App({
       const source = await store.sources.details(id);
       if (!source?.scan) throw new Error(t("The collection has no scan to add."));
       await saveScan(entry.path, source);
-      setProblem(null);
     } catch (error) {
-      setProblem(messageOf(error));
+      setScanProblem(pathNow(entry.path), messageOf(error));
     } finally {
       setGettingScan((paths) => {
         const next = new Set(paths);
@@ -3838,9 +3830,11 @@ export default function App({
     keys.current = (event) => {
       if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
       const key = event.key.toLowerCase();
+      // An open dialog comes first: nothing opens on top of it.
+      const busy = document.querySelector("dialog[open]") !== null;
       if (key === "n" && !event.shiftKey) {
         event.preventDefault();
-        if (!locked.current) setAdding(lastAddTab());
+        if (!locked.current && !busy) setAdding(lastAddTab());
       } else if (key === "k" || (key === "f" && event.shiftKey)) {
         event.preventDefault();
         event.stopPropagation();
@@ -4641,6 +4635,7 @@ export default function App({
             : undefined
         }
         gettingScan={gettingScan.has(item.path)}
+        scanProblem={scanProblems.get(item.path)}
         noFreePdf={Boolean(itemDoi && noFreePdf.has(itemDoi.toLowerCase()))}
         onChooseFile={
           !readOnly && takesFile(item.kind) ? () => void chooseFile(item) : undefined
@@ -4987,6 +4982,7 @@ export default function App({
       onAdd={(paper) => addPaper(paper, false)}
       onHide={hideSuggestion}
       onPlans={onPlans}
+      onOpenLink={openExternal}
       onLocked={() => setSuggestionsRefused(true)}
       start={menuButton}
       end={
@@ -5511,7 +5507,7 @@ export default function App({
         }
         references={
           store.paperNotices && works.length > 0
-            ? { alerts: works.filter((work) => notices.marked(work)).length }
+            ? { alerts: toLookAt(referenceRows(works, notices, versions)) }
             : undefined
         }
         onSettings={() => {

@@ -19,6 +19,7 @@ import {
   ServerError,
   type Answer,
   type Transport,
+  failedMessage,
 } from "@scholarkit/editor/lib/account";
 import { toBase64 } from "@scholarkit/editor/lib/project-doc";
 import type { MeaningResults, SearchQuery, SearchResults } from "@scholarkit/search";
@@ -303,7 +304,7 @@ export class BinderServer extends AccountServer {
     throw new ServerError(
       response.status,
       error?.error ?? "error",
-      error?.message || t("The server answered {status}.", { status: response.status }),
+      error?.message || failedMessage(response.status),
     );
   }
 
@@ -332,8 +333,7 @@ export class BinderServer extends AccountServer {
       throw new ServerError(
         response.status,
         error?.error ?? "error",
-        error?.message ||
-          t("The server answered {status}.", { status: response.status }),
+        error?.message || failedMessage(response.status),
       );
     }
     return {

@@ -1,7 +1,7 @@
 import type { FoundPaper, RelatedKind, RelatedResponse } from "@scholarkit/contracts";
-import { useUpgrade } from "@scholarkit/account-menu";
+import { UpgradeCard, useUpgrade } from "@scholarkit/account-menu";
 import { relatedOffer } from "@/lib/upgrade-offers";
-import { ArrowUpRight, Loader2, Network, Sparkles, X } from "lucide-react";
+import { ArrowUpRight, Loader2, Network, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Select } from "@scholarkit/editor/components/Select";
 import { ServerError } from "@scholarkit/editor/lib/account";
@@ -239,28 +239,19 @@ export function RelatedPanel({
             {t("Asking OpenAlex…")}
           </p>
         ) : upgrade ? (
-          <div
-            role="status"
-            className="m-1.5 rounded-lg border border-tint-edge bg-muted p-4 text-[13px] text-tint-foreground"
-          >
-            <p className="flex items-center gap-1.5 font-medium">
-              <Sparkles className="size-3.5 flex-none" aria-hidden />
-              {t("Related research comes with Plus and Pro.")}
-            </p>
-            <p className="mt-1 text-muted-foreground">
-              {t(
-                "See papers like this one, the papers it cites and the papers that cite it, and add them to your binder in one click.",
-              )}
-            </p>
-            {seePlans && (
-              <button
-                type="button"
-                onClick={seePlans}
-                className="mt-3 inline-flex h-7 items-center rounded-md border border-primary-edge bg-primary-fill px-2.5 text-xs font-medium text-primary-foreground hover:bg-primary-fill/85"
-              >
-                {t("See plans")}
-              </button>
-            )}
+          <div role="status" className="m-1.5">
+            <UpgradeCard
+              plan="plus"
+              illustration="pages"
+              title={t("Get related research with Plus")}
+              lines={[
+                t("See papers like this one"),
+                t("Follow the papers it cites and the papers that cite it"),
+                t("Add them to your binder in one click"),
+              ]}
+              onGet={seePlans}
+              openLink={onOpenLink}
+            />
           </div>
         ) : tab.error && !tab.works.length ? (
           <p

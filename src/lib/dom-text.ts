@@ -1,3 +1,4 @@
+import { joinedLigatures } from "@scholarkit/search/ligatures";
 import { normalize } from "./text";
 
 /**
@@ -80,8 +81,11 @@ export function rangeOf(
   nth = 0,
   map = textMap(root),
 ): Range | null {
-  const needle = normalize(quote).toLowerCase();
+  let needle = normalize(quote).toLowerCase();
   if (!needle) return null;
+  // A highlight made when the PDF's words were still split after fi and fl.
+  const joined = joinedLigatures(needle);
+  if (joined !== needle && !map.text.includes(needle)) needle = joined;
   let found = -1;
   for (let n = 0, from = 0; n <= nth; n++) {
     found = map.text.indexOf(needle, from);

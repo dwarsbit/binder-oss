@@ -67,7 +67,7 @@ import {
   type Recognizing,
   type ScanState,
 } from "@/lib/ocr";
-import { openPdf, pageText, type PdfDocument } from "@/lib/pdf";
+import { openPdf, pageContent, pageText, type PdfDocument } from "@/lib/pdf";
 import { loadTextLanguages, saveTextLanguages } from "@/lib/prefs";
 import {
   htmlPages,
@@ -362,7 +362,7 @@ function PdfSource(props: SourceProps) {
         const text = document.createElement("div");
         text.className = "textLayer";
         const layer = new lib.TextLayer({
-          textContentSource: page.streamTextContent(),
+          textContentSource: await pageContent(doc, n),
           container: text,
           viewport,
         });

@@ -376,6 +376,8 @@ export interface ItemViewProps {
   /** Gets the scan of a source from an open collection, for one without its file. */
   onFindScan?: () => void;
   gettingScan?: boolean;
+  /** Why its scan didn't come, the last time you asked for it. */
+  scanProblem?: string;
   /** Whether a free PDF was looked for and none was found. */
   noFreePdf?: boolean;
   /**
@@ -852,6 +854,11 @@ export function ItemView({ focusRef, focusEndRef, titleRef, ...props }: ItemView
                             ? t("Keeping the page…")
                             : t("Keep the page text")}
                         </button>
+                      )}
+                      {props.scanProblem && !props.gettingScan && (
+                        <p role="alert" className="w-full py-1 text-destructive">
+                          {props.scanProblem}
+                        </p>
                       )}
                     </dd>
                   </>

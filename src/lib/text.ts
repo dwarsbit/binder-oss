@@ -10,7 +10,8 @@ import type { BinderStore } from "./store";
  */
 
 export const TEXT_CACHE = ".binder/text.json";
-const CACHE_VERSION = 1;
+/** 2: words that a PDF splits after fi and fl are whole. */
+const CACHE_VERSION = 2;
 
 /** Files Binder can read the text of. */
 export const isReadable = (path: string) =>

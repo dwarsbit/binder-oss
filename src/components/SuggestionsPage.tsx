@@ -1,9 +1,9 @@
 import { HEADER_BUTTON } from "@scholarkit/editor/components/Dialog";
 import { EmptyState } from "@scholarkit/editor/components/EmptyState";
 import type { FoundPaper, SuggestionsResponse } from "@scholarkit/contracts";
-import { useUpgrade } from "@scholarkit/account-menu";
+import { UpgradeCard, useUpgrade } from "@scholarkit/account-menu";
 import { suggestionsOffer } from "@/lib/upgrade-offers";
-import { Loader2, Lock, RefreshCw, Sparkles } from "lucide-react";
+import { Loader2, RefreshCw, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ServerError } from "@scholarkit/editor/lib/account";
 import { cn } from "@scholarkit/editor/lib/cn";
@@ -51,6 +51,7 @@ export function SuggestionsPage({
   onAdd,
   onHide,
   onPlans,
+  onOpenLink,
   onLocked,
   start,
   end,
@@ -69,6 +70,7 @@ export function SuggestionsPage({
   onAdd: (paper: FoundPaper) => Promise<void>;
   onHide: (paper: FoundPaper) => void;
   onPlans?: () => void;
+  onOpenLink: (url: string) => void;
   /** The server said the plan doesn't have Suggestions. */
   onLocked?: () => void;
   /** At the start of the header: the button that shows the sidebar. */
@@ -192,25 +194,19 @@ export function SuggestionsPage({
           )}
         >
           {isLocked ? (
-            <div className="mt-6 rounded-lg bg-muted p-5 text-[13px]">
-              <p className="flex items-center gap-1.5 font-medium text-tint-foreground">
-                <Lock className="size-3.5" aria-hidden />
-                {t("Suggestions for the whole binder come with Pro.")}
-              </p>
-              <p className="mt-1 text-muted-foreground">
-                {t(
-                  "With Plus you see related research for one paper at a time, from the Related button on a paper.",
-                )}
-              </p>
-              {seePlans && (
-                <button
-                  type="button"
-                  onClick={seePlans}
-                  className="mt-3 inline-flex h-7 items-center rounded-md border border-primary-edge bg-primary-fill px-2.5 text-xs font-medium text-primary-foreground hover:bg-primary-fill/85"
-                >
-                  {t("See plans")}
-                </button>
-              )}
+            <div className="mt-6">
+              <UpgradeCard
+                plan="pro"
+                illustration="magnifier"
+                title={t("Get suggestions for your binder with Pro")}
+                lines={[
+                  t("Find papers your binder is missing"),
+                  t("Based on what all its sources cite and are cited by"),
+                  t("For one paper at a time, Related comes with Plus"),
+                ]}
+                onGet={seePlans}
+                openLink={onOpenLink}
+              />
             </div>
           ) : !sources ? (
             <EmptyState

@@ -279,7 +279,8 @@ async function ask(
   const again = await input.complete(
     [
       ...messages,
-      { role: "assistant", content: answer },
+      // A provider refuses a conversation with an empty answer in it.
+      ...(answer.trim() ? [{ role: "assistant" as const, content: answer }] : []),
       {
         role: "user",
         content: "That wasn't a JSON object. Answer with the JSON object only.",

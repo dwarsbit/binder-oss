@@ -16,6 +16,7 @@ import {
   useUpgrade,
 } from "@scholarkit/account-menu";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { DateField } from "@scholarkit/editor/components/DateField";
 import {
   BUTTON,
   Dialog,
@@ -25,12 +26,11 @@ import {
 import { cn } from "@scholarkit/editor/lib/cn";
 import { ServerError } from "@scholarkit/editor/lib/account";
 import {
-  lookupOf,
   type FoundPaper,
   type PaperSearch,
 } from "@scholarkit/editor/references/lookup";
 import type { ZoteroItem, ZoteroLibrary } from "@scholarkit/editor/references/zotero";
-import { urlOf } from "@/lib/items";
+import { typedLookup, urlOf } from "@/lib/items";
 import { titleOfFile } from "@/lib/binder";
 import {
   importTranscript,
@@ -88,7 +88,7 @@ function rememberTab(tab: AddTab) {
 
 /** What the Reference field holds, with the hint under it. */
 function readReference(text: string, freePdfs: boolean) {
-  const lookup = lookupOf(text);
+  const lookup = typedLookup(text);
   if (lookup)
     return {
       ok: true,
@@ -343,6 +343,7 @@ function ReferenceTab({
     >
       <input
         autoFocus
+        data-first-focus
         value={text}
         aria-label={t("A link, DOI, ISBN, arXiv or PubMed ID")}
         placeholder={t("Paste a link, a DOI, an ISBN, or an arXiv or PubMed ID")}
@@ -584,6 +585,7 @@ function FindTab({
       <div className="relative">
         <input
           autoFocus
+          data-first-focus
           value={query}
           aria-label={t("Title or authors")}
           placeholder={t("Words from the title, or the authors")}
@@ -767,6 +769,7 @@ function NoteTab({
     >
       <textarea
         autoFocus
+        data-first-focus
         rows={5}
         value={text}
         aria-label={t("A thought")}
@@ -962,6 +965,7 @@ function InterviewTab({
             <button
               type="button"
               autoFocus
+              data-first-focus
               className="font-medium text-tint-foreground hover:underline"
               onClick={() => picker.current?.click()}
             >
@@ -1000,11 +1004,11 @@ function InterviewTab({
           <label htmlFor="interview-recorded" className="text-muted-foreground">
             {t("Recorded")}
           </label>
-          <input
+          <DateField
             id="interview-recorded"
-            type="date"
             value={recorded}
-            onChange={(event) => setRecorded(event.target.value)}
+            onChange={setRecorded}
+            clearable
             className={cn(FIELD, "w-40")}
           />
           {file.speakers.length > 0 && (

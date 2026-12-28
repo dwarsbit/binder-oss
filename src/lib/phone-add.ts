@@ -23,11 +23,11 @@ import {
   type NewItem,
   type Status,
 } from "./binder";
-import { authorsOf, openEpub } from "./epub";
+import { aboutFile } from "./about-file";
 import { firstPdf } from "./free-pdf";
-import { itemOfReference, sameWork, titleOfUrl, urlOf } from "./items";
+import { itemOfReference, sameWork, titleOfUrl, typedLookup, urlOf } from "./items";
 import type { BinderStore } from "./store";
-import { isEpub, isReadable } from "./text";
+import { isReadable } from "./text";
 import { keepPage } from "./webpage";
 
 /**
@@ -182,7 +182,7 @@ export function binderAdder(host: AddHost) {
 
   /** What a text adds, looked up where it names a work. Throws when the work is there already. */
   const prepare = async (text: string): Promise<ToAdd> => {
-    const lookup = lookupOf(text) ?? lookupOf(linkIn(text) ?? "");
+    const lookup = typedLookup(text) ?? lookupOf(linkIn(text) ?? "");
     if (lookup) {
       inBinder(lookup.kind, lookup.id);
       const work = await lookUp(lookup, []);
@@ -272,28 +272,14 @@ export function binderAdder(host: AddHost) {
     return add({ kind: "work", work: foundWork(work, []) });
   };
 
-  /** Adds a PDF or EPUB as an item, with what an EPUB says about itself. */
+  /** Adds a PDF or EPUB as an item, with what it says about itself. */
   const addFile = async (file: File, options: AddOptions = {}): Promise<string> => {
-    let book: Partial<NewItem> = {};
-    if (isEpub(file.name)) {
-      try {
-        const opened = openEpub(await file.arrayBuffer());
-        book = {
-          authors: authorsOf(opened),
-          year: opened.year,
-          publisher: opened.publisher,
-          isbn: opened.isbn,
-          ...(opened.title && { title: opened.title }),
-        };
-      } catch {
-        // Added by its file name.
-      }
-    }
+    const about = await aboutFile(file);
     return addItem(
       {
         title: titleOfFile(file.name) || t("Untitled"),
         kind: kindOfFile(file.name),
-        ...book,
+        ...about,
         ...(options.status !== undefined && { status: options.status }),
         markdown: withNote("", options.note),
       },

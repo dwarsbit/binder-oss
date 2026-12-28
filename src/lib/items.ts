@@ -1,5 +1,9 @@
 import type { Reference, ReferenceType } from "@scholarkit/editor/references/reference";
-import type { FoundWork, Lookup } from "@scholarkit/editor/references/lookup";
+import {
+  lookupOf,
+  type FoundWork,
+  type Lookup,
+} from "@scholarkit/editor/references/lookup";
 import {
   isOwnWriting,
   type Item,
@@ -200,10 +204,20 @@ export function titleOfUrl(url: string): string {
   }
 }
 
+/**
+ * What a text given to Binder looks up: as anywhere, and a bare number of the length PubMed's IDs
+ * have, which can mean nothing else here.
+ */
+export function typedLookup(text: string): Lookup | null {
+  const bare = /^\s*(\d{6,9})\s*$/.exec(text);
+  return lookupOf(text) ?? (bare ? { kind: "pubmed", id: bare[1]! } : null);
+}
+
 /** An address as typed: "example.org/x" is "https://example.org/x"; null when it is none. */
 export function urlOf(text: string): string | null {
   const value = text.trim();
-  if (!value || /\s/.test(value)) return null;
+  // A browser reads a bare number as the numbers of a computer: 1 is http://0.0.0.1.
+  if (!value || /\s/.test(value) || /^\d+$/.test(value)) return null;
   const withScheme = /^https?:\/\//i.test(value) ? value : `https://${value}`;
   try {
     const parsed = new URL(withScheme);

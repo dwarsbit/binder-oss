@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.35.3 (unreleased)
+
+- **App list**: the list behind Binder's icon at the top left shows the main apps and the smaller ones side by side, so it fits on your screen. **Dashboard** opens all your projects, and **Scholarkit home** and **Documentation** open our website.
+- **Assistant**: **Ask the assistant to read it** works again on our model, instead of stopping with an error.
+- **Upgrade**: where **Related** or **Suggestions** needs another plan, you now see what you get and what it costs.
+- **Interviews**: the day of a recording opens our own calendar, in Binder's color, instead of the browser's.
+- **Add to binder**: a PubMed ID works without `PMID` in front of it, and the field is ready to type in when the window opens.
+- **PDFs**: a PDF you add gets the title and authors it gives for itself, instead of its file name.
+- **Free PDFs**: Binder finds the free PDF of a preprint on arXiv.
+- **Old books**: scans from the Internet Archive and Google Books show their pages. They stayed blank.
+- **Find a source**: Binder tries again when the Internet Archive doesn't send a scan at once. If it still doesn't come, the item says why.
+- **Search and highlights**: words such as "specific" and "influence" stay whole in PDFs that split them after "fi" and "fl".
+- **Reference check**: **Look it up** says so when it finds nothing, and the number in the sidebar is the same as beside **To look at**.
+- **Shortcuts**: **Cmd+N** or **Ctrl+N** no longer opens a window on top of another one.
+
 ## 0.35.2 (2026-12-28)
 
 - **App list**: in dark mode, the Scholarkit icon in the list behind Binder's icon has a dark tile and lighter colors, so its shapes are easier to see.
