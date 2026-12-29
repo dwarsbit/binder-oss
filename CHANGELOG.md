@@ -2,11 +2,14 @@
 
 ## 0.36.0 (unreleased)
 
+- **Charts of a list**: choose **Chart** at the top of a list to count its items, such as the papers for each year and topic. Click a bar to see its items.
+- **Formula and Chart**: a sheet or chart you saved from our new apps shows its picture, and opens in the app again to change it.
 - **Work in the background**: a button at the bottom right shows the work of your other Scholarkit apps, such as a transcription in Rapport, and a card says when it's ready.
 - **Concepts**: the assistant no longer reads a source you keep it away from when it proposes senses, sorts uses or describes how the use changes.
 - **Concepts**: a sentence of the assistant's note stays in it when the passage it rests on has parentheses.
 - **Reader**: the menu to change a highlight's category shows the categories in your language.
 - **Notes**: the `/` menu no longer lists the tutorial blocks, such as **Quiz** and **Learning goals**, which are for the learners of a published Cursive page. Notes that have one keep it.
+- **App list**: the list behind Binder's icon has our two new apps: Formula, for math, and Chart, for charts of your data.
 - **Fixed**: a window stays open when you cancel choosing a file, such as a PDF in **Add to binder**.
 - **Fixed**: menus have a thin border again, not a double one.
 
