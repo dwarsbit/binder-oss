@@ -60,6 +60,8 @@ export interface ConceptNote {
   senses: ProposedSense[];
   uses: ProposedUse[];
   change: ChangeSentence[];
+  /** The note on how the authors differ, as the one on how the use changes. */
+  differ: ChangeSentence[];
   /** Lines Binder doesn't know, kept as written. */
   other: string[];
 }
@@ -75,19 +77,26 @@ export const emptyConceptNote = (
   senses: [],
   uses: [],
   change: [],
+  differ: [],
   other: [],
 });
 
 /** Whether nothing is left to keep or dismiss: the file can go. */
 export const noConceptNote = (note: ConceptNote) =>
-  !note.senses.length && !note.uses.length && !note.change.length && !note.other.length;
+  !note.senses.length &&
+  !note.uses.length &&
+  !note.change.length &&
+  !note.differ.length &&
+  !note.other.length;
 
 const SENSE_LINE = /^[-*] \*\*(.+?)\*\*(?: · (.*))?$/;
 const CITED = /^(.*?)\s*\[([^\]]+)\]\(([^()\s]+)\)\s*$/;
-const HEADINGS: Record<string, "senses" | "uses" | "change"> = {
+type NoteSection = "senses" | "uses" | "change" | "differ";
+const HEADINGS: Record<string, NoteSection> = {
   "proposed senses": "senses",
   "proposed uses": "uses",
   "how its use changes": "change",
+  "how they differ": "differ",
 };
 
 const textOf = (properties: Property[], key: string) => {
@@ -105,7 +114,7 @@ export function readConceptNote(source: string, conceptPath: string): ConceptNot
     textOf(properties, "provider"),
     textOf(properties, "written"),
   );
-  let section: "senses" | "uses" | "change" | null = null;
+  let section: NoteSection | null = null;
   for (const line of page.markdown.split("\n")) {
     const heading = /^##\s+(.+?)\s*$/.exec(line);
     if (heading) {
@@ -136,12 +145,12 @@ export function readConceptNote(source: string, conceptPath: string): ConceptNot
         note.uses.push(use);
         continue;
       }
-    } else if (section === "change") {
+    } else if (section === "change" || section === "differ") {
       // A sentence a line, each ending in the link to its use.
       const cited = CITED.exec(line.trim());
       const place = cited ? placeOfHref(dir, cited[3]) : null;
       if (cited && place) {
-        note.change.push({
+        note[section].push({
           text: cited[1].trim(),
           label: cited[2],
           file: place.file,
@@ -189,10 +198,14 @@ export function writeConceptNote(note: ConceptNote, conceptPath: string): string
       "## Proposed uses",
       note.uses.map((use) => useLine(use, dir)).join("\n"),
     );
-  if (note.change.length)
+  for (const [heading, sentences] of [
+    ["## How its use changes", note.change],
+    ["## How they differ", note.differ],
+  ] as const) {
+    if (!sentences.length) continue;
     parts.push(
-      "## How its use changes",
-      note.change
+      heading,
+      sentences
         .map(
           (sentence) =>
             `${sentence.text} [${sentence.label}](${placeHref(dir, {
@@ -204,6 +217,7 @@ export function writeConceptNote(note: ConceptNote, conceptPath: string): string
         )
         .join("\n"),
     );
+  }
   if (note.other.length) parts.push(note.other.join("\n"));
   return writePage({
     title: "",
@@ -212,10 +226,10 @@ export function writeConceptNote(note: ConceptNote, conceptPath: string): string
   });
 }
 
-/** The note on how the use changes as Markdown for your notes: a paragraph with its links. */
-export function changeMarkdown(note: ConceptNote, conceptPath: string): string {
+/** A note of the assistant's as Markdown for your notes: a paragraph with its links. */
+export function noteMarkdown(sentences: ChangeSentence[], conceptPath: string): string {
   const dir = parentOf(conceptPath);
-  return note.change
+  return sentences
     .map(
       (sentence) =>
         `${sentence.text} ([${sentence.label}](${placeHref(dir, {
@@ -598,9 +612,17 @@ export async function changeNote(
     input,
     `${about(input)}\n\nWrite a short note on how the use of the term changes from the oldest sources to the newest: 4 to 7 sentences, in the order of time. Each sentence says one thing about one author or period and rests on one sentence of the list: give its number. Say what the sentences show, not what you know of the authors.\n\nJSON: {"note": [{"text": "…", "use": 1}]}\n\nThe sentences, oldest first${input.senses.length ? ", with the sense the researcher gave where there is one" : ""}:\n\n${sample.map((use, i) => `${line(use, i + 1)}${use.sense ? ` {${use.sense}}` : ""}`).join("\n")}`,
   );
+  return { ...checkedNote(answer.note, sample), read: sample.length };
+}
+
+/** The sentences of a note that rest on a use the assistant read; the others are counted and left out. */
+function checkedNote(
+  written: unknown,
+  sample: Use[],
+): { change: ChangeSentence[]; unchecked: number } {
   const change: ChangeSentence[] = [];
   let unchecked = 0;
-  for (const entry of arr(answer.note)) {
+  for (const entry of arr(written)) {
     const e = record(entry);
     const text = str(e.text ?? e.sentence)
       .replace(/\s*\[\d+\]\s*/g, " ")
@@ -629,7 +651,53 @@ export async function changeNote(
     throw new Error(
       t("The assistant's note didn't rest on the uses, so Binder left it out."),
     );
-  return { change, read: sample.length, unchecked };
+  return { change, unchecked };
+}
+
+// ---------- How its authors differ ----------
+
+/** What one author's own sources say, for the note that compares them. */
+export interface ComparedAuthor {
+  name: string;
+  /** Your line on what the term means for them. */
+  means: string;
+  /** Their own uses, the original and the translations. */
+  uses: Use[];
+}
+
+/**
+ * A short note on how the authors that stand side by side differ in
+ * their use of the term. Each author gives about as many sentences, so
+ * a long book doesn't outweigh a short one; each sentence of the note
+ * rests on one of them.
+ */
+export async function differNote(
+  input: ConceptAsk & { authors: ComparedAuthor[] },
+): Promise<{ change: ChangeSentence[]; read: number; unchecked: number }> {
+  const authors = input.authors
+    .map((author) => ({ ...author, uses: author.uses.filter((use) => !use.missing) }))
+    .filter((author) => author.uses.length > 0);
+  if (authors.length < 2)
+    throw new Error(t("It takes two authors who use the term to say how they differ."));
+  const room = Math.min(SAMPLE, Math.max(20, Math.floor((input.budget - 4000) / 260)));
+  const each = Math.floor(room / authors.length);
+  const sample: Use[] = [];
+  const parts = authors.map((author) => {
+    const from = sample.length;
+    sample.push(...sampleUses(author.uses, each));
+    const lines = sample
+      .slice(from)
+      .map(
+        (use, i) => `${line(use, from + i + 1)}${use.sense ? ` {${use.sense}}` : ""}`,
+      );
+    return `${author.name}${author.means ? ` (the researcher's own line: ${author.means})` : ""}:\n${lines.join("\n")}`;
+  });
+  input.progress?.(t("Reading {count} uses", { count: sample.length }));
+  const answer = await ask(
+    input,
+    `${about(input)}\n\nWrite a short note on how these authors differ in what they mean by the term, and where they agree: ${authors.map((author) => author.name).join(", ")}. 3 to 7 sentences. Name the author in each sentence. Each sentence rests on one sentence of the list: give its number. Some sentences are translations: compare what is said, not the choice of an English word. Say what the sentences show, not what you know of the authors.\n\nJSON: {"note": [{"text": "…", "use": 1}]}\n\nThe sentences by author${input.senses.length ? ", with the sense the researcher gave where there is one" : ""}:\n\n${parts.join("\n\n")}`,
+  );
+  return { ...checkedNote(answer.note, sample), read: sample.length };
 }
 
 // ---------- Keeping and dismissing ----------

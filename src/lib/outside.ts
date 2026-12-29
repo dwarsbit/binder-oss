@@ -1,6 +1,7 @@
 import type { BinderSource } from "@scholarkit/contracts";
 import {
   zoteroReference,
+  zoteroTranslators,
   type ZoteroItem,
   type ZoteroLibrary,
 } from "@scholarkit/editor/references/zotero";
@@ -10,6 +11,7 @@ import { looksHere, type From } from "./from";
 import { itemOfReference } from "./items";
 import { inList, type SavedList } from "./lists";
 import { sourceKeys } from "./same-source";
+import { languageCode } from "./text-language";
 
 /**
  * Lists that look outside their binder: the sources of your other binders and of Zotero as items,
@@ -77,6 +79,8 @@ export function itemOfZotero(library: ZoteroLibrary, work: ZoteroItem): Item {
     title: entry.title,
     kind: entry.kind,
     authors: entry.authors ?? [],
+    translators: zoteroTranslators(work),
+    language: languageCode(work.language ?? ""),
     year: entry.year ?? "",
     publishedIn: entry.publishedIn ?? "",
     volume: entry.volume ?? "",

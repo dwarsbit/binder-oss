@@ -56,6 +56,8 @@ export interface EntityFile {
   about: string;
   /** Other names the sources use. */
   aka: string[];
+  /** Names like theirs that you said are someone else's, so Binder doesn't ask again. */
+  notSame: string[];
   /** When a person lived, as an EDTF span; empty when not given. */
   lived: string;
   /** Where a place is, for the map; null when not known. */
@@ -129,6 +131,7 @@ export function readEntityFile(
     path,
     about: textOf(properties, "about"),
     aka: listOf(properties, "also-known-as"),
+    notSame: kind === "person" ? listOf(properties, "not-the-same-as") : [],
     lived: textOf(properties, "lived"),
     location: kind === "place" ? readLocation(textOf(properties, "location")) : null,
     ref: kind === "place" ? refOf(properties) : "",
@@ -147,6 +150,7 @@ export function entityFiles(project: Project, kind: EntityKind): EntityFile[] {
 export interface EntityChanges {
   about?: string;
   aka?: string[];
+  notSame?: string[];
   lived?: string;
   /** Null takes the location off. */
   location?: Location | null;
@@ -159,6 +163,7 @@ const OWN_KEYS = new Set([
   "kind",
   "about",
   "also-known-as",
+  "not-the-same-as",
   "lived",
   "location",
   "wikidata",
@@ -175,9 +180,9 @@ export function writeEntityFile(
   const before = parseProperties(page.properties);
   const rest = before.filter((p) => p.kind === "raw" || !OWN_KEYS.has(p.key));
   const about = (changes.about ?? textOf(before, "about")).replace(/\s+/g, " ").trim();
-  const aka = [
+  const names = (list: string[]) => [
     ...new Set(
-      (changes.aka ?? listOf(before, "also-known-as"))
+      list
         .map((name) =>
           name
             .replace(/[[\],]/g, " ")
@@ -187,6 +192,11 @@ export function writeEntityFile(
         .filter(Boolean),
     ),
   ];
+  const aka = names(changes.aka ?? listOf(before, "also-known-as"));
+  // Someone who turned out to be the same after all isn't kept apart.
+  const notSame = names(changes.notSame ?? listOf(before, "not-the-same-as")).filter(
+    (name) => !aka.includes(name),
+  );
   const lived =
     kind === "person" ? (changes.lived ?? textOf(before, "lived")).trim() : "";
   const location =
@@ -199,6 +209,8 @@ export function writeEntityFile(
   const own: Property[] = [{ kind: "text", key: "kind", value: kind }];
   if (about) own.push({ kind: "text", key: "about", value: about });
   if (aka.length) own.push({ kind: "list", key: "also-known-as", value: aka });
+  if (notSame.length && kind === "person")
+    own.push({ kind: "list", key: "not-the-same-as", value: notSame });
   if (lived) own.push({ kind: "text", key: "lived", value: lived });
   if (location)
     own.push({ kind: "text", key: "location", value: locationText(location) });
@@ -395,6 +407,7 @@ export function mergedEntityFile(
     .join("\n\n");
   return writeEntityFile(kind, into, {
     aka: [...kept.aka, fromName, ...gone.aka].filter((name) => name !== intoName),
+    notSame: [...kept.notSame, ...gone.notSame].filter((name) => name !== fromName),
     about: kept.about || gone.about,
     lived: kept.lived || gone.lived,
     location: kept.location ?? gone.location,

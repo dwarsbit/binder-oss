@@ -221,8 +221,12 @@ export interface Place {
   text?: string | null;
 }
 
-/** `text=` in a link: spaces as %20, as other apps read them. */
-const encodeText = (text: string) => encodeURIComponent(text).replace(/'/g, "%27");
+/** `text=` in a link: spaces as %20, as other apps read them, and nothing that ends the link. */
+const encodeText = (text: string) =>
+  encodeURIComponent(text)
+    .replace(/'/g, "%27")
+    .replace(/\(/g, "%28")
+    .replace(/\)/g, "%29");
 
 /** A path in a Markdown link: parentheses escaped, so a name like "Notes (draft)" keeps the link whole. */
 const linkPath = (href: string) => href.replace(/\(/g, "%28").replace(/\)/g, "%29");

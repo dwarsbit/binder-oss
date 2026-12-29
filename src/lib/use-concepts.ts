@@ -4,7 +4,10 @@ import {
   conceptUses,
   hasFound,
   joinVocabularies,
+  findsWith,
   matcherOf,
+  matchersOf,
+  readUses,
   summaryOf,
   usesIn,
   vocabularyOf,
@@ -17,6 +20,7 @@ import {
   type UsesFile,
   type Vocabulary,
 } from "./concepts";
+import type { Authors } from "./authors";
 import type { Item } from "./binder";
 import type { TextIndex } from "./text";
 import type { Project } from "@scholarkit/editor/lib/paths";
@@ -31,6 +35,9 @@ const sameSource = (a: ConceptSource, b: ConceptSource) =>
   a.item.kind === b.item.kind &&
   a.item.year === b.item.year &&
   a.item.dated === b.item.dated &&
+  a.item.language === b.item.language &&
+  a.item.authorPages === b.item.authorPages &&
+  a.item.translators.join("\n") === b.item.translators.join("\n") &&
   a.item.authors.join("\n") === b.item.authors.join("\n");
 
 /**
@@ -62,24 +69,27 @@ const SLICE = 12;
 
 const pause = () => new Promise<void>((resolve) => setTimeout(resolve));
 
+/** What is looked for in each source: one concept's forms. */
+type Matchers = (source: ConceptSource) => Matcher;
+
 /**
- * Finds the uses of some forms in the sources, in the background, a
+ * Finds the uses of some concepts in the sources, in the background, a
  * source at a time, so the window stays quick in a large binder. Gives
  * how far it is; what it found is kept for `conceptUses`.
  */
 export function useFound(
   sources: ConceptSource[],
-  matchers: Matcher[],
+  concepts: Matchers[],
 ): { ready: boolean; done: number; total: number } {
-  const total = sources.length * matchers.length;
+  const total = sources.length * concepts.length;
   const missing = useMemo(
     () =>
-      matchers.flatMap((matcher) =>
+      concepts.flatMap((matchers) =>
         sources
-          .filter((source) => !hasFound(source, matcher))
-          .map((source) => [source, matcher] as const),
+          .map((source) => [source, matchers(source)] as const)
+          .filter(([source, matcher]) => !hasFound(source, matcher)),
       ),
-    [sources, matchers],
+    [sources, concepts],
   );
   // What the work in the background has done, for the sources and forms it was started for.
   const [found, setFound] = useState<{ of: typeof missing; done: number }>({
@@ -110,16 +120,26 @@ export function useFound(
   return { ready, done: total - missing.length + done, total };
 }
 
-/** The matcher of a concept's forms, the same one while they stay the same. */
-export function useMatcher(forms: string[], leaveOut: string[]): Matcher {
-  const key = JSON.stringify([forms, leaveOut]);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  return useMemo(() => matcherOf(forms, leaveOut), [key]);
+/** The authors of a source, by the names of their pages. */
+export type AuthorsOfSource = (source: ConceptSource) => string[];
+
+/** Gives a source's authors, by the same function while no source changes hands. */
+export function useAuthorsOfSource(authors: Authors): AuthorsOfSource {
+  const key = JSON.stringify([...authors.byItem]);
+  return useMemo(() => {
+    const byItem = new Map(JSON.parse(key) as Array<[string, string[]]>);
+    return (source) => byItem.get(source.item.path) ?? [];
+  }, [key]);
 }
+
+/** The forms only one author has, with whose they are: what changes what is looked for. */
+const ownForms = (decided: UsesFile, authorsOf: AuthorsOfSource | undefined) =>
+  authorsOf ? decided.authors.map((author) => [author.name, author.forms]) : [];
 
 /**
  * The uses of a concept, with what you decided; null while Binder is
- * still looking through the sources.
+ * still looking through the sources. With `authorsOf`, an author's own
+ * forms count in their sources.
  */
 export function useConceptUses(
   sources: ConceptSource[],
@@ -127,13 +147,26 @@ export function useConceptUses(
   leaveOut: string[],
   decided: UsesFile,
   proposed?: ProposedUse[],
+  authorsOf?: AuthorsOfSource,
 ): { uses: ConceptUses | null; done: number; total: number } {
-  const matcher = useMatcher(forms, leaveOut);
-  const matchers = useMemo(() => [matcher], [matcher]);
+  const key = JSON.stringify([forms, leaveOut, ownForms(decided, authorsOf)]);
+  const matcher = useMemo(
+    () => matcherOf(forms, leaveOut),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [key],
+  );
+  const matchers = useMemo(
+    () => [matchersOf({ forms, leaveOut }, decided.authors, authorsOf)],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [key, authorsOf],
+  );
   const { ready, done, total } = useFound(sources, matchers);
   const uses = useMemo(
-    () => (ready ? conceptUses(sources, matcher, decided, proposed) : null),
-    [ready, sources, matcher, decided, proposed],
+    () =>
+      ready
+        ? conceptUses(sources, matcher, decided, proposed, findsWith(matchers[0]))
+        : null,
+    [ready, sources, matcher, matchers, decided, proposed],
   );
   return { uses, done, total };
 }
@@ -177,40 +210,86 @@ export function useVocabulary(
   return counted?.of === texts ? counted.words : null;
 }
 
+/** One concept with its uses: for the lists that show them all. */
+export interface FoundConcept {
+  concept: ConceptFile;
+  decided: UsesFile;
+  uses: ConceptUses;
+}
+
+/**
+ * The uses of every concept of a binder, in the order of `concepts`;
+ * null while Binder is still looking through the sources, or when no
+ * page shows them.
+ */
+export function useAllConcepts(
+  sources: ConceptSource[],
+  concepts: ConceptFile[],
+  /** What you decided on a concept, as its file has it. */
+  usesOf: (concept: ConceptFile) => string | undefined,
+  wanted: boolean,
+  authorsOf?: AuthorsOfSource,
+): { found: FoundConcept[] | null; done: number; total: number } {
+  // The same list while no concept changes: typing in a note doesn't count them all again.
+  const written = wanted
+    ? concepts.map((concept) => ({ ...concept, markdown: "", kept: usesOf(concept) }))
+    : [];
+  const writtenKey = JSON.stringify(written);
+  const all = useMemo(
+    () =>
+      written.map(({ kept, ...concept }) => ({
+        concept,
+        decided: readUses(kept, concept.path),
+      })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [writtenKey],
+  );
+  const key = JSON.stringify(
+    all.map(({ concept, decided }) => [
+      concept.forms,
+      concept.leaveOut,
+      ownForms(decided, authorsOf),
+    ]),
+  );
+  const matchers = useMemo(
+    () =>
+      all.map(({ concept, decided }) =>
+        matchersOf(concept, decided.authors, authorsOf),
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [key, authorsOf],
+  );
+  const { ready, done, total } = useFound(sources, matchers);
+  const found = useMemo(
+    () =>
+      wanted && ready && matchers.length === all.length
+        ? all.map((entry, i) => ({
+            ...entry,
+            uses: conceptUses(
+              sources,
+              matcherOf(entry.concept.forms, entry.concept.leaveOut),
+              entry.decided,
+              [],
+              findsWith(matchers[i]),
+            ),
+          }))
+        : null,
+    [wanted, ready, sources, matchers, all],
+  );
+  return { found, done, total };
+}
+
 /**
  * Every concept of a binder summed up, for the list; null while Binder
  * is still looking through the sources, or when the list isn't shown.
  */
 export function useConceptSummaries(
-  sources: ConceptSource[],
-  concepts: ConceptFile[],
-  decidedOf: (concept: ConceptFile) => UsesFile,
-  wanted: boolean,
-): { summaries: ConceptSummary[] | null; done: number; total: number } {
-  const key = JSON.stringify(concepts.map((c) => [c.forms, c.leaveOut]));
-  const matchers = useMemo(
+  found: FoundConcept[] | null,
+): ConceptSummary[] | null {
+  return useMemo(
     () =>
-      wanted
-        ? concepts.map((concept) => matcherOf(concept.forms, concept.leaveOut))
-        : [],
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [key, wanted],
+      found?.map(({ concept, decided, uses }) => summaryOf(concept, decided, uses)) ??
+      null,
+    [found],
   );
-  const { ready, done, total } = useFound(sources, matchers);
-  const summaries = useMemo(
-    () =>
-      wanted && ready && matchers.length === concepts.length
-        ? concepts.map((concept, i) => {
-            const decided = decidedOf(concept);
-            return summaryOf(
-              concept,
-              decided,
-              conceptUses(sources, matchers[i], decided),
-            );
-          })
-        : null,
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [wanted, ready, sources, matchers, concepts],
-  );
-  return { summaries, done, total };
 }

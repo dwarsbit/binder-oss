@@ -35,7 +35,9 @@ export type View =
   | { kind: "person"; name: string }
   | { kind: "place"; name: string }
   | { kind: "concepts" }
-  | { kind: "concept"; name: string };
+  | { kind: "concept"; name: string }
+  | { kind: "authors" }
+  | { kind: "author"; name: string };
 
 /** The statuses on the reading list, in the order of its board's columns. */
 export const READING: Status[] = ["to-read", "reading", "processed", "set-aside"];
@@ -48,7 +50,8 @@ export const viewKey = (view: View) =>
       : view.kind === "topic" ||
           view.kind === "person" ||
           view.kind === "place" ||
-          view.kind === "concept"
+          view.kind === "concept" ||
+          view.kind === "author"
         ? `${view.kind}:${view.name}`
         : view.kind;
 
@@ -62,7 +65,9 @@ export function viewOfKey(key: string | null): View {
     return { kind: key };
   if (key?.startsWith("concept:")) return { kind: "concept", name: key.slice(8) };
   if (key === "timeline" || key === "people" || key === "places") return { kind: key };
-  if (key === "concepts" || key === "references") return { kind: key };
+  if (key?.startsWith("author:")) return { kind: "author", name: key.slice(7) };
+  if (key === "concepts" || key === "references" || key === "authors")
+    return { kind: key };
   return { kind: "inbox" };
 }
 
@@ -83,11 +88,13 @@ export const viewTitle = (view: View) =>
               ? t("Timeline")
               : view.kind === "concepts"
                 ? t("Concepts")
-                : view.kind === "references"
-                  ? t("Reference check")
-                  : view.kind === "tag"
-                    ? view.tag
-                    : view.name;
+                : view.kind === "authors"
+                  ? t("Authors")
+                  : view.kind === "references"
+                    ? t("Reference check")
+                    : view.kind === "tag"
+                      ? view.tag
+                      : view.name;
 
 /** Whether an item shows in a view. A saved list's filters come from `lists`. */
 export function inView(item: Item, view: View, lists: SavedList[] = []): boolean {
@@ -119,6 +126,8 @@ export function inView(item: Item, view: View, lists: SavedList[] = []): boolean
     case "place":
     case "concepts":
     case "concept":
+    case "authors":
+    case "author":
       return false;
   }
 }

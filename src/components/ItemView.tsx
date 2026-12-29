@@ -35,7 +35,11 @@ import {
   type Kind,
   type Status,
 } from "@/lib/binder";
+import { ownPagesText, readOwnPages } from "@/lib/authors";
+import { hasConceptAuthors } from "@/lib/concept-authors";
 import { dateText, parseDate, readTypedDate } from "@/lib/dates";
+import { languageOptions } from "@/lib/language-options";
+import { isPaged } from "@/lib/text";
 import { READING } from "@/lib/items";
 import {
   exampleOf,
@@ -197,8 +201,16 @@ function Tags({
 /** Which details a kind shows when they are empty; filled ones always show. */
 const FIELDS: Record<Kind, Array<keyof typeof LABELS>> = {
   article: ["authors", "year", "publishedIn", "volume", "issue", "pages", "doi", "url"],
-  book: ["authors", "year", "publisher", "isbn", "doi"],
-  chapter: ["authors", "year", "publishedIn", "pages", "publisher", "doi"],
+  book: ["authors", "translators", "year", "publisher", "isbn", "doi"],
+  chapter: [
+    "authors",
+    "translators",
+    "year",
+    "publishedIn",
+    "pages",
+    "publisher",
+    "doi",
+  ],
   webpage: ["authors", "year", "publishedIn", "url"],
   lecture: ["authors", "year", "url"],
   slides: ["authors", "year", "url"],
@@ -215,6 +227,7 @@ const LABELS = {
   recorded: t("Recorded"),
   speakers: t("Speakers"),
   authors: t("Authors"),
+  translators: t("Translated by"),
   year: t("Year"),
   publishedIn: t("Published in"),
   volume: t("Volume"),
@@ -232,6 +245,7 @@ const KEY_OF = {
   recorded: "recorded",
   speakers: "speakers",
   authors: "authors",
+  translators: "translators",
   year: "year",
   publishedIn: "published-in",
   volume: "volume",
@@ -247,6 +261,7 @@ const KEY_OF = {
 
 const PLACEHOLDERS: Partial<Record<keyof typeof LABELS, string>> = {
   authors: t("Family, Given; Family, Given"),
+  translators: t("Family, Given; Family, Given"),
   pages: "45-67",
   recorded: "2026-11-04",
   speakers: t("You, P03"),
@@ -345,6 +360,8 @@ export interface ItemViewProps {
   title: string;
   /** Counts the times the item was opened or changed elsewhere: a fresh editor each time. */
   opened: number;
+  /** The language Binder reads in the item's text, as a code; empty when it can't tell. */
+  textLanguage?: string;
   /** Where the item is in the list it was opened from. */
   position: { index: number; total: number } | null;
   onPrevious?: () => void;
@@ -523,7 +540,8 @@ export function ItemView({ focusRef, focusEndRef, titleRef, ...props }: ItemView
   };
   const offered = (Object.keys(LABELS) as Array<keyof typeof LABELS>).filter(
     (field) =>
-      isFilled(field) || (!props.readOnly && FIELDS[item.kind].includes(field)),
+      ((field !== "translators" || hasConceptAuthors) && isFilled(field)) ||
+      (!props.readOnly && FIELDS[item.kind].includes(field)),
   );
   // Empty details wait behind one row, apart from who wrote it and when.
   const [allDetails, setAllDetails] = useState(false);
@@ -748,8 +766,8 @@ export function ItemView({ focusRef, focusEndRef, titleRef, ...props }: ItemView
                   key={field}
                   label={LABELS[field]}
                   value={
-                    field === "authors"
-                      ? item.authors.join("; ")
+                    field === "authors" || field === "translators"
+                      ? item[field].join("; ")
                       : field === "speakers"
                         ? item.speakers.join(", ")
                         : item[field]
@@ -759,9 +777,11 @@ export function ItemView({ focusRef, focusEndRef, titleRef, ...props }: ItemView
                   onCommit={(value) =>
                     props.onChange({
                       [KEY_OF[field]]:
-                        field === "authors" || field === "speakers"
+                        field === "authors" ||
+                        field === "translators" ||
+                        field === "speakers"
                           ? value
-                              .split(field === "authors" ? ";" : ",")
+                              .split(field === "speakers" ? "," : ";")
                               .map((name) => name.trim())
                               .filter(Boolean)
                           : value,
@@ -877,6 +897,47 @@ export function ItemView({ focusRef, focusEndRef, titleRef, ...props }: ItemView
                         </p>
                       )}
                     </dd>
+                  </>
+                )}
+              {hasConceptAuthors &&
+                !isOwnWriting(item.kind) &&
+                item.kind !== "interview" &&
+                (item.language ||
+                  item.authorPages ||
+                  (!props.readOnly && folded.length === 0)) && (
+                  <>
+                    <dt>{t("Language")}</dt>
+                    <dd>
+                      <Select
+                        className="prop-input w-auto"
+                        aria-label={t("Language")}
+                        disabled={props.readOnly}
+                        value={item.language}
+                        options={languageOptions(
+                          item.language,
+                          props.textLanguage ?? "",
+                        )}
+                        onChange={(language) =>
+                          props.onChange({ language: language || null })
+                        }
+                      />
+                    </dd>
+                    {item.file && isPaged(item.file) && item.authors.length > 0 && (
+                      <TextField
+                        fit
+                        label={t("Author's pages")}
+                        value={item.authorPages}
+                        placeholder={t("All, or as 7-244")}
+                        readOnly={props.readOnly}
+                        onCommit={(value) => {
+                          const own = readOwnPages(value);
+                          if (own || !value)
+                            props.onChange({
+                              "author-pages": own ? ownPagesText(own) : null,
+                            });
+                        }}
+                      />
+                    )}
                   </>
                 )}
               {!isOwnWriting(item.kind) &&

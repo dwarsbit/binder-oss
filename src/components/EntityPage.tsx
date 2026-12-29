@@ -10,7 +10,9 @@ import {
   MoreHorizontal,
   Plus,
   Search,
+  ChevronRight,
   User,
+  UserPen,
   X,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -342,37 +344,79 @@ export function EntityPage(props: {
   findPlaces?: (name: string) => Promise<LookedUpPlace[]>;
   onMarkdown: (markdown: string) => void;
   onOpenItem: (path: string) => void;
+  /** What an author's page has beside: for someone who wrote a source of the binder. */
+  author?: {
+    /** Their last name, and how many sources they wrote. */
+    short: string;
+    sources: number;
+    vocabulary: React.ReactNode;
+    /** The sources they wrote. */
+    works: React.ReactNode;
+    onOpenList: () => void;
+    /** Opens their sources and names, to change them. */
+    onSources: () => void;
+  };
   onOpenTimeline: () => void;
   onRename: (name: string) => void;
   onMerge: (into: string) => void;
   onDelete: () => void;
   onClickCapture: (event: React.MouseEvent) => void;
 }) {
-  const { kind, readOnly, contents, entries } = props;
+  const { kind, readOnly, contents, entries, author } = props;
   const [renaming, setRenaming] = useState(false);
   const [menu, setMenu] = useState<MenuAt | null>(null);
   const [finding, setFinding] = useState(false);
   const location = props.file?.location ?? null;
   const ref = props.file?.ref ?? "";
-  const Icon = kind === "person" ? User : MapPin;
+  const Icon = author ? UserPen : kind === "person" ? User : MapPin;
   const lived = parseDate(props.file?.lived);
-  const summary = [
-    tn(
-      entries.filter((entry) => !entry.proposed).length,
-      "{count} event",
-      "{count} events",
-    ),
-    tn(contents.sources.length, "{count} source", "{count} sources"),
-    ...(contents.notes.length
-      ? [tn(contents.notes.length, "{count} note", "{count} notes")]
-      : []),
-  ].join(" · ");
+  const summary = author
+    ? [
+        tn(author.sources, "{count} source by {name}", "{count} sources by {name}", {
+          name: author.short,
+        }),
+        ...(contents.sources.length
+          ? [
+              tn(
+                contents.sources.length,
+                "named in {count} source",
+                "named in {count} sources",
+              ),
+            ]
+          : []),
+      ].join(" · ")
+    : [
+        tn(
+          entries.filter((entry) => !entry.proposed).length,
+          "{count} event",
+          "{count} events",
+        ),
+        tn(contents.sources.length, "{count} source", "{count} sources"),
+        ...(contents.notes.length
+          ? [tn(contents.notes.length, "{count} note", "{count} notes")]
+          : []),
+      ].join(" · ");
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <header className="flex h-11 flex-none items-center gap-2 border-b px-3 text-xs">
         {props.start}
         <Icon className="size-4 flex-none text-tint-foreground" aria-hidden />
+        {author && (
+          <>
+            <button
+              type="button"
+              className="-mx-1 h-7 flex-none rounded-md px-1 text-sm text-muted-foreground hover:bg-accent hover:text-foreground"
+              onClick={author.onOpenList}
+            >
+              {t("Authors")}
+            </button>
+            <ChevronRight
+              className="size-3.5 flex-none text-muted-foreground"
+              aria-hidden
+            />
+          </>
+        )}
         {readOnly ? (
           <h1 className="truncate text-sm font-semibold">{props.name}</h1>
         ) : (
@@ -412,12 +456,19 @@ export function EntityPage(props: {
                         },
                       ]
                     : []),
-                  "separator" as const,
-                  {
-                    label: kind === "person" ? t("Delete person…") : t("Delete place…"),
-                    onSelect: props.onDelete,
-                    destructive: true,
-                  },
+                  ...(author
+                    ? [{ label: t("Sources and names…"), onSelect: author.onSources }]
+                    : [
+                        "separator" as const,
+                        {
+                          label:
+                            kind === "person"
+                              ? t("Delete person…")
+                              : t("Delete place…"),
+                          onSelect: props.onDelete,
+                          destructive: true,
+                        },
+                      ]),
                 ],
               });
             }}
@@ -430,9 +481,12 @@ export function EntityPage(props: {
       {menu && <ContextMenu menu={menu} onClose={() => setMenu(null)} />}
 
       <div className="min-h-0 flex-1 overflow-y-auto" id="page-scroll">
-        <article className="page topic-page" key={`${props.name}:${props.opened}`}>
+        <article
+          className={author ? "ct-wrap" : "page topic-page"}
+          key={`${props.name}:${props.opened}`}
+        >
           <p className="text-2xs text-muted-foreground">
-            {kind === "person" ? t("Person") : t("Place")}
+            {author ? t("Author") : kind === "person" ? t("Person") : t("Place")}
           </p>
           <h2 className="topic-title">{props.name}</h2>
           <LineField
@@ -555,11 +609,20 @@ export function EntityPage(props: {
             />
           )}
 
-          <h3 className="topic-heading">
-            {kind === "person"
-              ? t("Your notes on this person")
-              : t("Your notes on this place")}
-          </h3>
+          {author?.vocabulary}
+
+          {author ? (
+            <h3 className="ct-sub mb-2">
+              {t("Your notes on this author")}
+              <span className="line" />
+            </h3>
+          ) : (
+            <h3 className="topic-heading">
+              {kind === "person"
+                ? t("Your notes on this person")
+                : t("Your notes on this place")}
+            </h3>
+          )}
           <div onClickCapture={props.onClickCapture}>
             <Editor
               markdown={props.file?.markdown ?? ""}
@@ -569,37 +632,43 @@ export function EntityPage(props: {
             />
           </div>
 
-          <div className="tl-sub">
-            {t("On the timeline")} · {entries.length}
-            <span className="line" />
-            <button
-              type="button"
-              className="inline-flex items-center gap-1 hover:text-foreground"
-              onClick={props.onOpenTimeline}
-            >
-              <CalendarRange className="size-3" aria-hidden />
-              {t("Open the timeline")}
-            </button>
-          </div>
-          {entries.length === 0 ? (
-            <p className="mt-2 text-[13px] text-muted-foreground">
-              {t("Nothing dated names them yet.")}
-            </p>
-          ) : (
-            entries.map((entry) => (
-              <TimelineRow
-                key={entry.key}
-                entry={entry}
-                actions={props.actions}
-                compact
-              />
-            ))
-          )}
+          {author?.works}
 
-          <div className="tl-sub">
-            {t("Sources that name them")} · {contents.sources.length}
-            <span className="line" />
-          </div>
+          {(!author || entries.length > 0) && (
+            <div className="tl-sub">
+              {t("On the timeline")} · {entries.length}
+              <span className="line" />
+              <button
+                type="button"
+                className="inline-flex items-center gap-1 hover:text-foreground"
+                onClick={props.onOpenTimeline}
+              >
+                <CalendarRange className="size-3" aria-hidden />
+                {t("Open the timeline")}
+              </button>
+            </div>
+          )}
+          {entries.length === 0
+            ? !author && (
+                <p className="mt-2 text-[13px] text-muted-foreground">
+                  {t("Nothing dated names them yet.")}
+                </p>
+              )
+            : entries.map((entry) => (
+                <TimelineRow
+                  key={entry.key}
+                  entry={entry}
+                  actions={props.actions}
+                  compact
+                />
+              ))}
+
+          {(!author || contents.sources.length > 0) && (
+            <div className="tl-sub">
+              {t("Sources that name them")} · {contents.sources.length}
+              <span className="line" />
+            </div>
+          )}
           {contents.sources.map(({ item, highlights }) => (
             <button
               type="button"

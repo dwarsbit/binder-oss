@@ -95,6 +95,10 @@ export interface Item {
   kind: Kind;
   status: Status | null;
   authors: string[];
+  /** Who translated the text in the file, as "Family, Given"; empty for an original. */
+  translators: string[];
+  /** The language of the text, as a code: `de`. Empty when not said: Binder reads it from the text. */
+  language: string;
   year: string;
   publishedIn: string;
   volume: string;
@@ -133,6 +137,8 @@ export interface Item {
    * page and how far down the page it is.
    */
   numbers: string[];
+  /** The pages of the file that hold the author's own text, as `7-244`; empty for all of them. */
+  authorPages: string;
   tags: string[];
   /** The topics the item is on as a whole. */
   topics: string[];
@@ -168,6 +174,8 @@ const KEYS = [
   "speakers",
   "dated",
   "authors",
+  "translators",
+  "language",
   "year",
   "published-in",
   "volume",
@@ -189,6 +197,7 @@ const KEYS = [
   "numbering",
   "cite-as",
   "numbers",
+  "author-pages",
   "tags",
   "topics",
   "people",
@@ -202,6 +211,7 @@ type Key = (typeof KEYS)[number];
 
 const LIST_KEYS = new Set<Key>([
   "authors",
+  "translators",
   "speakers",
   "numbers",
   "tags",
@@ -248,6 +258,8 @@ export function readItem(path: string, source: string): Item {
     kind,
     status: isStatus(statusText) ? statusText : null,
     authors: list(properties, "authors"),
+    translators: list(properties, "translators"),
+    language: text(properties, "language"),
     year: text(properties, "year"),
     publishedIn: text(properties, "published-in"),
     volume: text(properties, "volume"),
@@ -268,6 +280,7 @@ export function readItem(path: string, source: string): Item {
     numbering: text(properties, "numbering").toLowerCase(),
     citeAs: text(properties, "cite-as"),
     numbers: list(properties, "numbers"),
+    authorPages: text(properties, "author-pages"),
     tags: list(properties, "tags"),
     topics: list(properties, "topics"),
     highlightTopics: [],
@@ -348,6 +361,9 @@ export interface NewItem {
   kind: Kind;
   status?: Status | null;
   authors?: string[];
+  translators?: string[];
+  /** The language of the text, as a code: `de`. */
+  language?: string;
   year?: string;
   publishedIn?: string;
   volume?: string;
@@ -402,6 +418,8 @@ export function newItemSource(item: NewItem, added = today()): string {
     recorded: item.recorded ?? null,
     speakers: item.speakers ?? null,
     authors: item.authors ?? null,
+    translators: item.translators ?? null,
+    language: item.language ?? null,
     year: item.year ?? null,
     "published-in": item.publishedIn ?? null,
     volume: item.volume ?? null,

@@ -12,9 +12,10 @@ import {
   type Use,
 } from "../concepts";
 import {
-  changeMarkdown,
   changeNote,
   countForm,
+  differNote,
+  noteMarkdown,
   otherWords,
   proposeSenses,
   readConceptNote,
@@ -126,6 +127,15 @@ describe("the assistant's file for a concept", () => {
         quote: "Virtue, then, is a state of character",
       },
     ],
+    differ: [
+      {
+        text: "Hume asks what others approve of.",
+        label: "Hume, p. 1",
+        file: "items/Enquiry.pdf",
+        page: 1,
+        quote: "(4) useful or agreeable",
+      },
+    ],
     other: [],
   };
 
@@ -153,15 +163,56 @@ describe("the assistant's file for a concept", () => {
         "",
         "For Aristotle virtue is a state of character. [Aristotle, p. 1](../items/Ethics.pdf#page=1&text=Virtue%2C%20then%2C%20is%20a%20state%20of%20character)",
         "",
+        "## How they differ",
+        "",
+        "Hume asks what others approve of. [Hume, p. 1](../items/Enquiry.pdf#page=1&text=%284%29%20useful%20or%20agreeable)",
+        "",
       ].join("\n"),
     );
     expect(readConceptNote(text, "concepts/Virtue.md")).toEqual(note);
   });
 
   it("gives the note as a paragraph for your notes", () => {
-    expect(changeMarkdown(note, "concepts/Virtue.md")).toBe(
+    expect(noteMarkdown(note.change, "concepts/Virtue.md")).toBe(
       "For Aristotle virtue is a state of character. ([Aristotle, p. 1](../items/Ethics.pdf#page=1&text=Virtue%2C%20then%2C%20is%20a%20state%20of%20character))",
     );
+  });
+});
+
+describe("how the authors differ", () => {
+  const by = (title: string) => uses.filter((use) => use.source.item.title === title);
+  const authors = [
+    { name: "Aristotle", means: "A settled state.", uses: by("Ethics") },
+    { name: "David Hume", means: "", uses: by("Enquiry") },
+  ];
+
+  it("lists each author's own uses, and keeps what rests on one", async () => {
+    const { input, asked } = asking([
+      {
+        note: [
+          { text: "Aristotle means a state of character.", use: 1 },
+          { text: "Hume means what is useful.", use: by("Ethics").length + 1 },
+          { text: "Both agree.", use: 99 },
+        ],
+      },
+    ]);
+    const { change, unchecked } = await differNote({ ...input, authors });
+    expect(asked[0]).toContain(
+      "Aristotle (the researcher's own line: A settled state.):",
+    );
+    expect(asked[0]).toContain("David Hume:");
+    expect(change.map((sentence) => [sentence.text, sentence.file])).toEqual([
+      ["Aristotle means a state of character.", "items/Ethics.pdf"],
+      ["Hume means what is useful.", "items/Enquiry.pdf"],
+    ]);
+    expect(unchecked).toBe(1);
+  });
+
+  it("takes two authors", async () => {
+    const { input } = asking([]);
+    await expect(
+      differNote({ ...input, authors: authors.slice(0, 1) }),
+    ).rejects.toThrow(/two authors/);
   });
 });
 

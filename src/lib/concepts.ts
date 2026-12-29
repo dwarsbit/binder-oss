@@ -516,8 +516,19 @@ export interface KeptUse {
   otherWords?: boolean;
 }
 
+/** What a concept means for one author, and the words only they have for it. */
+export interface AuthorNote {
+  /** The author, by the name of their page. */
+  name: string;
+  /** Your line on what the term means for them. */
+  means: string;
+  /** Forms that count in their sources alone. */
+  forms: string[];
+}
+
 export interface UsesFile {
   senses: Sense[];
+  authors: AuthorNote[];
   /** Uses with a sense, and passages in other words you kept. */
   uses: KeptUse[];
   /** Uses you left out: they don't count. */
@@ -530,6 +541,7 @@ export interface UsesFile {
 
 export const EMPTY_USES: UsesFile = {
   senses: [],
+  authors: [],
   uses: [],
   leftOut: [],
   dismissed: [],
@@ -550,6 +562,8 @@ const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
 const USE_LINE =
   /^[-*] (?:\*\*(.+?)\*\* · )?\[([^\]]*)\]\(([^()\s]+)\)( · other words)? · “(.*)”\s*$/;
 const SENSE_LINE = /^[-*] \*\*(.+?)\*\*(?: · (.*))?$/;
+/** Under an author's line: “  - forms: indépendance, indépendant*”. */
+const FORMS_LINE = /^\s+[-*] forms: (.+)$/;
 
 export function readUseLine(line: string, dir: string): KeptUse | null {
   const found = USE_LINE.exec(line);
@@ -573,9 +587,10 @@ export function useLine(use: KeptUse, dir: string): string {
   return `- ${use.sense ? `**${use.sense}** · ` : ""}[${label}](${href})${use.otherWords ? " · other words" : ""} · “${oneLine(use.sentence)}”`;
 }
 
-type Section = "senses" | "uses" | "left-out" | null;
+type Section = "senses" | "authors" | "uses" | "left-out" | null;
 const SECTIONS: Record<string, Section> = {
   senses: "senses",
+  authors: "authors",
   uses: "uses",
   "left out": "left-out",
 };
@@ -587,6 +602,7 @@ export function readUses(source: string | undefined, conceptPath: string): UsesF
   const dir = parentOf(conceptPath);
   const file: UsesFile = {
     senses: [],
+    authors: [],
     uses: [],
     leftOut: [],
     dismissed: listOf(parseProperties(page.properties), "dismissed"),
@@ -606,6 +622,19 @@ export function readUses(source: string | undefined, conceptPath: string): UsesF
       const name = sense ? senseName(sense[1]) : "";
       if (name && !file.senses.some((other) => other.name === name)) {
         file.senses.push({ name, about: oneLine(sense![2] ?? "") });
+        continue;
+      }
+    } else if (section === "authors") {
+      const forms = FORMS_LINE.exec(line);
+      const last = file.authors[file.authors.length - 1];
+      if (forms && last) {
+        last.forms = uniqueForms([...last.forms, ...forms[1].split(",")]);
+        continue;
+      }
+      const author = SENSE_LINE.exec(line);
+      const name = author ? conceptName(author[1]) : "";
+      if (name && !file.authors.some((other) => other.name === name)) {
+        file.authors.push({ name, means: oneLine(author![2] ?? ""), forms: [] });
         continue;
       }
     } else if (section) {
@@ -628,6 +657,7 @@ export function readUses(source: string | undefined, conceptPath: string): UsesF
 /** Whether nothing is decided: the file can go. */
 export const noUses = (file: UsesFile) =>
   !file.senses.length &&
+  !file.authors.length &&
   !file.uses.length &&
   !file.leftOut.length &&
   !file.dismissed.length &&
@@ -668,6 +698,18 @@ export function writeUses(
         .map(
           (sense) =>
             `- **${sense.name}**${sense.about ? ` · ${oneLine(sense.about)}` : ""}`,
+        )
+        .join("\n"),
+    );
+  if (file.authors.length)
+    parts.push(
+      "## Authors",
+      file.authors
+        .map((author) =>
+          [
+            `- **${author.name}**${author.means ? ` · ${oneLine(author.means)}` : ""}`,
+            ...(author.forms.length ? [`  - forms: ${author.forms.join(", ")}`] : []),
+          ].join("\n"),
         )
         .join("\n"),
     );
@@ -756,6 +798,39 @@ export function usesIn(source: ConceptSource, matcher: Matcher): Found {
   }
   return result;
 }
+
+/**
+ * What to look for in each source: the concept's forms, and in an
+ * author's sources also the ones only they have. `authorsOf` gives the
+ * authors of a source; without it every source is looked through for the same.
+ */
+export function matchersOf(
+  concept: Pick<ConceptFile, "forms" | "leaveOut">,
+  notes: AuthorNote[],
+  authorsOf?: (source: ConceptSource) => string[],
+): (source: ConceptSource) => Matcher {
+  const made = new Map<string, Matcher>();
+  const get = (forms: string[]) => {
+    const key = forms.join("\n");
+    let matcher = made.get(key);
+    if (!matcher)
+      made.set(
+        key,
+        (matcher = matcherOf([...concept.forms, ...forms], concept.leaveOut)),
+      );
+    return matcher;
+  };
+  const own = new Map(
+    notes.filter((n) => n.forms.length).map((n) => [n.name, n.forms]),
+  );
+  if (!authorsOf || !own.size) return () => get([]);
+  return (source) => get(authorsOf(source).flatMap((name) => own.get(name) ?? []));
+}
+
+/** Looks through each source for what `matchers` gives for it. */
+export const findsWith =
+  (matchers: (source: ConceptSource) => Matcher) => (source: ConceptSource) =>
+    usesIn(source, matchers(source));
 
 /** A proposal of the assistant's for a use or a passage, as its file has it. */
 export interface ProposedUse extends KeptUse {
@@ -1222,6 +1297,53 @@ export function withLeftOut(file: UsesFile, use: UseAt, out: boolean): UsesFile 
   };
 }
 
+/** Changes what is kept on one author; an author with nothing left goes. */
+export function withAuthor(
+  file: UsesFile,
+  name: string,
+  changes: Partial<Omit<AuthorNote, "name">>,
+): UsesFile {
+  const before = file.authors.find((author) => author.name === name);
+  const next: AuthorNote = {
+    name,
+    means: oneLine(changes.means ?? before?.means ?? ""),
+    forms: uniqueForms(changes.forms ?? before?.forms ?? []),
+  };
+  const empty = !next.means && !next.forms.length;
+  return {
+    ...file,
+    authors: before
+      ? file.authors.flatMap((author) =>
+          author !== before ? [author] : empty ? [] : [next],
+        )
+      : empty
+        ? file.authors
+        : [...file.authors, next],
+  };
+}
+
+/** An author under another name, or joined with one who is there already. */
+export function renamedAuthor(file: UsesFile, from: string, to: string): UsesFile {
+  const gone = file.authors.find((author) => author.name === from);
+  if (!gone || from === to) return file;
+  const into = file.authors.find((author) => author.name === to);
+  if (!into)
+    return {
+      ...file,
+      authors: file.authors.map((author) =>
+        author === gone ? { ...gone, name: to } : author,
+      ),
+    };
+  return withAuthor(
+    { ...file, authors: file.authors.filter((author) => author !== gone) },
+    to,
+    {
+      means: [into.means, gone.means].filter(Boolean).join(" "),
+      forms: [...into.forms, ...gone.forms],
+    },
+  );
+}
+
 const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 /** Adds a sense, at the end. One by that name, or a ninth, is left out. */
@@ -1307,6 +1429,8 @@ export function conceptMarkdown(
   concept: ConceptFile,
   decided: UsesFile,
   found: ConceptUses,
+  /** A line on each author, where the concept is compared by author. */
+  authors: string[] = [],
 ): string {
   const counts = senseCounts(found.uses);
   const lines = [`# ${concept.name}`, ""];
@@ -1325,6 +1449,8 @@ export function conceptMarkdown(
       );
     lines.push("");
   }
+  if (authors.length)
+    lines.push(`## ${t("Authors")}`, "", ...authors.map((line) => `- ${line}`), "");
   if (concept.markdown.trim())
     lines.push(`## ${t("Notes")}`, "", concept.markdown.trim(), "");
   lines.push(`## ${t("Uses")}`, "");
@@ -1352,7 +1478,11 @@ const cell = (value: string) =>
  * row a use, with the first year its source may have been written. The
  * headings are in English, as the binder's files are.
  */
-export function conceptCsv(found: ConceptUses): string {
+export function conceptCsv(
+  found: ConceptUses,
+  /** More columns, after the sentence. */
+  more: Array<{ heading: string; cell: (use: Use) => string }> = [],
+): string {
   const rows = [
     [
       "written",
@@ -1364,6 +1494,7 @@ export function conceptCsv(found: ConceptUses): string {
       "form",
       "sense",
       "sentence",
+      ...more.map((column) => column.heading),
     ],
   ];
   for (const use of found.uses) {
@@ -1378,6 +1509,7 @@ export function conceptCsv(found: ConceptUses): string {
       use.form ?? "",
       use.sense ?? "",
       use.sentence,
+      ...more.map((column) => column.cell(use)),
     ]);
   }
   return rows.map((row) => row.map(cell).join(",")).join("\r\n") + "\r\n";

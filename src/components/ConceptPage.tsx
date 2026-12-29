@@ -57,6 +57,9 @@ import { ListName } from "./FilterBar";
 import { KindIcon } from "./KindIcon";
 import { t, tn } from "@scholarkit/i18n";
 
+/** The assistant's notes on a concept: how its use changes, and how its authors differ. */
+export type NoteKind = "change" | "differ";
+
 /** What a concept's page can do; all but opening are absent where nothing can change. */
 export interface ConceptActions {
   readOnly: boolean;
@@ -80,14 +83,14 @@ export interface ConceptActions {
   onKeepUses: (uses: Use[]) => void;
   onDismissUse: (use: Use) => void;
   /** Takes the assistant's note over into your notes, or dismisses it. */
-  onTakeNote: () => void;
-  onDismissNote: () => void;
+  onTakeNote: (note: NoteKind) => void;
+  onDismissNote: (note: NoteKind) => void;
   /** Opens a sentence of a source that a quote or a note rests on. */
   onOpenPlace: (place: { file: string; page: number | null; quote: string }) => void;
 }
 
 /** What the assistant can do for a concept. */
-export type ConceptRun = "senses" | "sort" | "other" | "change";
+export type ConceptRun = "senses" | "sort" | "other" | "change" | "differ";
 
 /** The assistant on a concept's page; absent where it can't run. */
 export interface ConceptAssistant {
@@ -258,7 +261,7 @@ export const placeText = (use: Pick<Use, "page" | "source">) =>
     ? placeMark(use.source.unit, use.page)
     : t("passage");
 
-function UseCard({
+export function UseCard({
   use,
   main,
   actions,
@@ -270,8 +273,11 @@ function UseCard({
   main: string;
   actions: ConceptActions;
   senses: Sense[];
-  /** Names the source too: where the uses of several sources stand together. */
-  cite?: boolean;
+  /**
+   * Names the source too, where the uses of several sources stand together: by its author,
+   * or by its title where the author is known.
+   */
+  cite?: "author" | "title";
 }) {
   const at = senses.findIndex((sense) => sense.name === use.sense);
   return (
@@ -300,12 +306,13 @@ function UseCard({
           <ArrowUpRight className="size-3" aria-hidden />
           {cite
             ? [
-                sourceLabel(use.source.item).who || use.source.item.title,
+                (cite === "author" && sourceLabel(use.source.item).who) ||
+                  use.source.item.title,
                 placeText(use),
               ].join(", ")
             : placeText(use)}
         </button>
-        {cite && use.source.date && (
+        {cite === "author" && use.source.date && (
           <span className="text-muted-foreground tabular-nums">
             {whenText(use.source.date)}
           </span>
@@ -589,11 +596,11 @@ function Senses({
   );
 }
 
-const QUIET =
+export const QUIET =
   "inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50 disabled:hover:bg-transparent";
 
 /** What the assistant can do next for the concept, or what it is doing. */
-function AssistantRow({
+export function AssistantRow({
   assistant,
   offers,
 }: {
@@ -749,13 +756,17 @@ function ProposedSenses({
   );
 }
 
-/** The assistant's note on how the use changes, each sentence with its use. */
-function ChangeNote({
-  change,
+/** A note of the assistant's on the uses, each sentence with the use it rests on. */
+export function AssistantNote({
+  kind,
+  title,
+  sentences,
   actions,
   onAgain,
 }: {
-  change: ChangeSentence[];
+  kind: NoteKind;
+  title: string;
+  sentences: ChangeSentence[];
   actions: ConceptActions;
   /** Has the assistant write it again; absent where it can't run. */
   onAgain?: () => void;
@@ -770,7 +781,7 @@ function ChangeNote({
     <div className="ct-note">
       <div className="ct-note-head">
         <Sparkles className="size-3.5 text-tint" aria-hidden />
-        <b>{t("How its use changes")}</b>
+        <b>{title}</b>
         <span className="m">{t("By the assistant. Check it against the uses.")}</span>
         <span className="grow" />
         {!actions.readOnly && (
@@ -778,7 +789,7 @@ function ChangeNote({
             <button
               type="button"
               className={cn(BUTTON, "h-6 px-2 text-xs")}
-              onClick={actions.onTakeNote}
+              onClick={() => actions.onTakeNote(kind)}
             >
               {t("Take over into my notes")}
             </button>
@@ -790,7 +801,7 @@ function ChangeNote({
             <button
               type="button"
               className={cn(QUIET, "h-6")}
-              onClick={actions.onDismissNote}
+              onClick={() => actions.onDismissNote(kind)}
             >
               {t("Dismiss")}
             </button>
@@ -798,7 +809,7 @@ function ChangeNote({
         )}
       </div>
       <p>
-        {change.map((sentence, i) => (
+        {sentences.map((sentence, i) => (
           <span key={i}>
             {sentence.text}
             <button
@@ -814,7 +825,7 @@ function ChangeNote({
         ))}
       </p>
       <div className="ct-refs">
-        {change.map((sentence, i) => (
+        {sentences.map((sentence, i) => (
           <button type="button" key={i} onClick={() => open(sentence)}>
             <span className="ct-cite">{i + 1}</span>
             {sentence.label}
@@ -888,6 +899,16 @@ export interface ConceptPageProps {
   editorRef: React.RefObject<TiptapEditor | null>;
   start?: React.ReactNode;
   end?: React.ReactNode;
+  /** The concept by author, in the place of its uses over time; absent where there is none. */
+  authors?: {
+    on: boolean;
+    onSwitch: (on: boolean) => void;
+    /** What the header offers for it, and the columns. */
+    offer: React.ReactNode;
+    body: React.ReactNode;
+  };
+  /** Forms that count in one author's sources alone. */
+  extraForms?: Array<{ form: string; author: string }>;
   onAbout: (about: string) => void;
   onMarkdown: (markdown: string) => void;
   /** Opens the forms and left-out phrases, to change them. */
@@ -903,7 +924,7 @@ export interface ConceptPageProps {
  * use in the order the sources were written.
  */
 export function ConceptPage(props: ConceptPageProps) {
-  const { concept, found, actions, senses, note, assistant } = props;
+  const { concept, found, actions, senses, note, assistant, extraForms } = props;
   const { readOnly } = actions;
   const [renaming, setRenaming] = useState(false);
   const [menu, setMenu] = useState<MenuAt | null>(null);
@@ -971,17 +992,21 @@ export function ConceptPage(props: ConceptPageProps) {
   ).length;
   const undated = withUses.filter((entry) => !entry.source.date).length;
 
+  const forms = useMemo(
+    () => [...new Set([...concept.forms, ...(extraForms ?? []).map((e) => e.form)])],
+    [concept.forms, extraForms],
+  );
   // The chart: by the form that found each use.
   const formSeries = useMemo<Series[]>(() => {
-    const colored = concept.forms.slice(0, concept.forms.length > 8 ? 7 : 8);
+    const colored = forms.slice(0, forms.length > 8 ? 7 : 8);
     return [
       ...colored.map((name, i) => ({ key: name, label: name, color: i })),
-      ...(concept.forms.length > colored.length
+      ...(forms.length > colored.length
         ? [{ key: "…", label: t("Other forms"), color: -1 }]
         : []),
       { key: "", label: t("Other words"), color: -1 },
     ];
-  }, [concept.forms]);
+  }, [forms]);
   const senseSeries = useMemo<Series[]>(
     () => [
       ...senses.map((entry, i) => ({ key: entry.name, label: entry.name, color: i })),
@@ -1122,6 +1147,35 @@ export function ConceptPage(props: ConceptPageProps) {
     />
   );
 
+  /** Over time or by author: in the header, or above the page where that is narrow. */
+  const views = props.authors && (
+    <>
+      <div className="tl-seg" role="tablist" aria-label={t("Show the uses")}>
+        {(
+          [
+            [false, t("Over time")],
+            [true, t("By author")],
+          ] as const
+        ).map(([on, label]) => (
+          <button
+            key={label}
+            type="button"
+            role="tab"
+            aria-selected={props.authors!.on === on}
+            onClick={() => {
+              props.authors!.onSwitch(on);
+              // The other view starts at its top, wherever this one was.
+              document.getElementById("page-scroll")?.scrollTo({ top: 0 });
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {props.authors.on && props.authors.offer}
+    </>
+  );
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <header className="flex h-11 flex-none items-center gap-2 border-b px-3 text-xs">
@@ -1153,6 +1207,7 @@ export function ConceptPage(props: ConceptPageProps) {
         <span className="flex-1 truncate text-muted-foreground tabular-nums">
           {summary}
         </span>
+        {views && <span className="hidden items-center gap-2 sm:flex">{views}</span>}
         {props.end}
         {!readOnly && (
           <button
@@ -1196,709 +1251,732 @@ export function ConceptPage(props: ConceptPageProps) {
       {menu && <ContextMenu menu={menu} onClose={() => setMenu(null)} />}
 
       <div className="min-h-0 flex-1 overflow-y-auto" id="page-scroll">
-        <article className="ct-wrap" key={`${concept.name}:${props.opened}`}>
-          <p className="text-2xs text-muted-foreground">{t("Concept")}</p>
-          <h2 className="topic-title">{concept.name}</h2>
-          {readOnly ? (
-            concept.about && <p className="topic-about">{concept.about}</p>
-          ) : (
-            <input
-              className="topic-about"
-              aria-label={t("What it means")}
-              placeholder={t("What the term means, in one line")}
-              value={about}
-              maxLength={300}
-              onChange={(event) => setAbout(event.target.value)}
-              onBlur={() => {
-                if (about.trim() !== concept.about) props.onAbout(about.trim());
-              }}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") event.currentTarget.blur();
-                if (event.key === "Escape") setAbout(concept.about);
-              }}
-            />
-          )}
-          <dl className="ct-props">
-            <dt>{t("Forms")}</dt>
-            <dd>
-              {concept.forms.map((name) => (
-                <span key={name} className="ct-chip">
-                  {name}
-                  {found && <b>{found.forms[name] ?? 0}</b>}
-                </span>
-              ))}
-              {!readOnly && (
-                <button
-                  type="button"
-                  className="ct-chip add"
-                  onClick={props.onEditForms}
-                >
-                  <Pencil className="size-3" aria-hidden />
-                  {t("Change forms…")}
-                </button>
+        {views && (
+          <div className="flex flex-wrap items-center gap-2 px-6 pt-3 text-xs sm:hidden">
+            {views}
+          </div>
+        )}
+        {props.authors?.on ? (
+          <div className="ca-wrap">{props.authors.body}</div>
+        ) : (
+          <article className="ct-wrap" key={`${concept.name}:${props.opened}`}>
+            <p className="text-2xs text-muted-foreground">{t("Concept")}</p>
+            <h2 className="topic-title">{concept.name}</h2>
+            {readOnly ? (
+              concept.about && <p className="topic-about">{concept.about}</p>
+            ) : (
+              <input
+                className="topic-about"
+                aria-label={t("What it means")}
+                placeholder={t("What the term means, in one line")}
+                value={about}
+                maxLength={300}
+                onChange={(event) => setAbout(event.target.value)}
+                onBlur={() => {
+                  if (about.trim() !== concept.about) props.onAbout(about.trim());
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") event.currentTarget.blur();
+                  if (event.key === "Escape") setAbout(concept.about);
+                }}
+              />
+            )}
+            <dl className="ct-props">
+              <dt>{t("Forms")}</dt>
+              <dd>
+                {concept.forms.map((name) => (
+                  <span key={name} className="ct-chip">
+                    {name}
+                    {found && <b>{found.forms[name] ?? 0}</b>}
+                  </span>
+                ))}
+                {extraForms?.map(({ form: name, author }) => (
+                  <span key={`${author}:${name}`} className="ct-chip">
+                    {t("{form}, only in {name}", { form: name, name: author })}
+                  </span>
+                ))}
+                {!readOnly && (
+                  <button
+                    type="button"
+                    className="ct-chip add"
+                    onClick={props.onEditForms}
+                  >
+                    <Pencil className="size-3" aria-hidden />
+                    {t("Change forms…")}
+                  </button>
+                )}
+              </dd>
+              {concept.leaveOut.length > 0 && (
+                <>
+                  <dt>{t("Left out")}</dt>
+                  <dd>
+                    {concept.leaveOut.map((phrase) => (
+                      <span key={phrase} className="ct-chip out">
+                        <s>“{phrase}”</s>
+                        {found && <b>{found.leftOut[phrase] ?? 0}</b>}
+                      </span>
+                    ))}
+                  </dd>
+                </>
               )}
-            </dd>
-            {concept.leaveOut.length > 0 && (
+            </dl>
+
+            {(senses.length > 0 || (!readOnly && uses.length > 0)) && (
               <>
-                <dt>{t("Left out")}</dt>
-                <dd>
-                  {concept.leaveOut.map((phrase) => (
-                    <span key={phrase} className="ct-chip out">
-                      <s>“{phrase}”</s>
-                      {found && <b>{found.leftOut[phrase] ?? 0}</b>}
-                    </span>
-                  ))}
-                </dd>
+                <div className="ct-sub">
+                  {t("Senses")}
+                  <span className="line" />
+                  <span className="ct-hint">
+                    {senses.length
+                      ? tn(
+                          counts.get(null) ?? 0,
+                          "{count} use not sorted yet",
+                          "{count} uses not sorted yet",
+                        )
+                      : t("What the term means, in up to eight senses")}
+                  </span>
+                </div>
+                <Senses senses={senses} counts={counts} actions={actions} />
+                {assistant && <AssistantRow assistant={assistant} offers={offers} />}
+                {note && note.senses.length > 0 && (
+                  <ProposedSenses
+                    senses={note.senses}
+                    actions={actions}
+                    full={senses.length >= MOST_SENSES}
+                  />
+                )}
               </>
             )}
-          </dl>
 
-          {(senses.length > 0 || (!readOnly && uses.length > 0)) && (
-            <>
-              <div className="ct-sub">
-                {t("Senses")}
-                <span className="line" />
-                <span className="ct-hint">
-                  {senses.length
-                    ? tn(
-                        counts.get(null) ?? 0,
-                        "{count} use not sorted yet",
-                        "{count} uses not sorted yet",
-                      )
-                    : t("What the term means, in up to eight senses")}
-                </span>
-              </div>
-              <Senses senses={senses} counts={counts} actions={actions} />
-              {assistant && <AssistantRow assistant={assistant} offers={offers} />}
-              {note && note.senses.length > 0 && (
-                <ProposedSenses
-                  senses={note.senses}
-                  actions={actions}
-                  full={senses.length >= MOST_SENSES}
-                />
-              )}
-            </>
-          )}
-
-          {!found ? (
-            <p
-              className="mt-8 flex items-center gap-1.5 text-xs text-muted-foreground"
-              role="status"
-            >
-              <Loader2 className="size-3.5 animate-spin" aria-hidden />
-              {props.progress.total > 1
-                ? t("Looking through your sources: {done} of {total}", props.progress)
-                : t("Looking through your sources…")}
-            </p>
-          ) : uses.length === 0 ? (
-            <p className="mt-8 text-[13px] text-muted-foreground">
-              {found.sources.length
-                ? t(
-                    "None of these forms is in the text of your sources. Change the forms, or add a source that uses the term.",
-                  )
-                : t(
-                    "This binder has no source with text yet. Add a PDF, an e-book or a web page, and its uses show here.",
+            {!found ? (
+              <p
+                className="mt-8 flex items-center gap-1.5 text-xs text-muted-foreground"
+                role="status"
+              >
+                <Loader2 className="size-3.5 animate-spin" aria-hidden />
+                {props.progress.total > 1
+                  ? t("Looking through your sources: {done} of {total}", props.progress)
+                  : t("Looking through your sources…")}
+              </p>
+            ) : uses.length === 0 ? (
+              <p className="mt-8 text-[13px] text-muted-foreground">
+                {found.sources.length
+                  ? t(
+                      "None of these forms is in the text of your sources. Change the forms, or add a source that uses the term.",
+                    )
+                  : t(
+                      "This binder has no source with text yet. Add a PDF, an e-book or a web page, and its uses show here.",
+                    )}
+              </p>
+            ) : (
+              <>
+                <div className="ct-sub">
+                  {t("Uses over time")}
+                  <span className="line" />
+                  <span className="ct-hint">
+                    {chart.size === 100 ? t("per century") : t("per decade")}
+                  </span>
+                  {senses.length > 0 && (
+                    <div className="tl-seg" role="tablist" aria-label={t("Chart by")}>
+                      {(
+                        [
+                          ["sense", t("By sense")],
+                          ["form", t("By form")],
+                        ] as const
+                      ).map(([id, label]) => (
+                        <button
+                          key={id}
+                          type="button"
+                          role="tab"
+                          aria-selected={by === id}
+                          onClick={() => setChartBy(id)}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
                   )}
-            </p>
-          ) : (
-            <>
-              <div className="ct-sub">
-                {t("Uses over time")}
-                <span className="line" />
-                <span className="ct-hint">
-                  {chart.size === 100 ? t("per century") : t("per decade")}
-                </span>
-                {senses.length > 0 && (
-                  <div className="tl-seg" role="tablist" aria-label={t("Chart by")}>
+                </div>
+                <div className="ct-over">
+                  {chart.periods.length > 0 ? (
+                    <UsesChart chart={chart} series={series} />
+                  ) : (
+                    <p className="pb-5 text-[13px] text-muted-foreground">
+                      {t("None of the sources that use the term has a date yet.")}
+                    </p>
+                  )}
+                  <div className="ct-legend">
+                    {legend.map((entry) => (
+                      <button
+                        key={entry.key}
+                        type="button"
+                        className="ct-leg"
+                        aria-pressed={picked !== "" && picked === entry.key}
+                        disabled={!entry.filters}
+                        title={t("Show only these uses")}
+                        onClick={() => pick(entry.key)}
+                      >
+                        <span className="ct-dot" style={senseColor(entry.color)} />
+                        <span className="truncate">{entry.label}</span>
+                        <span className="n">{entry.count}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                {chart.undated > 0 && (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {tn(
+                      chart.undated,
+                      "{count} use is in a source without a date, so it isn't in the chart.",
+                      "{count} uses are in sources without a date, so they aren't in the chart.",
+                    )}
+                  </p>
+                )}
+              </>
+            )}
+
+            {note && note.change.length > 0 ? (
+              <AssistantNote
+                kind="change"
+                title={t("How its use changes")}
+                sentences={note.change}
+                actions={actions}
+                onAgain={
+                  assistant && !assistant.busy && !assistant.running
+                    ? () => assistant.onRun("change")
+                    : undefined
+                }
+              />
+            ) : (
+              assistant &&
+              !assistant.running &&
+              uses.filter((use) => use.source.date).length >= 2 && (
+                <div className="ct-next">
+                  <button
+                    type="button"
+                    className={HEADER_BUTTON}
+                    disabled={assistant.busy}
+                    title={t(
+                      "The assistant writes a short note on how the use changes over time. Each sentence names the use it rests on.",
+                    )}
+                    onClick={() => assistant.onRun("change")}
+                  >
+                    <Sparkles className="size-3.5 text-tint" aria-hidden />
+                    {t("Describe how its use changes")}
+                  </button>
+                </div>
+              )
+            )}
+
+            <h3 className="ct-sub">
+              {t("Your notes on this concept")}
+              <span className="line" />
+            </h3>
+            <div className="mt-2" onClickCapture={props.onClickCapture}>
+              <Editor
+                markdown={concept.markdown}
+                readOnly={readOnly}
+                editorRef={props.editorRef}
+                onChange={(change) => props.onMarkdown(change.markdown)}
+              />
+            </div>
+
+            {uses.length > 0 && near?.length !== 0 && (
+              <>
+                <div className="ct-sub">
+                  {t("Words it appears with")}
+                  <span className="line" />
+                </div>
+                {near ? (
+                  <>
+                    <table className="ct-near">
+                      <tbody>
+                        {near.map(({ stretch, words }) => (
+                          <tr key={`${stretch.from}:${stretch.to}`}>
+                            <th scope="row">{stretchText(stretch)}</th>
+                            <td>
+                              {words.map((entry) => (
+                                <span key={entry.word} className="ct-chip">
+                                  {entry.word}
+                                  <b>{entry.count}</b>
+                                </span>
+                              ))}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {t(
+                        "Words that stand in a sentence with the term more often than elsewhere in your sources, by when the sources were written.",
+                      )}
+                    </p>
+                  </>
+                ) : (
+                  <p
+                    className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground"
+                    role="status"
+                  >
+                    <Loader2 className="size-3.5 animate-spin" aria-hidden />
+                    {t("Counting the words of your sources…")}
+                  </p>
+                )}
+              </>
+            )}
+
+            {found && uses.length > 0 && (
+              <>
+                <div className="ct-sub">
+                  {t("Uses")}
+                  <span className="line" />
+                  <div className="tl-seg" role="tablist">
                     {(
                       [
-                        ["sense", t("By sense")],
-                        ["form", t("By form")],
+                        ["date", t("By date")],
+                        ...(senses.length ? [["sense", t("By sense")] as const] : []),
+                        ["source", t("By source")],
                       ] as const
                     ).map(([id, label]) => (
                       <button
                         key={id}
                         type="button"
                         role="tab"
-                        aria-selected={by === id}
-                        onClick={() => setChartBy(id)}
+                        aria-selected={view === id}
+                        onClick={() => setView(id)}
                       >
                         {label}
                       </button>
                     ))}
                   </div>
-                )}
-              </div>
-              <div className="ct-over">
-                {chart.periods.length > 0 ? (
-                  <UsesChart chart={chart} series={series} />
-                ) : (
-                  <p className="pb-5 text-[13px] text-muted-foreground">
-                    {t("None of the sources that use the term has a date yet.")}
-                  </p>
-                )}
-                <div className="ct-legend">
-                  {legend.map((entry) => (
-                    <button
-                      key={entry.key}
-                      type="button"
-                      className="ct-leg"
-                      aria-pressed={picked !== "" && picked === entry.key}
-                      disabled={!entry.filters}
-                      title={t("Show only these uses")}
-                      onClick={() => pick(entry.key)}
-                    >
-                      <span className="ct-dot" style={senseColor(entry.color)} />
-                      <span className="truncate">{entry.label}</span>
-                      <span className="n">{entry.count}</span>
-                    </button>
-                  ))}
                 </div>
-              </div>
-              {chart.undated > 0 && (
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {tn(
-                    chart.undated,
-                    "{count} use is in a source without a date, so it isn't in the chart.",
-                    "{count} uses are in sources without a date, so they aren't in the chart.",
-                  )}
-                </p>
-              )}
-            </>
-          )}
 
-          {note && note.change.length > 0 ? (
-            <ChangeNote
-              change={note.change}
-              actions={actions}
-              onAgain={
-                assistant && !assistant.busy && !assistant.running
-                  ? () => assistant.onRun("change")
-                  : undefined
-              }
-            />
-          ) : (
-            assistant &&
-            !assistant.running &&
-            uses.filter((use) => use.source.date).length >= 2 && (
-              <div className="ct-next">
-                <button
-                  type="button"
-                  className={HEADER_BUTTON}
-                  disabled={assistant.busy}
-                  title={t(
-                    "The assistant writes a short note on how the use changes over time. Each sentence names the use it rests on.",
-                  )}
-                  onClick={() => assistant.onRun("change")}
-                >
-                  <Sparkles className="size-3.5 text-tint" aria-hidden />
-                  {t("Describe how its use changes")}
-                </button>
-              </div>
-            )
-          )}
-
-          <h3 className="ct-sub">
-            {t("Your notes on this concept")}
-            <span className="line" />
-          </h3>
-          <div className="mt-2" onClickCapture={props.onClickCapture}>
-            <Editor
-              markdown={concept.markdown}
-              readOnly={readOnly}
-              editorRef={props.editorRef}
-              onChange={(change) => props.onMarkdown(change.markdown)}
-            />
-          </div>
-
-          {uses.length > 0 && near?.length !== 0 && (
-            <>
-              <div className="ct-sub">
-                {t("Words it appears with")}
-                <span className="line" />
-              </div>
-              {near ? (
-                <>
-                  <table className="ct-near">
-                    <tbody>
-                      {near.map(({ stretch, words }) => (
-                        <tr key={`${stretch.from}:${stretch.to}`}>
-                          <th scope="row">{stretchText(stretch)}</th>
-                          <td>
-                            {words.map((entry) => (
-                              <span key={entry.word} className="ct-chip">
-                                {entry.word}
-                                <b>{entry.count}</b>
-                              </span>
-                            ))}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {t(
-                      "Words that stand in a sentence with the term more often than elsewhere in your sources, by when the sources were written.",
-                    )}
-                  </p>
-                </>
-              ) : (
-                <p
-                  className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground"
-                  role="status"
-                >
-                  <Loader2 className="size-3.5 animate-spin" aria-hidden />
-                  {t("Counting the words of your sources…")}
-                </p>
-              )}
-            </>
-          )}
-
-          {found && uses.length > 0 && (
-            <>
-              <div className="ct-sub">
-                {t("Uses")}
-                <span className="line" />
-                <div className="tl-seg" role="tablist">
-                  {(
-                    [
-                      ["date", t("By date")],
-                      ...(senses.length ? [["sense", t("By sense")] as const] : []),
-                      ["source", t("By source")],
-                    ] as const
-                  ).map(([id, label]) => (
-                    <button
-                      key={id}
-                      type="button"
-                      role="tab"
-                      aria-selected={view === id}
-                      onClick={() => setView(id)}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {proposedUses.length > 0 && (
-                <div className="ct-note dashed mt-3">
-                  <div className="ct-note-head">
-                    <Sparkles className="size-3.5 text-tint" aria-hidden />
-                    <b>
-                      {tn(
-                        proposedUses.length,
-                        "The assistant proposes a sense for {count} use",
-                        "The assistant proposes a sense for {count} uses",
-                      )}
-                    </b>
-                    <span className="m">
-                      {t("They show dashed and count once you keep them.")}
-                    </span>
-                    <span className="grow" />
-                    <button
-                      type="button"
-                      className={cn(QUIET, "h-6")}
-                      aria-pressed={proposedOnly}
-                      onClick={() => {
-                        setProposedOnly(!proposedOnly);
-                        if (view === "source") setView("date");
-                      }}
-                    >
-                      {proposedOnly ? t("Show all uses") : t("Show only these")}
-                    </button>
-                    {!readOnly && (
+                {proposedUses.length > 0 && (
+                  <div className="ct-note dashed mt-3">
+                    <div className="ct-note-head">
+                      <Sparkles className="size-3.5 text-tint" aria-hidden />
+                      <b>
+                        {tn(
+                          proposedUses.length,
+                          "The assistant proposes a sense for {count} use",
+                          "The assistant proposes a sense for {count} uses",
+                        )}
+                      </b>
+                      <span className="m">
+                        {t("They show dashed and count once you keep them.")}
+                      </span>
+                      <span className="grow" />
                       <button
                         type="button"
-                        className={cn(PRIMARY_BUTTON, "h-6 px-2 text-xs")}
-                        onClick={() => actions.onKeepUses(proposedUses)}
+                        className={cn(QUIET, "h-6")}
+                        aria-pressed={proposedOnly}
+                        onClick={() => {
+                          setProposedOnly(!proposedOnly);
+                          if (view === "source") setView("date");
+                        }}
                       >
-                        {t("Keep all")}
+                        {proposedOnly ? t("Show all uses") : t("Show only these")}
+                      </button>
+                      {!readOnly && (
+                        <button
+                          type="button"
+                          className={cn(PRIMARY_BUTTON, "h-6 px-2 text-xs")}
+                          onClick={() => actions.onKeepUses(proposedUses)}
+                        >
+                          {t("Keep all")}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {(notDated > 0 || undated > 0) && (
+                  <p className="mt-3 flex items-start gap-2 rounded-lg bg-tint-soft px-3 py-2 text-[12.5px]">
+                    <Info className="mt-0.5 size-3.5 flex-none text-tint" aria-hidden />
+                    <span>
+                      {notDated > 0 &&
+                        tn(
+                          notDated,
+                          "{count} source has no date for when it was written, so it stands at the year it was published.",
+                          "{count} sources have no date for when they were written, so they stand at the year they were published.",
+                        )}{" "}
+                      {undated > 0 &&
+                        tn(
+                          undated,
+                          "{count} source has no date at all and stands last.",
+                          "{count} sources have no date at all and stand last.",
+                        )}{" "}
+                      {view === "source"
+                        ? t("Set a date to put a source in its place.")
+                        : t("Set dates under By source.")}
+                    </span>
+                  </p>
+                )}
+
+                {view !== "source" && (
+                  <div className="tl-bar mt-3">
+                    {filter(
+                      t("Form"),
+                      form,
+                      t("Any"),
+                      forms.map((name) => [name, name]),
+                      setForm,
+                    )}
+                    {view === "date" &&
+                      senses.length > 0 &&
+                      filter(
+                        t("Sense"),
+                        sense,
+                        t("Any"),
+                        [
+                          ...senses.map((entry): [string, string] => [
+                            entry.name,
+                            entry.name,
+                          ]),
+                          [UNSORTED, t("Not sorted yet")],
+                        ],
+                        setSense,
+                      )}
+                    {filter(
+                      t("Source"),
+                      only,
+                      t("All {count}", { count: withUses.length }),
+                      withUses.map(({ source }) => [
+                        source.item.path,
+                        source.item.title,
+                      ]),
+                      setOnly,
+                    )}
+                    {(form || only || (view === "date" && sense)) && (
+                      <button
+                        type="button"
+                        className="h-7 rounded-md px-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+                        onClick={() => {
+                          setForm("");
+                          setSense("");
+                          setOnly("");
+                        }}
+                      >
+                        {t("Clear filters")}
                       </button>
                     )}
                   </div>
-                </div>
-              )}
+                )}
 
-              {(notDated > 0 || undated > 0) && (
-                <p className="mt-3 flex items-start gap-2 rounded-lg bg-tint-soft px-3 py-2 text-[12.5px]">
-                  <Info className="mt-0.5 size-3.5 flex-none text-tint" aria-hidden />
-                  <span>
-                    {notDated > 0 &&
-                      tn(
-                        notDated,
-                        "{count} source has no date for when it was written, so it stands at the year it was published.",
-                        "{count} sources have no date for when they were written, so they stand at the year they were published.",
-                      )}{" "}
-                    {undated > 0 &&
-                      tn(
-                        undated,
-                        "{count} source has no date at all and stands last.",
-                        "{count} sources have no date at all and stand last.",
-                      )}{" "}
-                    {view === "source"
-                      ? t("Set a date to put a source in its place.")
-                      : t("Set dates under By source.")}
-                  </span>
-                </p>
-              )}
-
-              {view !== "source" && (
-                <div className="tl-bar mt-3">
-                  {filter(
-                    t("Form"),
-                    form,
-                    t("Any"),
-                    concept.forms.map((name) => [name, name]),
-                    setForm,
-                  )}
-                  {view === "date" &&
-                    senses.length > 0 &&
-                    filter(
-                      t("Sense"),
-                      sense,
-                      t("Any"),
-                      [
-                        ...senses.map((entry): [string, string] => [
-                          entry.name,
-                          entry.name,
-                        ]),
-                        [UNSORTED, t("Not sorted yet")],
-                      ],
-                      setSense,
+                {view === "date" && (
+                  <>
+                    {shown.length === 0 && (
+                      <p className="mt-6 text-[13px] text-muted-foreground">
+                        {t("No use matches these filters.")}
+                      </p>
                     )}
-                  {filter(
-                    t("Source"),
-                    only,
-                    t("All {count}", { count: withUses.length }),
-                    withUses.map(({ source }) => [source.item.path, source.item.title]),
-                    setOnly,
-                  )}
-                  {(form || only || (view === "date" && sense)) && (
-                    <button
-                      type="button"
-                      className="h-7 rounded-md px-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
-                      onClick={() => {
-                        setForm("");
-                        setSense("");
-                        setOnly("");
-                      }}
-                    >
-                      {t("Clear filters")}
-                    </button>
-                  )}
-                </div>
-              )}
-
-              {view === "date" && (
-                <>
-                  {shown.length === 0 && (
-                    <p className="mt-6 text-[13px] text-muted-foreground">
-                      {t("No use matches these filters.")}
-                    </p>
-                  )}
-                  <div className="mt-2">
-                    {bySource.map((group) => {
-                      const { source } = group;
-                      const part = list(source.item.path, group.uses);
-                      return (
-                        <section className="ct-group" key={source.item.path}>
-                          <div className="ct-when">
-                            {source.date ? (
-                              <b>{whenText(source.date)}</b>
-                            ) : (
-                              <span className="text-muted-foreground">
-                                {t("No date")}
-                              </span>
-                            )}
-                            {!source.dated && source.date && (
-                              <small>{t("published")}</small>
-                            )}
-                          </div>
-                          <div className="ct-rail">
-                            <i className={source.dated ? undefined : "undated"} />
-                          </div>
-                          <div className="ct-body">
-                            <div className="ct-src">
-                              <KindIcon
-                                kind={source.item.kind}
-                                className="size-4 flex-none text-muted-foreground"
-                              />
-                              <button
-                                type="button"
-                                className="t text-left hover:underline"
-                                title={t("Open the source")}
-                                onClick={() => actions.onOpenItem(source.item.path)}
-                              >
-                                {sourceTitle(source)}
-                              </button>
-                              {!only && group.uses.length > FIRST ? (
-                                <button
-                                  type="button"
-                                  className="n"
-                                  onClick={part.fewer ?? part.more}
-                                >
-                                  {part.fewer
-                                    ? t("Show fewer")
-                                    : tn(
-                                        group.uses.length,
-                                        "Show all {count}",
-                                        "Show all {count}",
-                                      )}
-                                  {part.fewer ? (
-                                    <ChevronUp className="size-3" aria-hidden />
-                                  ) : (
-                                    <ChevronDown className="size-3" aria-hidden />
-                                  )}
-                                </button>
+                    <div className="mt-2">
+                      {bySource.map((group) => {
+                        const { source } = group;
+                        const part = list(source.item.path, group.uses);
+                        return (
+                          <section className="ct-group" key={source.item.path}>
+                            <div className="ct-when">
+                              {source.date ? (
+                                <b>{whenText(source.date)}</b>
                               ) : (
-                                <span className="n">
-                                  {tn(group.uses.length, "{count} use", "{count} uses")}
+                                <span className="text-muted-foreground">
+                                  {t("No date")}
                                 </span>
                               )}
+                              {!source.dated && source.date && (
+                                <small>{t("published")}</small>
+                              )}
                             </div>
-                            {part.uses.map((use) => (
-                              <UseCard
-                                key={use.id}
-                                use={use}
-                                main={concept.forms[0] ?? ""}
-                                actions={actions}
-                                senses={senses}
-                              />
-                            ))}
-                            {part.rest > 0 && (only || part.fewer) && (
+                            <div className="ct-rail">
+                              <i className={source.dated ? undefined : "undated"} />
+                            </div>
+                            <div className="ct-body">
+                              <div className="ct-src">
+                                <KindIcon
+                                  kind={source.item.kind}
+                                  className="size-4 flex-none text-muted-foreground"
+                                />
+                                <button
+                                  type="button"
+                                  className="t text-left hover:underline"
+                                  title={t("Open the source")}
+                                  onClick={() => actions.onOpenItem(source.item.path)}
+                                >
+                                  {sourceTitle(source)}
+                                </button>
+                                {!only && group.uses.length > FIRST ? (
+                                  <button
+                                    type="button"
+                                    className="n"
+                                    onClick={part.fewer ?? part.more}
+                                  >
+                                    {part.fewer
+                                      ? t("Show fewer")
+                                      : tn(
+                                          group.uses.length,
+                                          "Show all {count}",
+                                          "Show all {count}",
+                                        )}
+                                    {part.fewer ? (
+                                      <ChevronUp className="size-3" aria-hidden />
+                                    ) : (
+                                      <ChevronDown className="size-3" aria-hidden />
+                                    )}
+                                  </button>
+                                ) : (
+                                  <span className="n">
+                                    {tn(
+                                      group.uses.length,
+                                      "{count} use",
+                                      "{count} uses",
+                                    )}
+                                  </span>
+                                )}
+                              </div>
+                              {part.uses.map((use) => (
+                                <UseCard
+                                  key={use.id}
+                                  use={use}
+                                  main={concept.forms[0] ?? ""}
+                                  actions={actions}
+                                  senses={senses}
+                                />
+                              ))}
+                              {part.rest > 0 && (only || part.fewer) && (
+                                <button
+                                  type="button"
+                                  className="ct-more"
+                                  onClick={part.more}
+                                >
+                                  {tn(
+                                    Math.min(part.rest, MORE),
+                                    "Show {count} more",
+                                    "Show {count} more",
+                                  )}
+                                  <ChevronDown className="size-3" aria-hidden />
+                                </button>
+                              )}
+                            </div>
+                          </section>
+                        );
+                      })}
+                    </div>
+                  </>
+                )}
+
+                {view === "sense" && (
+                  <div className="mt-2">
+                    {bySense.map((group) => {
+                      const key = `sense:${group.name ?? ""}`;
+                      const all = group.uses;
+                      const limit = open[key] ?? FIRST;
+                      const at = senses.findIndex((entry) => entry.name === group.name);
+                      return (
+                        <section className="ct-by-sense" key={key}>
+                          <div className="ct-src">
+                            <span className="ct-dot" style={senseColor(at)} />
+                            <span className="t">
+                              <b>{group.name ?? t("Not sorted yet")}</b>
+                              {at >= 0 && senses[at].about && (
+                                <span className="text-muted-foreground">
+                                  {" · "}
+                                  {senses[at].about}
+                                </span>
+                              )}
+                            </span>
+                            {all.length > FIRST ? (
                               <button
                                 type="button"
-                                className="ct-more"
-                                onClick={part.more}
+                                className="n"
+                                onClick={() =>
+                                  setOpen((now) => ({
+                                    ...now,
+                                    [key]: limit > FIRST ? FIRST : MORE,
+                                  }))
+                                }
                               >
-                                {tn(
-                                  Math.min(part.rest, MORE),
-                                  "Show {count} more",
-                                  "Show {count} more",
+                                {limit > FIRST
+                                  ? t("Show fewer")
+                                  : tn(
+                                      all.length,
+                                      "Show all {count}",
+                                      "Show all {count}",
+                                    )}
+                                {limit > FIRST ? (
+                                  <ChevronUp className="size-3" aria-hidden />
+                                ) : (
+                                  <ChevronDown className="size-3" aria-hidden />
                                 )}
-                                <ChevronDown className="size-3" aria-hidden />
                               </button>
+                            ) : (
+                              <span className="n">
+                                {tn(all.length, "{count} use", "{count} uses")}
+                              </span>
                             )}
                           </div>
+                          {all.length === 0 && (
+                            <p className="mt-1.5 text-xs text-muted-foreground">
+                              {t("No uses have this sense yet.")}
+                            </p>
+                          )}
+                          {all.slice(0, limit).map((use) => (
+                            <UseCard
+                              key={use.id}
+                              use={use}
+                              main={concept.forms[0] ?? ""}
+                              actions={actions}
+                              senses={senses}
+                              cite="author"
+                            />
+                          ))}
+                          {limit > FIRST && all.length > limit && (
+                            <button
+                              type="button"
+                              className="ct-more"
+                              onClick={() =>
+                                setOpen((now) => ({ ...now, [key]: limit + MORE }))
+                              }
+                            >
+                              {tn(
+                                Math.min(all.length - limit, MORE),
+                                "Show {count} more",
+                                "Show {count} more",
+                              )}
+                              <ChevronDown className="size-3" aria-hidden />
+                            </button>
+                          )}
                         </section>
                       );
                     })}
                   </div>
-                </>
-              )}
-
-              {view === "sense" && (
-                <div className="mt-2">
-                  {bySense.map((group) => {
-                    const key = `sense:${group.name ?? ""}`;
-                    const all = group.uses;
-                    const limit = open[key] ?? FIRST;
-                    const at = senses.findIndex((entry) => entry.name === group.name);
-                    return (
-                      <section className="ct-by-sense" key={key}>
-                        <div className="ct-src">
-                          <span className="ct-dot" style={senseColor(at)} />
-                          <span className="t">
-                            <b>{group.name ?? t("Not sorted yet")}</b>
-                            {at >= 0 && senses[at].about && (
-                              <span className="text-muted-foreground">
-                                {" · "}
-                                {senses[at].about}
-                              </span>
-                            )}
-                          </span>
-                          {all.length > FIRST ? (
-                            <button
-                              type="button"
-                              className="n"
-                              onClick={() =>
-                                setOpen((now) => ({
-                                  ...now,
-                                  [key]: limit > FIRST ? FIRST : MORE,
-                                }))
-                              }
-                            >
-                              {limit > FIRST
-                                ? t("Show fewer")
-                                : tn(
-                                    all.length,
-                                    "Show all {count}",
-                                    "Show all {count}",
-                                  )}
-                              {limit > FIRST ? (
-                                <ChevronUp className="size-3" aria-hidden />
-                              ) : (
-                                <ChevronDown className="size-3" aria-hidden />
-                              )}
-                            </button>
-                          ) : (
-                            <span className="n">
-                              {tn(all.length, "{count} use", "{count} uses")}
-                            </span>
-                          )}
-                        </div>
-                        {all.length === 0 && (
-                          <p className="mt-1.5 text-xs text-muted-foreground">
-                            {t("No uses have this sense yet.")}
-                          </p>
-                        )}
-                        {all.slice(0, limit).map((use) => (
-                          <UseCard
-                            key={use.id}
-                            use={use}
-                            main={concept.forms[0] ?? ""}
-                            actions={actions}
-                            senses={senses}
-                            cite
-                          />
-                        ))}
-                        {limit > FIRST && all.length > limit && (
-                          <button
-                            type="button"
-                            className="ct-more"
-                            onClick={() =>
-                              setOpen((now) => ({ ...now, [key]: limit + MORE }))
-                            }
-                          >
-                            {tn(
-                              Math.min(all.length - limit, MORE),
-                              "Show {count} more",
-                              "Show {count} more",
-                            )}
-                            <ChevronDown className="size-3" aria-hidden />
-                          </button>
-                        )}
-                      </section>
-                    );
-                  })}
-                </div>
-              )}
-
-              {view === "source" && (
-                <table className="tl-table ct-table">
-                  <thead>
-                    <tr>
-                      <th>{t("Written")}</th>
-                      <th>{t("Source")}</th>
-                      <th>{t("Published")}</th>
-                      <th className="n">{t("Uses")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {found.sources.map(({ source, uses: count }) => (
-                      <tr
-                        key={source.item.path}
-                        className={cn(!source.dated && "miss", !count && "plain")}
-                        tabIndex={count ? 0 : undefined}
-                        title={count ? t("Show the uses in this source") : undefined}
-                        onClick={() => {
-                          if (!count) return;
-                          setOnly(source.item.path);
-                          setView("date");
-                        }}
-                        onKeyDown={(event) => {
-                          if (event.key !== "Enter" || !count) return;
-                          setOnly(source.item.path);
-                          setView("date");
-                        }}
-                      >
-                        <td className="w">
-                          <span className={cn("ct-date", !source.dated && "miss")}>
-                            {source.date ? whenText(source.date) : t("No date")}
-                          </span>
-                        </td>
-                        <td>
-                          <span className="nm">
-                            <KindIcon
-                              kind={source.item.kind}
-                              className="size-4 flex-none text-muted-foreground"
-                            />
-                            {sourceTitle(source)}
-                          </span>
-                          {!source.dated && (
-                            <div className="why">
-                              {source.date
-                                ? t(
-                                    "Not dated yet: placed by the year it was published.",
-                                  )
-                                : t("Not dated yet, and no year it was published.")}
-                              {!readOnly && (
-                                <SetDate
-                                  onSet={(edtf) =>
-                                    actions.onSetDate(source.item.path, edtf)
-                                  }
-                                />
-                              )}
-                            </div>
-                          )}
-                        </td>
-                        <td className="m tabular-nums">{source.item.year}</td>
-                        <td className="n">{count}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-
-              {found.hidden.length > 0 && (
-                <div className="mt-6">
-                  <button
-                    type="button"
-                    className="ct-more"
-                    onClick={() => setHiddenShown(!hiddenShown)}
-                  >
-                    {tn(
-                      found.hidden.length,
-                      "{count} use you left out",
-                      "{count} uses you left out",
-                    )}
-                    {hiddenShown ? (
-                      <ChevronUp className="size-3" aria-hidden />
-                    ) : (
-                      <ChevronDown className="size-3" aria-hidden />
-                    )}
-                  </button>
-                  {hiddenShown &&
-                    found.hidden.map((use) => (
-                      <div className="ct-use" key={use.id}>
-                        <p className="q text-muted-foreground">
-                          <Marked use={use} />
-                        </p>
-                        <div className="m">
-                          <button
-                            type="button"
-                            className="tl-src"
-                            onClick={() => actions.onOpenUse(use)}
-                          >
-                            <ArrowUpRight className="size-3" aria-hidden />
-                            {[sourceLabel(use.source.item).who, placeText(use)]
-                              .filter(Boolean)
-                              .join(", ")}
-                          </button>
-                          <span className="grow" />
-                          {!readOnly && (
-                            <button
-                              type="button"
-                              className={cn(BUTTON, "h-6 px-2 text-xs")}
-                              onClick={() => actions.onLeaveOut(use, false)}
-                            >
-                              <Undo2 className="mr-1 inline size-3" aria-hidden />
-                              {t("Put back")}
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                </div>
-              )}
-              <p className="mt-8 text-xs text-muted-foreground">
-                {t(
-                  "Uses are counted in the text Binder could read of each source. A word a scan's recognition misread isn't found.",
                 )}
-              </p>
-            </>
-          )}
-        </article>
+
+                {view === "source" && (
+                  <table className="tl-table ct-table">
+                    <thead>
+                      <tr>
+                        <th>{t("Written")}</th>
+                        <th>{t("Source")}</th>
+                        <th>{t("Published")}</th>
+                        <th className="n">{t("Uses")}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {found.sources.map(({ source, uses: count }) => (
+                        <tr
+                          key={source.item.path}
+                          className={cn(!source.dated && "miss", !count && "plain")}
+                          tabIndex={count ? 0 : undefined}
+                          title={count ? t("Show the uses in this source") : undefined}
+                          onClick={() => {
+                            if (!count) return;
+                            setOnly(source.item.path);
+                            setView("date");
+                          }}
+                          onKeyDown={(event) => {
+                            if (event.key !== "Enter" || !count) return;
+                            setOnly(source.item.path);
+                            setView("date");
+                          }}
+                        >
+                          <td className="w">
+                            <span className={cn("ct-date", !source.dated && "miss")}>
+                              {source.date ? whenText(source.date) : t("No date")}
+                            </span>
+                          </td>
+                          <td>
+                            <span className="nm">
+                              <KindIcon
+                                kind={source.item.kind}
+                                className="size-4 flex-none text-muted-foreground"
+                              />
+                              {sourceTitle(source)}
+                            </span>
+                            {!source.dated && (
+                              <div className="why">
+                                {source.date
+                                  ? t(
+                                      "Not dated yet: placed by the year it was published.",
+                                    )
+                                  : t("Not dated yet, and no year it was published.")}
+                                {!readOnly && (
+                                  <SetDate
+                                    onSet={(edtf) =>
+                                      actions.onSetDate(source.item.path, edtf)
+                                    }
+                                  />
+                                )}
+                              </div>
+                            )}
+                          </td>
+                          <td className="m tabular-nums">{source.item.year}</td>
+                          <td className="n">{count}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+
+                {found.hidden.length > 0 && (
+                  <div className="mt-6">
+                    <button
+                      type="button"
+                      className="ct-more"
+                      onClick={() => setHiddenShown(!hiddenShown)}
+                    >
+                      {tn(
+                        found.hidden.length,
+                        "{count} use you left out",
+                        "{count} uses you left out",
+                      )}
+                      {hiddenShown ? (
+                        <ChevronUp className="size-3" aria-hidden />
+                      ) : (
+                        <ChevronDown className="size-3" aria-hidden />
+                      )}
+                    </button>
+                    {hiddenShown &&
+                      found.hidden.map((use) => (
+                        <div className="ct-use" key={use.id}>
+                          <p className="q text-muted-foreground">
+                            <Marked use={use} />
+                          </p>
+                          <div className="m">
+                            <button
+                              type="button"
+                              className="tl-src"
+                              onClick={() => actions.onOpenUse(use)}
+                            >
+                              <ArrowUpRight className="size-3" aria-hidden />
+                              {[sourceLabel(use.source.item).who, placeText(use)]
+                                .filter(Boolean)
+                                .join(", ")}
+                            </button>
+                            <span className="grow" />
+                            {!readOnly && (
+                              <button
+                                type="button"
+                                className={cn(BUTTON, "h-6 px-2 text-xs")}
+                                onClick={() => actions.onLeaveOut(use, false)}
+                              >
+                                <Undo2 className="mr-1 inline size-3" aria-hidden />
+                                {t("Put back")}
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                  </div>
+                )}
+                <p className="mt-8 text-xs text-muted-foreground">
+                  {t(
+                    "Uses are counted in the text Binder could read of each source. A word a scan's recognition misread isn't found.",
+                  )}
+                </p>
+              </>
+            )}
+          </article>
+        )}
       </div>
     </div>
   );

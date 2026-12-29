@@ -17,6 +17,7 @@ import {
   Sparkles,
   Tag,
   TextSearch,
+  UserPen,
 } from "lucide-react";
 import { useRef, useState } from "react";
 import { DownloadApps } from "@scholarkit/account-menu";
@@ -57,6 +58,8 @@ export interface SidebarProps {
   counts: Record<"inbox" | "reading" | "notes", number>;
   /** How many concepts the binder follows. */
   concepts: number;
+  /** How many people wrote its sources; absent where authors have no pages. */
+  authors?: number;
   tags: Array<{ tag: string; count: number }>;
   /** The saved lists, with how many items each shows. */
   lists: Array<{ name: string; count: number }>;
@@ -625,6 +628,15 @@ export function Sidebar(props: SidebarProps) {
             active={active === "concepts" || active.startsWith("concept:")}
             onClick={() => props.onView({ kind: "concepts" })}
           />
+          {props.authors !== undefined && (
+            <NavRow
+              icon={<UserPen className={ICON} aria-hidden />}
+              label={t("Authors")}
+              count={props.authors || undefined}
+              active={active === "authors" || active.startsWith("author:")}
+              onClick={() => props.onView({ kind: "authors" })}
+            />
+          )}
           {props.references && (
             <NavRow
               icon={<BookCheck className={ICON} aria-hidden />}

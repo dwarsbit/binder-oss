@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.4 (unreleased)
+
+- **Concepts**: the assistant no longer reads a source you keep it away from when it proposes senses, sorts uses or describes how the use changes.
+- **Concepts**: a sentence of the assistant's note stays in it when the passage it rests on has parentheses.
+
 ## 0.35.3 (2026-12-28)
 
 - **App list**: the list behind Binder's icon at the top left shows the main apps and the smaller ones side by side, so it fits on your screen. **Dashboard** opens all your projects, and **Scholarkit home** and **Documentation** open our website.

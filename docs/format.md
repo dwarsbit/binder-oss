@@ -281,6 +281,8 @@ it doesn't know, such as your own properties, are kept as written.
 | `recorded`       | When an interview took place, as `YYYY-MM-DD`. From version 4.                                                                                                                                                                                                        |
 | `speakers`       | Who speaks in an interview, as a list, in the order they first speak: `[You, P03]`. From version 4.                                                                                                                                                                   |
 | `authors`        | The authors, each as “Family, Given”, or an organization by its name.                                                                                                                                                                                                 |
+| `translators`    | Who translated it, each as “Family, Given”.                                                                                                                                                                                                                           |
+| `language`       | The language of the text, as a code: `de`, `grc`. Without it, Binder reads the language from the text itself.                                                                                                                                                         |
 | `year`           | The year it was published.                                                                                                                                                                                                                                            |
 | `published-in`   | The journal, the book a chapter is in, the proceedings or the website.                                                                                                                                                                                                |
 | `volume`         | The volume of the journal or series.                                                                                                                                                                                                                                  |
@@ -301,6 +303,7 @@ it doesn't know, such as your own properties, are kept as written.
 | `numbering`      | What passages in the work are numbered in, when its author and title don't say it, such as `stephanus`; `pages` for a work cited by the pages of its own edition: see [Passages](#passages). From version 6.                                                          |
 | `cite-as`        | What citations call the work, as `Rep.`, when it isn't its usual short title. From version 6.                                                                                                                                                                         |
 | `numbers`        | The work's numbers in the item's file that you checked, as a list: `514a @ 223:0.1089`. `none` when the file has none to read. From version 6.                                                                                                                        |
+| `author-pages`   | The pages of the item's file that its authors wrote, when an introduction or notes by others are in it too: `7-244`, `7-` or `-244`. See [By author](#by-author).                                                                                                     |
 | `tags`           | Tags, as a list.                                                                                                                                                                                                                                                      |
 | `topics`         | The topics the whole item is on, by name, as a list: see [Topics](#topics). From version 2.                                                                                                                                                                           |
 | `people`         | The people the whole item is about, by name, as a list: see [People, places and dates](#people-places-and-dates). From version 5.                                                                                                                                     |
@@ -334,7 +337,7 @@ linked: qhzkvbtrmwpxaeydslcu
 Your account keeps the copies in step while each of the binders is yours
 alone. These stay the same in all of them:
 
-- the details, from `title` to `numbers`, without `status`
+- the details, from `title` to `author-pages`, without `status`
 - the original file, the text recognized in it, and an interview's
   recording and transcript
 - the highlights, without the topics, people and places they are on
@@ -904,15 +907,16 @@ lived: 1533-04-24/1584-07-10
 My notes on him, in blocks, as in an item.
 ```
 
-| Property        | Value                                                                                                              |
-| --------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `kind`          | `person` or `place`. A file with it is a person or a place, not an item.                                           |
-| `about`         | One line on who or what they are. It can be left out.                                                              |
-| `also-known-as` | Other names the sources use for them, as a list. It can be left out.                                               |
-| `lived`         | When a person lived, as a [date](#dates) from birth to death: `1533/1584`, `../1576` when only the death is known. |
-| `location`      | Where a place is, for the map: latitude and longitude in degrees, `52.16011, 4.49701`. It can be left out.         |
-| `wikidata`      | The Wikidata item a place was found as, `Q43631`. It can be left out.                                              |
-| `whg`           | The World Historical Gazetteer place it was found as instead, by its ID. It can be left out.                       |
+| Property          | Value                                                                                                                      |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `kind`            | `person` or `place`. A file with it is a person or a place, not an item.                                                   |
+| `about`           | One line on who or what they are. It can be left out.                                                                      |
+| `also-known-as`   | Other names the sources use for them, as a list. It can be left out.                                                       |
+| `not-the-same-as` | People with a name much like theirs who are someone else, as a list, so that Binder doesn't ask again. It can be left out. |
+| `lived`           | When a person lived, as a [date](#dates) from birth to death: `1533/1584`, `../1576` when only the death is known.         |
+| `location`        | Where a place is, for the map: latitude and longitude in degrees, `52.16011, 4.49701`. It can be left out.                 |
+| `wikidata`        | The Wikidata item a place was found as, `Q43631`. It can be left out.                                                      |
+| `whg`             | The World Historical Gazetteer place it was found as instead, by its ID. It can be left out.                               |
 
 The body is your notes. Lines of the front matter Binder doesn't know
 are kept as written.
@@ -946,6 +950,13 @@ mention of it get the new name; when two are the same, merging them
 keeps the first, with the other's names under `also-known-as`. When one
 is deleted, it goes from every item and highlight, and its file moves to
 the trash.
+
+The authors of the binder's sources are people too, by the names in the
+items' `authors`: “Rousseau, Jean-Jacques” is
+`people/Jean-Jacques Rousseau.md`. An item keeps the name its source
+gives. Two spellings are one author when a person's file has the other
+under `also-known-as`. The order of the names doesn't matter:
+“Kant, Immanuel” and “Immanuel Kant” are one without it.
 
 ### Dates
 
@@ -1083,6 +1094,12 @@ concept: Virtue
 - **Excellence of character** · A settled state of character that makes a person good.
 - **Useful or agreeable quality** · Whatever others approve of as useful or pleasing.
 
+## Authors
+
+- **Aristotle** · The mean between too much and too little, reached by habit.
+  - forms: aretē, ἀρετ*
+- **David Hume** · What anyone would be glad to find in a person.
+
 ## Uses
 
 - **Excellence of character** · [p. 36](../items/Nicomachean%20Ethics.pdf#page=36) · “Virtue, then, is a state of character concerned with choice, lying in a mean.”
@@ -1096,6 +1113,10 @@ concept: Virtue
 - **Senses** lists the senses you tell apart, in your order: a name in
   bold and, after `·`, one line on what it means. A concept has up to
   eight.
+- **Authors** has a line for each author you wrote something on: the name
+  of their page in bold and, after `·`, one line on what the term means
+  for them. `forms` under it lists the forms that count in their sources
+  alone. See [By author](#by-author).
 - **Uses** has a line for each use you gave a sense: the sense in bold,
   a [link to its page](#a-link-to-a-page) in the source's file, and the
   sentence between `“` and `”`. A use has one sense. A use without a
@@ -1117,6 +1138,20 @@ deleted, its uses are not sorted again. When a concept gets another
 name, its files do too; when it is deleted, they move to the trash.
 Lines Binder doesn't know are kept as written. The file goes when
 nothing is left in it.
+
+### By author
+
+The same uses can be compared by who wrote the sources. A source by two
+people counts for both.
+
+- `author-pages` tells which pages of an item's file are the authors'
+  own text. A use on another page, such as in a translator's
+  introduction, stays a use of the concept over time, but doesn't count
+  for the author. Without it, the whole file counts.
+- An author's sources are grouped by `language` and `translators`, so
+  the words of the original stand apart from those of a translation.
+- When an author gets another name, or two turn out to be one person,
+  their lines under **Authors** follow.
 
 ### What the assistant proposes
 
@@ -1145,6 +1180,10 @@ written: 2026-12-22
 
 For Aristotle virtue is a settled state of character. [Aristotle, p. 36](../items/Nicomachean%20Ethics.pdf#page=36&text=Virtue%2C%20then%2C%20is%20a%20state%20of%20character)
 Hume counts every quality that is useful or agreeable. [Hume, p. 104](../items/Enquiry.pdf#page=104&text=Every%20virtue%20is%20useful%20or%20agreeable)
+
+## How they differ
+
+Aristotle asks what a person is, Hume what others see in them. [Hume, p. 104](../items/Enquiry.pdf#page=104&text=Every%20virtue%20is%20useful%20or%20agreeable)
 ```
 
 - **Proposed senses** has a line for each sense, as in the uses file,
@@ -1156,6 +1195,8 @@ Hume counts every quality that is useful or agreeable. [Hume, p. 104](../items/E
 - **How its use changes** is a short note, a sentence a line. Each
   sentence ends in a link to the use it rests on; a sentence the
   assistant gave without a use of the sources is left out.
+- **How they differ** is a note of the same kind, on the authors you
+  compared.
 
 The front matter is that of [what the assistant wrote](#what-the-assistant-wrote)
 about an item. The file goes when nothing is left in it.
@@ -1164,7 +1205,10 @@ about an item. The file goes when nothing is left in it.
 write the concept as Markdown (what it means, its forms, the senses,
 your notes and every use by source) or its uses as a CSV file: when the
 source was written, the year, whether that date is `dated`, the author,
-the source, the page, the form, the sense and the sentence.
+the source, the page, the form, the sense and the sentence. With
+[authors](#by-author), the Markdown also has your line and the words of
+each, and the CSV file has the language, the translator and whether the
+page is the author's own.
 
 ## What Binder can rebuild
 

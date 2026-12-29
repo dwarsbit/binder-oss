@@ -273,6 +273,7 @@ describe("the uses of a concept", () => {
   const concept = readConceptFile("concepts/Virtue.md", VIRTUE);
   const matcher = matcherOf(concept.forms, concept.leaveOut);
   const decided: UsesFile = {
+    authors: [],
     senses: [
       { name: "Excellence of character", about: "A settled state." },
       { name: "Useful or agreeable quality", about: "" },

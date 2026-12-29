@@ -194,6 +194,7 @@ import {
   librariesOf,
   zoteroItemFile,
   zoteroReference,
+  zoteroTranslators,
   type ZoteroItem,
   type ZoteroLibrary,
 } from "@scholarkit/editor/references/zotero";
@@ -257,7 +258,25 @@ import {
   type View,
 } from "@/lib/items";
 import type { Elsewhere } from "@/lib/elsewhere";
+import { startYear } from "@/lib/dates";
 import { itemOfBinderSource, keysOf, readPlace } from "@/lib/outside";
+import { authorsOf, NO_AUTHORS, sameSpelling } from "@/lib/authors";
+import {
+  authorSummaries,
+  columnsOf,
+  AUTHOR_CELLS,
+  authorLine,
+  languageOf,
+  MOST_COLUMNS,
+  shownColumns,
+} from "@/lib/by-author";
+import { hasConceptAuthors } from "@/lib/concept-authors";
+import { languageCode, languageOfPages } from "@/lib/text-language";
+import { AuthorDialog, type AuthorChanges } from "@/components/AuthorDialog";
+import { AuthorsPage } from "@/components/AuthorsPage";
+import { AuthorWorks } from "@/components/AuthorWorks";
+import { AuthorVocabulary, type VocabularyRow } from "@/components/AuthorVocabulary";
+import { ConceptAuthors } from "@/components/ConceptAuthors";
 import { useLinks } from "@/lib/use-links";
 import { useOutside } from "@/lib/use-outside";
 import {
@@ -403,7 +422,12 @@ import {
   conceptFiles,
   conceptSources,
   conceptUses,
+  findsWith,
   matcherOf,
+  matchersOf,
+  renamedAuthor,
+  sourceDate,
+  withAuthor,
   readConceptFile,
   conceptMarkdown,
   conceptName,
@@ -423,7 +447,8 @@ import {
   type UsesFile,
 } from "@/lib/concepts";
 import {
-  changeMarkdown,
+  differNote,
+  noteMarkdown,
   changeNote,
   countForm,
   emptyConceptNote,
@@ -443,6 +468,8 @@ import {
 } from "@/lib/assistant/concepts";
 import {
   useConceptSources,
+  useAllConcepts,
+  useAuthorsOfSource,
   useConceptSummaries,
   useConceptUses,
 } from "@/lib/use-concepts";
@@ -829,6 +856,13 @@ export default function App({
   const entityEditor = useRef<TiptapEditor | null>(null);
   /** The term being tracked, or the concept whose forms are being changed. */
   const [tracking, setTracking] = useState<{ concept: string | null } | null>(null);
+  /** Whether a concept shows by author, and who you compare on it, by its path. */
+  const [byAuthor, setByAuthor] = useState(false);
+  const [compared, setCompared] = useState<Record<string, string[]>>({});
+  /** The authors a note on how they differ is asked for, by the concept's path. */
+  const askedAuthors = useRef<Record<string, string[]>>({});
+  /** The author whose sources and names you change, with the concept you came from. */
+  const [changingAuthor, setChangingAuthor] = useState<string | null>(null);
   /** The concept waiting on a yes before it goes. */
   const [deletingConcept, setDeletingConcept] = useState<string | null>(null);
   const conceptEditor = useRef<TiptapEditor | null>(null);
@@ -1052,6 +1086,21 @@ export default function App({
       project ? [...timeline, ...proposedEntries(project, items)].sort(byDate) : [],
     [project, items, timeline],
   );
+  /** Who wrote the binder's sources. */
+  const authors = useMemo(
+    () => (hasConceptAuthors && project ? authorsOf(project, items) : NO_AUTHORS),
+    [project, items],
+  );
+  const authorNames = useMemo(
+    () => authors.list.map((author) => author.name),
+    [authors],
+  );
+  const authorsOfSource = useAuthorsOfSource(authors);
+  /** An author's page, also when they are opened as a person the sources name. */
+  const author =
+    view.kind === "author" || view.kind === "person"
+      ? (authors.list.find((entry) => entry.name === view.name) ?? null)
+      : null;
   const entity =
     view.kind === "person"
       ? (timelinePeople.find((entry) => entry.name === view.name) ?? null)
@@ -1067,7 +1116,11 @@ export default function App({
     project,
     items,
     textIndex,
-    view.kind === "concepts" || view.kind === "concept" || tracking !== null,
+    view.kind === "concepts" ||
+      view.kind === "concept" ||
+      view.kind === "authors" ||
+      author !== null ||
+      tracking !== null,
   );
   const conceptPath = concept?.path ?? null;
   const usesSource = conceptPath ? project?.pages[usesPathOf(conceptPath)] : undefined;
@@ -1091,12 +1144,35 @@ export default function App({
     concept?.leaveOut ?? NO_FORMS,
     decided,
     conceptNote?.uses,
+    hasConceptAuthors ? authorsOfSource : undefined,
   );
-  const conceptSummaries = useConceptSummaries(
+  const allConcepts = useAllConcepts(
     conceptSourcesNow,
     concepts,
-    (entry) => readUses(project?.pages[usesPathOf(entry.path)], entry.path),
-    view.kind === "concepts",
+    (entry) => project?.pages[usesPathOf(entry.path)],
+    view.kind === "concepts" || view.kind === "authors" || author !== null,
+    hasConceptAuthors ? authorsOfSource : undefined,
+  );
+  const conceptSummaries = useConceptSummaries(allConcepts.found);
+  /** Every concept by author, for the open author's vocabulary. */
+  const onAuthor = author !== null;
+  const columnsByConcept = useMemo(
+    () =>
+      onAuthor && allConcepts.found
+        ? allConcepts.found.map((entry) => ({
+            concept: entry.concept,
+            columns: columnsOf(entry.uses, authors, entry.decided.authors),
+          }))
+        : null,
+    [onAuthor, allConcepts.found, authors],
+  );
+  /** The open concept by author, everyone with a use. */
+  const conceptColumns = useMemo(
+    () =>
+      hasConceptAuthors && conceptFound.uses
+        ? columnsOf(conceptFound.uses, authors, decided.authors)
+        : null,
+    [conceptFound.uses, authors, decided],
   );
   const source = project && selected ? (project.pages[selected] ?? null) : null;
   const item = useMemo(
@@ -1122,8 +1198,23 @@ export default function App({
       setView({ kind: "inbox" });
       saveView("inbox");
     }
+    // An author whose sources are gone makes way for the others.
+    if (project && view.kind === "author" && !author) {
+      setView({ kind: "authors" });
+      saveView("authors");
+    }
+    // Where authors aren't shown, a view of them kept from before opens the inbox.
+    if (!hasConceptAuthors && (view.kind === "authors" || view.kind === "author")) {
+      setView({ kind: "inbox" });
+      saveView("inbox");
+    }
     // A person or place that is gone makes way for the timeline.
-    if (project && (view.kind === "person" || view.kind === "place") && !entity) {
+    if (
+      project &&
+      (view.kind === "person" || view.kind === "place") &&
+      !entity &&
+      !author
+    ) {
       setView({ kind: "timeline" });
       saveView("timeline");
     }
@@ -1132,7 +1223,7 @@ export default function App({
       setView({ kind: "concepts" });
       saveView("concepts");
     }
-  }, [project, view, list, topic, entity, concept]);
+  }, [project, view, list, topic, entity, concept, author]);
 
   // Links name the open item by its title as it was when it was opened.
   useEffect(() => {
@@ -2679,12 +2770,27 @@ export default function App({
         ? null
         : readConceptNote(current.pages[notePath], path);
     progress(t("Looking through your sources"));
-    const sources = conceptSources(current, itemsOf(current), indexed.current);
+    // An item you keep the assistant away from isn't read here either.
+    const sources = conceptSources(
+      current,
+      itemsOf(current).filter((entry) => entry.assistant),
+      indexed.current,
+    );
+    const writers = hasConceptAuthors
+      ? authorsOf(current, itemsOf(current))
+      : NO_AUTHORS;
     const found = conceptUses(
       sources,
       matcherOf(file.forms, file.leaveOut),
       kept,
       earlier?.uses,
+      findsWith(
+        matchersOf(
+          file,
+          kept.authors,
+          (source) => writers.byItem.get(source.item.path) ?? [],
+        ),
+      ),
     );
     const ask: ConceptAsk = {
       concept: file,
@@ -2772,6 +2878,19 @@ export default function App({
           ),
         ],
       });
+    } else if (kind === "differ") {
+      const names = askedAuthors.current[path] ?? null;
+      const columns = columnsOf(found, writers, kept.authors);
+      const result = await differNote({
+        ...ask,
+        authors: shownColumns(columns, names).map((column) => ({
+          name: column.author.name,
+          means: column.note?.means ?? "",
+          uses: column.uses.filter((use) => !use.proposed),
+        })),
+      });
+      leftOut = result.unchecked;
+      change = (note) => ({ ...note, differ: result.change });
     } else {
       const result = await changeNote({
         ...ask,
@@ -2913,10 +3032,19 @@ export default function App({
           senses: readUses(now.pages[usesPathOf(file.path)], file.path).senses,
           uses: () => {
             sources ??= conceptSources(now, open, indexed.current);
+            const kept = readUses(now.pages[usesPathOf(file.path)], file.path);
             return conceptUses(
               sources,
               matcherOf(file.forms, file.leaveOut),
-              readUses(now.pages[usesPathOf(file.path)], file.path),
+              kept,
+              [],
+              findsWith(
+                matchersOf(
+                  file,
+                  kept.authors,
+                  hasConceptAuthors ? authorsOfSource : undefined,
+                ),
+              ),
             ).uses;
           },
         }));
@@ -3259,6 +3387,12 @@ export default function App({
       await addItem(
         {
           ...itemOfReference(ref),
+          ...(hasConceptAuthors
+            ? {
+                translators: zoteroTranslators(work),
+                language: languageCode(work.language ?? ""),
+              }
+            : {}),
           zotero: zoteroLink(library.id, work.key),
           zoteroVersion: work.version,
         },
@@ -3678,10 +3812,13 @@ export default function App({
     from: string,
     wanted: string,
     merge = false,
+    /** Opens their page after; not when you answer a question in a list. */
+    open = true,
   ) => {
     const to = topicName(wanted);
     if (!to || to === from) return;
-    const taken = namesOf(kind).find(
+    const writer = kind === "person" && authorNames.includes(from);
+    const taken = [...namesOf(kind), ...(kind === "person" ? authorNames : [])].find(
       (other) => other !== from && other.toLowerCase() === to.toLowerCase(),
     );
     if (taken && !merge)
@@ -3728,8 +3865,23 @@ export default function App({
       commit(next);
       relink(next, current.pages, file.path, moved);
     } else commit(next);
-    setView({ kind, name: to });
-    saveView(viewKey({ kind, name: to }));
+    if (kind === "person" && hasConceptAuthors) {
+      // Their sources keep the name they were given: the file says it is the same person.
+      if (writer && !merge) {
+        const aka = file?.aka ?? [];
+        if (!sameSpelling(from, to) && !aka.some((name) => sameSpelling(name, from)))
+          writeEntity(kind, to, { aka: [...aka, from] });
+        else if (!file) writeEntity(kind, to, {});
+      }
+      // What you wrote on them in a concept goes with the name.
+      for (const { path } of conceptFiles(fresh.current ?? next))
+        if (fresh.current?.pages[usesPathOf(path)] !== undefined)
+          changeUses(path, (uses) => renamedAuthor(uses, from, to));
+    }
+    if (!open) return;
+    const view: View = writer ? { kind: "author", name: to } : { kind, name: to };
+    setView(view);
+    saveView(viewKey(view));
   };
 
   /** Takes a person or place off every item and highlight; their file goes to the trash. */
@@ -4767,6 +4919,11 @@ export default function App({
         item={item}
         title={readPage(source).title}
         opened={opened}
+        textLanguage={
+          hasConceptAuthors && item.file && textIndex?.[item.file]
+            ? languageOfPages(textIndex[item.file].pages)
+            : undefined
+        }
         position={alone ? null : position}
         onPrevious={step(-1)}
         onNext={step(1)}
@@ -5398,7 +5555,17 @@ export default function App({
       tab={view.kind}
       onTab={(tab) => showView({ kind: tab })}
       entries={timelineShown}
-      people={timelinePeople}
+      people={
+        // Someone who only wrote a source has their page under Authors.
+        hasConceptAuthors
+          ? timelinePeople.filter(
+              (entry) =>
+                entry.sources > 0 ||
+                entry.highlights > 0 ||
+                !authorNames.includes(entry.name),
+            )
+          : timelinePeople
+      }
       places={places}
       topics={topicNames}
       actions={entryActions}
@@ -5421,8 +5588,8 @@ export default function App({
     <ConceptsPage
       binder={project?.name ?? ""}
       concepts={concepts}
-      summaries={conceptSummaries.summaries}
-      progress={conceptSummaries}
+      summaries={conceptSummaries}
+      progress={allConcepts}
       sources={conceptSourcesNow.length}
       readOnly={Boolean(readOnly)}
       onOpen={(name) => showView({ kind: "concept", name })}
@@ -5520,18 +5687,18 @@ export default function App({
         (note) => note && withoutProposedUse(note, use.key),
       );
     },
-    onTakeNote: () => {
-      if (!concept || !conceptNote?.change.length) return;
-      const text = changeMarkdown(conceptNote, concept.path);
+    onTakeNote: (kind) => {
+      if (!concept || !conceptNote?.[kind].length) return;
+      const text = noteMarkdown(conceptNote[kind], concept.path);
       writeConcept(concept.name, {
         markdown: `${concept.markdown.trimEnd()}${concept.markdown.trim() ? "\n\n" : ""}${text}\n`,
       });
       setOpened((n) => n + 1);
-      changeConceptNote(concept.path, (note) => note && { ...note, change: [] });
+      changeConceptNote(concept.path, (note) => note && { ...note, [kind]: [] });
     },
-    onDismissNote: () =>
+    onDismissNote: (kind) =>
       concept &&
-      changeConceptNote(concept.path, (note) => note && { ...note, change: [] }),
+      changeConceptNote(concept.path, (note) => note && { ...note, [kind]: [] }),
     onOpenPlace: ({ file, page, quote }) => {
       const owner = items.find((entry) => entry.file === file);
       if (!owner) return;
@@ -5547,11 +5714,20 @@ export default function App({
     onExport: (kind) => {
       if (!concept || !conceptFound.uses) return;
       (kind === "csv"
-        ? saveTextFile(`${concept.name}.csv`, CSV, conceptCsv(conceptFound.uses))
+        ? saveTextFile(
+            `${concept.name}.csv`,
+            CSV,
+            conceptCsv(conceptFound.uses, hasConceptAuthors ? AUTHOR_CELLS : []),
+          )
         : saveTextFile(
             `${concept.name}.md`,
             MARKDOWN,
-            conceptMarkdown(concept, decided, conceptFound.uses),
+            conceptMarkdown(
+              concept,
+              decided,
+              conceptFound.uses,
+              (conceptColumns ?? []).map(authorLine),
+            ),
           )
       ).catch((error: unknown) => setProblem(messageOf(error)));
     },
@@ -5561,7 +5737,7 @@ export default function App({
       ? runs.state.running
       : null;
   const conceptKeys = concept
-    ? (["senses", "sort", "other", "change"] as const).map(
+    ? (["senses", "sort", "other", "change", "differ"] as const).map(
         (kind) => `${CONCEPT_RUN}${kind}:${concept.path}`,
       )
     : [];
@@ -5629,6 +5805,61 @@ export default function App({
           },
         }
       : undefined;
+  /** The authors that stand side by side on the open concept. */
+  const comparedColumns =
+    concept && conceptColumns
+      ? shownColumns(conceptColumns, compared[concept.path] ?? null)
+      : [];
+  /** Asks the assistant how the authors that show differ. */
+  const authorsAssistant: ConceptAssistant | undefined = conceptAssistant && {
+    ...conceptAssistant,
+    onRun: (kind) => {
+      if (concept && kind === "differ")
+        askedAuthors.current[concept.path] = comparedColumns.map(
+          (column) => column.author.name,
+        );
+      conceptAssistant.onRun(kind);
+    },
+  };
+  const conceptAuthors = concept &&
+    hasConceptAuthors &&
+    authors.list.length > 0 && {
+      on: byAuthor,
+      onSwitch: setByAuthor,
+      offer: authorsAssistant &&
+        comparedColumns.length > 1 &&
+        !conceptNote?.differ.length &&
+        authorsAssistant.running?.kind !== "differ" && (
+          <button
+            type="button"
+            className={HEADER_BUTTON}
+            disabled={authorsAssistant.busy}
+            onClick={() => authorsAssistant.onRun("differ")}
+          >
+            <Sparkles className="size-3.5 text-tint" aria-hidden />
+            {t("Describe how they differ")}
+          </button>
+        ),
+      body: (
+        <ConceptAuthors
+          key={concept.path}
+          columns={conceptColumns}
+          shown={comparedColumns}
+          found={conceptFound.uses}
+          senses={decided.senses}
+          note={conceptNote}
+          assistant={authorsAssistant}
+          progress={conceptFound}
+          actions={conceptActions}
+          onPick={(names) => setCompared((now) => ({ ...now, [concept.path]: names }))}
+          onMeans={(name, means) =>
+            changeUses(concept.path, (file) => withAuthor(file, name, { means }))
+          }
+          onOpenAuthor={(name) => showView({ kind: "author", name })}
+          onSources={setChangingAuthor}
+        />
+      ),
+    };
   const conceptPage = concept && (
     <ConceptPage
       key={concept.name}
@@ -5639,6 +5870,14 @@ export default function App({
       assistant={conceptAssistant}
       progress={conceptFound}
       actions={conceptActions}
+      authors={conceptAuthors || undefined}
+      extraForms={
+        hasConceptAuthors
+          ? decided.authors.flatMap(({ name, forms }) =>
+              forms.map((form) => ({ form, author: name })),
+            )
+          : undefined
+      }
       opened={opened}
       editorRef={conceptEditor}
       start={menuButton}
@@ -5668,29 +5907,142 @@ export default function App({
       onClickCapture={(event) => followPlace(event, concept.path)}
     />
   );
-  const entityKind: EntityKind | null =
-    view.kind === "person" || view.kind === "place" ? view.kind : null;
+  const entityKind: EntityKind | null = author
+    ? "person"
+    : view.kind === "person" || view.kind === "place"
+      ? view.kind
+      : null;
+  /** Who or what the open page is on: an author may have no file yet. */
+  const entityShown: { name: string; path: string | null } | null = author
+    ? { name: author.name, path: author.file?.path ?? null }
+    : entity;
+  const textsOfItems = new Map(
+    conceptSourcesNow.map((source) => [source.item.path, source]),
+  );
+  /** Whether Binder still reads one of the author's files: its words come with it. */
+  const readingAuthor = Boolean(
+    author?.items.some(
+      ({ file }) => file && isReadable(file) && fileSet.has(file) && !textIndex?.[file],
+    ),
+  );
+  const vocabulary: VocabularyRow[] | null =
+    author && columnsByConcept && !readingAuthor
+      ? columnsByConcept.flatMap(({ concept: entry, columns }) => {
+          const column = columns.find((other) => other.author.name === author.name);
+          if (!column) return [];
+          return [
+            {
+              concept: entry,
+              column,
+              others: columns
+                .filter((other) => other !== column)
+                .sort((a, b) => b.uses.length - a.uses.length)
+                .map((other) => other.author.short),
+            },
+          ];
+        })
+      : null;
+  /** Opens a concept by author, with this one and the others who use it most. */
+  const compareAuthor = (name: string) => {
+    const entry = columnsByConcept?.find((other) => other.concept.name === name);
+    if (!author || !entry) return;
+    const others = entry.columns
+      .filter((column) => column.author.name !== author.name)
+      .sort((a, b) => b.uses.length - a.uses.length)
+      .slice(0, MOST_COLUMNS - 1)
+      .map((column) => column.author.name);
+    setCompared((now) => ({ ...now, [entry.concept.path]: [author.name, ...others] }));
+    setByAuthor(true);
+    showView({ kind: "concept", name });
+  };
+  const changedAuthor = changingAuthor
+    ? authors.list.find((entry) => entry.name === changingAuthor)
+    : undefined;
+  const changeAuthor = (name: string, changes: AuthorChanges) => {
+    for (const { path, changes: details } of changes.items) changeItem(path, details);
+    if (changes.aka) writeEntity("person", name, { aka: changes.aka });
+    const { forms } = changes;
+    if (forms && concept)
+      changeUses(concept.path, (file) => withAuthor(file, name, { forms }));
+    setChangingAuthor(null);
+  };
+  const authorsPage = hasConceptAuthors && view.kind === "authors" && (
+    <AuthorsPage
+      binder={project?.name ?? ""}
+      authors={authorSummaries(
+        authors,
+        conceptSourcesNow,
+        (entry) =>
+          entry.items.flatMap((other) => {
+            const { date } = sourceDate(other);
+            return date ? [startYear(date)] : [];
+          }),
+        (allConcepts.found ?? []).map(({ concept: entry, uses }) => ({
+          name: entry.name,
+          uses,
+        })),
+      )}
+      sources={authors.byItem.size}
+      looking={!allConcepts.found && concepts.length > 0}
+      questions={
+        readOnly
+          ? []
+          : authors.questions.map(({ name, other }) => ({
+              key: `author:${name}:${other}`,
+              kind: "person" as const,
+              name,
+              other,
+              onAnswer: (same: boolean) =>
+                same
+                  ? renameEntity("person", name, other, true, false)
+                  : writeEntity("person", other, {
+                      notSame: [
+                        ...(authors.list.find((entry) => entry.name === other)?.file
+                          ?.notSame ?? []),
+                        name,
+                      ],
+                    }),
+            }))
+      }
+      onOpen={(name) => showView({ kind: "author", name })}
+      start={menuButton}
+      end={
+        <>
+          {share}
+          {account}
+        </>
+      }
+    />
+  );
   const entityFile =
-    entity && entityKind && entity.path && project
+    entityShown && entityKind && entityShown.path && project
       ? (entityFiles(
-          { ...project, pages: { [entity.path]: project.pages[entity.path] } },
+          {
+            ...project,
+            pages: { [entityShown.path]: project.pages[entityShown.path] },
+          },
           entityKind,
         )[0] ?? null)
       : null;
-  const entityPage = entity && entityKind && (
+  const entityPage = entityShown && entityKind && (
     <EntityPage
-      key={`${entityKind}:${entity.name}`}
+      key={`${entityKind}:${entityShown.name}`}
       kind={entityKind}
-      name={entity.name}
+      name={entityShown.name}
       file={entityFile}
       entries={timelineShown.filter((entry) =>
-        (entityKind === "person" ? entry.people : entry.places).includes(entity.name),
+        (entityKind === "person" ? entry.people : entry.places).includes(
+          entityShown.name,
+        ),
       )}
-      contents={entityContents(project, items, entityKind, entity.name)}
+      contents={entityContents(project, items, entityKind, entityShown.name)}
       actions={entryActions}
-      others={(entityKind === "person" ? peopleNames : placeNames).filter(
-        (name) => name !== entity.name,
-      )}
+      others={(entityKind === "person"
+        ? [...new Set([...peopleNames, ...authorNames])].sort((a, b) =>
+            a.localeCompare(b),
+          )
+        : placeNames
+      ).filter((name) => name !== entityShown.name)}
       readOnly={Boolean(readOnly)}
       opened={opened}
       editorRef={entityEditor}
@@ -5703,30 +6055,70 @@ export default function App({
             className={HEADER_BUTTON}
             disabled={chat.working}
             onClick={() =>
-              void chat.askAbout({ kind: entityKind, name: entity.name }, docked)
+              void chat.askAbout({ kind: entityKind, name: entityShown.name }, docked)
             }
           >
             <Sparkles className="size-3.5 text-tint" aria-hidden />
-            {t("Ask about {name}", { name: entity.name })}
+            {t("Ask about {name}", { name: entityShown.name })}
           </button>
           {account}
         </>
       }
-      onAbout={(about) => writeEntity(entityKind, entity.name, { about })}
-      onAka={(aka) => writeEntity(entityKind, entity.name, { aka })}
-      onLived={(lived) => writeEntity(entityKind, entity.name, { lived })}
+      onAbout={(about) => writeEntity(entityKind, entityShown.name, { about })}
+      onAka={(aka) => writeEntity(entityKind, entityShown.name, { aka })}
+      onLived={(lived) => writeEntity(entityKind, entityShown.name, { lived })}
       onLocation={(location, ref) =>
-        writeEntity(entityKind, entity.name, { location, ref })
+        writeEntity(entityKind, entityShown.name, { location, ref })
       }
       findPlaces={store.findPlaces}
-      onMarkdown={(markdown) => writeEntity(entityKind, entity.name, { markdown })}
+      onMarkdown={(markdown) => writeEntity(entityKind, entityShown.name, { markdown })}
       onOpenItem={showItem}
+      author={
+        author
+          ? {
+              short: author.short,
+              sources: author.items.length,
+              vocabulary: (
+                <AuthorVocabulary
+                  name={author.short}
+                  rows={vocabulary}
+                  concepts={concepts.length}
+                  hasText={author.items.some((entry) => textsOfItems.has(entry.path))}
+                  readOnly={Boolean(readOnly)}
+                  onMeans={(entry, means) =>
+                    changeUses(entry.path, (file) =>
+                      withAuthor(file, author.name, { means }),
+                    )
+                  }
+                  onOpenConcept={(name) => showView({ kind: "concept", name })}
+                  onCompare={compareAuthor}
+                  onTrack={() => setTracking({ concept: null })}
+                />
+              ),
+              works: (
+                <AuthorWorks
+                  author={author}
+                  languageOf={(entry) => {
+                    const source = textsOfItems.get(entry.path);
+                    return entry.language || (source ? languageOf(source) : "");
+                  }}
+                  onOpen={showItem}
+                />
+              ),
+              onOpenList: () => showView({ kind: "authors" }),
+              onSources: () => setChangingAuthor(author.name),
+            }
+          : undefined
+      }
       onOpenTimeline={() => showView({ kind: "timeline" })}
-      onRename={(wanted) => renameEntity(entityKind, entity.name, wanted)}
-      onMerge={(into) => renameEntity(entityKind, entity.name, into, true)}
-      onDelete={() => setDeletingEntity({ kind: entityKind, name: entity.name })}
+      onRename={(wanted) => renameEntity(entityKind, entityShown.name, wanted)}
+      onMerge={(into) => renameEntity(entityKind, entityShown.name, into, true)}
+      onDelete={() => setDeletingEntity({ kind: entityKind, name: entityShown.name })}
       onClickCapture={(event) =>
-        followPlace(event, entity.path ?? entityPathFor(entityKind, entity.name))
+        followPlace(
+          event,
+          entityShown.path ?? entityPathFor(entityKind, entityShown.name),
+        )
       }
     />
   );
@@ -5745,11 +6137,13 @@ export default function App({
         binderName={project.name}
         about={info}
         onAbout={readOnly ? undefined : setQuestion}
-        view={view}
+        // Someone who wrote a source is found under Authors, however you came to them.
+        view={author ? { kind: "author", name: author.name } : view}
         onView={showView}
         onViewMenu={viewMenu}
         counts={counts}
         concepts={concepts.length}
+        authors={hasConceptAuthors ? authors.list.length : undefined}
         tags={tags}
         lists={lists.map((entry) => ({
           name: entry.name,
@@ -5852,6 +6246,7 @@ export default function App({
           timelinePage ||
           conceptsPage ||
           conceptPage ||
+          authorsPage ||
           entityPage || (
             <>
               <header
@@ -6263,6 +6658,30 @@ export default function App({
           suggest={formSuggester}
           onDone={(term) => trackTerm(term, tracking.concept)}
           onClose={() => setTracking(null)}
+        />
+      )}
+      {changedAuthor && (
+        <AuthorDialog
+          key={changedAuthor.name}
+          author={changedAuthor}
+          texts={textsOfItems}
+          concept={
+            concept
+              ? {
+                  name: concept.name,
+                  uses: (conceptFound.uses?.uses ?? []).filter((use) =>
+                    authors.byItem
+                      .get(use.source.item.path)
+                      ?.includes(changedAuthor.name),
+                  ),
+                  forms:
+                    decided.authors.find((entry) => entry.name === changedAuthor.name)
+                      ?.forms ?? [],
+                }
+              : undefined
+          }
+          onSave={(changes) => changeAuthor(changedAuthor.name, changes)}
+          onClose={() => setChangingAuthor(null)}
         />
       )}
       {deletingConcept !== null && (
