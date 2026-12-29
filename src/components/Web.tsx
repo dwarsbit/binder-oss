@@ -46,7 +46,7 @@ import { ShareDialog } from "@scholarkit/editor/components/ShareDialog";
 import { Mark } from "./Mark";
 import { AccountMenu } from "./AccountMenu";
 import { People, useOthers } from "./People";
-import { AppLoading } from "@scholarkit/editor/components/AppShell";
+import { AppLoading, PageLoading } from "@scholarkit/editor/components/AppShell";
 import { webAddresses } from "@/lib/web-address";
 import { useProjectStart } from "@scholarkit/account-menu/starts";
 import {
@@ -552,14 +552,9 @@ export function Web() {
       );
     }
     return (
-      <div className="grid h-full place-items-center p-6 text-center">
-        <div className="flex flex-col items-center gap-3">
-          <p className="text-sm text-muted-foreground" role="status">
-            {problem ?? t("Opening Binder…")}
-          </p>
-          {retry}
-        </div>
-      </div>
+      <PageLoading failed={Boolean(problem)} status={problem ?? t("Opening Binder…")}>
+        {retry}
+      </PageLoading>
     );
   }
 

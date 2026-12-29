@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.36.1 (unreleased)
+
+- **Opening Binder in the browser**: the list of your binders shows the Scholarkit loader while it opens, as a binder does. It showed only a line of text.
+
 ## 0.36.0 (2026-12-29)
 
 - **Charts of a list**: choose **Chart** at the top of a list to count its items, such as the papers for each year and topic. Click a bar to see its items.
