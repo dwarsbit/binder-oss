@@ -22,6 +22,7 @@ import {
   X,
   ZoomIn,
   ZoomOut,
+  Pencil,
 } from "lucide-react";
 import {
   useEffect,
@@ -41,6 +42,7 @@ import { openExternal } from "@scholarkit/editor/lib/platform";
 import { boxesOf, rangeOf, textMap } from "@/lib/dom-text";
 import {
   CATEGORIES,
+  RESPONSE,
   categoryLabel,
   oneLine,
   missingHighlights,
@@ -81,7 +83,10 @@ import {
 import { keptArticle } from "@/lib/webpage";
 import { formatTime, isTranscriptPath, readTranscript } from "@/lib/transcript";
 import { TopicChip, TopicField, TopicPicker } from "./TopicPicker";
+import type { Suggestion, Work } from "@/lib/debate";
+import { DoesTag, workLabel, type ResponseChanges } from "./DebateParts";
 import { EventDialog, type EventChanges } from "./EventDialog";
+import { ResponseDialog } from "./ResponseDialog";
 import { NameQuestions, type NameQuestion } from "./NameQuestions";
 import { dateText, parseDate } from "@/lib/dates";
 import { t } from "@scholarkit/i18n";
@@ -1161,21 +1166,91 @@ const READ_BUTTON =
 const LINK_BUTTON =
   "inline-flex h-6 flex-none items-center gap-1 rounded-[5px] px-1.5 text-xs font-medium text-tint-foreground hover:bg-tint-soft";
 
-/** A highlight or an event the assistant proposes: keep it, or dismiss it. */
+/** What the reader needs to say what a passage does with another work of the binder. */
+export interface Responding {
+  /** The open source; null when it has no author. */
+  from: Work | null;
+  works: Work[];
+  /** The work a link in a response names; null when it isn't in the binder. */
+  find: (name: string) => Work | null;
+  /** The work a passage most likely answers. */
+  suggest: (text: string) => Suggestion | null;
+  citation: (page: number | null, ref?: string) => string;
+  onChange: (id: string, changes: ResponseChanges) => void;
+  /** Keeps a proposed response with these changes. */
+  onKeepAs: (id: string, changes: ResponseChanges) => void;
+}
+
+/** What a response does and to which work, on its card. */
+function ResponseLine({
+  highlight,
+  find,
+  onEdit,
+}: {
+  highlight: Highlight;
+  find?: (name: string) => Work | null;
+  onEdit?: (anchor: HTMLElement) => void;
+}) {
+  const { response } = highlight;
+  if (!response) return null;
+  const work = response.to ? find?.(response.to) : null;
+  const to = work ? workLabel(work) : (response.to.split("/").pop() ?? "");
+  const line = (
+    <>
+      <DoesTag does={response.does} to={to || undefined} />
+      {work && (
+        <span className="min-w-0 truncate text-muted-foreground">
+          {work.item.title}
+        </span>
+      )}
+    </>
+  );
+  return (
+    <div className="pt-0.5 pl-4">
+      {onEdit ? (
+        <button
+          type="button"
+          className="flex max-w-full items-center gap-1.5 rounded text-xs hover:underline"
+          title={t("Change response")}
+          onClick={(event) => onEdit(event.currentTarget)}
+        >
+          {line}
+        </button>
+      ) : (
+        <span className="flex max-w-full items-center gap-1.5 text-xs">{line}</span>
+      )}
+      {response.short && (
+        <p className="pt-0.5 text-xs text-muted-foreground">{response.short}</p>
+      )}
+    </div>
+  );
+}
+
+/** A highlight, an event or a response the assistant proposes: keep it, or dismiss it. */
 function ProposedCard({
   highlight,
   unit,
   onOpen,
   onKeep,
   onDismiss,
+  responding,
+  topics,
 }: {
   highlight: Highlight;
   unit: Unit;
   onOpen: () => void;
   onKeep: () => void;
   onDismiss: () => void;
+  responding?: Responding;
+  topics: string[];
 }) {
+  const [changing, setChanging] = useState<HTMLElement | null>(null);
   const dated = parseDate(highlight.date);
+  const [keep, dismiss] = highlight.response
+    ? [t("Keep response"), t("Dismiss response")]
+    : dated
+      ? [t("Keep event"), t("Dismiss event")]
+      : [t("Keep highlight"), t("Dismiss highlight")];
   return (
     <li className={cn("highlight-card proposed-card", `card-${highlight.category}`)}>
       <div className="flex items-center gap-1 text-2xs text-muted-foreground">
@@ -1183,11 +1258,22 @@ function ProposedCard({
         <span className="px-1">{categoryLabel(highlight.category)}</span>
         <PlaceMark highlight={highlight} unit={unit} />
         <span className="flex-1" />
+        {highlight.response && responding && (
+          <button
+            type="button"
+            className="card-button"
+            aria-label={t("Change response")}
+            title={t("Change response")}
+            onClick={(event) => setChanging(changing ? null : event.currentTarget)}
+          >
+            <Pencil className="size-3.5" aria-hidden />
+          </button>
+        )}
         <button
           type="button"
           className="card-button"
-          aria-label={dated ? t("Keep event") : t("Keep highlight")}
-          title={dated ? t("Keep event") : t("Keep highlight")}
+          aria-label={keep}
+          title={keep}
           onClick={onKeep}
         >
           <Check className="size-3.5" aria-hidden />
@@ -1195,8 +1281,8 @@ function ProposedCard({
         <button
           type="button"
           className="card-button"
-          aria-label={dated ? t("Dismiss event") : t("Dismiss highlight")}
-          title={dated ? t("Dismiss event") : t("Dismiss highlight")}
+          aria-label={dismiss}
+          title={dismiss}
           onClick={onDismiss}
         >
           <X className="size-3.5" aria-hidden />
@@ -1214,6 +1300,7 @@ function ProposedCard({
           {highlight.event && <span className="truncate">· {highlight.event}</span>}
         </div>
       )}
+      <ResponseLine highlight={highlight} find={responding?.find} />
       <button type="button" className="highlight-text" onClick={onOpen}>
         {highlight.text}
       </button>
@@ -1226,6 +1313,21 @@ function ProposedCard({
             <TopicChip key={`l:${name}`} kind="place" small name={name} />
           ))}
         </div>
+      )}
+      {changing && responding && (
+        <ResponseDialog
+          anchor={changing}
+          from={responding.from}
+          text={highlight.text}
+          citation={responding.citation(highlight.page, highlight.ref)}
+          response={highlight.response ?? null}
+          topics={highlight.topics ?? []}
+          works={responding.works}
+          allTopics={topics}
+          suggestion={null}
+          onSave={(changes) => responding.onKeepAs(highlight.id, changes)}
+          onClose={() => setChanging(null)}
+        />
       )}
     </li>
   );
@@ -1253,7 +1355,10 @@ function HighlightCard({
   numbering,
   onPassage,
   editions,
+  responding,
 }: {
+  /** What marking a response needs; absent where there is no debate view. */
+  responding?: Responding;
   /** The numbering the highlight's passage is in, and what changes it. */
   numbering?: Numbering;
   onPassage?: (passage: string | null) => void;
@@ -1284,9 +1389,13 @@ function HighlightCard({
   readOnly?: boolean;
 }) {
   const [eventAnchor, setEventAnchor] = useState<HTMLElement | null>(null);
+  const [answering, setAnswering] = useState<HTMLElement | null>(null);
+  const card = useRef<HTMLLIElement>(null);
+  const canAnswer = Boolean(responding) || highlight.category === "response";
   const dated = parseDate(highlight.date);
   return (
     <li
+      ref={card}
       className={cn("highlight-card", `card-${highlight.category}`)}
       draggable
       onDragStart={(event) => {
@@ -1303,12 +1412,18 @@ function HighlightCard({
           aria-label={t("Category")}
           disabled={readOnly}
           value={highlight.category}
-          options={CATEGORIES.map((category) => ({
-            value: category.id,
-            label: category.label,
-            icon: <span className={cn("category-dot", `dot-${category.id}`)} />,
-          }))}
-          onChange={onCategory}
+          options={(canAnswer ? [...CATEGORIES, RESPONSE] : CATEGORIES).map(
+            (category) => ({
+              value: category.id,
+              label: categoryLabel(category.id),
+              icon: <span className={cn("category-dot", `dot-${category.id}`)} />,
+            }),
+          )}
+          onChange={(category) => {
+            // A response says what it does and to what: the box asks for that first.
+            if (category !== "response") onCategory(category);
+            else if (responding && card.current) setAnswering(card.current);
+          }}
         />
         <PlaceMark highlight={highlight} unit={unit}>
           {numbering && onPassage && !readOnly && (
@@ -1387,6 +1502,15 @@ function HighlightCard({
           {highlight.event && <span className="truncate">· {highlight.event}</span>}
         </div>
       )}
+      <ResponseLine
+        highlight={highlight}
+        find={responding?.find}
+        onEdit={
+          responding && !readOnly
+            ? (anchor) => setAnswering(answering ? null : anchor)
+            : undefined
+        }
+      />
       <button type="button" className="highlight-text" onClick={onOpen}>
         {highlight.text}
       </button>
@@ -1424,6 +1548,22 @@ function HighlightCard({
             />
           ))}
         </div>
+      )}
+      {answering && responding && (
+        <ResponseDialog
+          anchor={answering}
+          from={responding.from}
+          text={highlight.text}
+          citation={responding.citation(highlight.page, highlight.ref)}
+          response={highlight.response ?? null}
+          topics={highlight.topics ?? []}
+          works={responding.works}
+          allTopics={topics}
+          suggestion={highlight.response ? null : responding.suggest(highlight.text)}
+          onSave={(changes) => responding.onChange(highlight.id, changes)}
+          onClose={() => setAnswering(null)}
+          onRemove={highlight.response ? () => onCategory("quote") : undefined}
+        />
       )}
       {eventAnchor && event && (
         <EventDialog
@@ -1464,6 +1604,8 @@ export interface ReaderProps {
   /** Puts a highlight on these topics. */
   onHighlightTopics?: (id: string, topics: string[]) => void;
   onOpenTopic?: (topic: string) => void;
+  /** Marks what a passage does with another work; absent where there is no debate view. */
+  responding?: Responding;
   /** Every person and place in the binder, for the event box. */
   people?: string[];
   places?: string[];
@@ -1813,6 +1955,13 @@ export function Reader(props: ReaderProps) {
     };
   }, [props.phone]);
 
+  /** The selection a response is being made of. */
+  const [answering, setAnswering] = useState<{
+    anchor: DOMRect;
+    text: string;
+    page: number | null;
+    suggestion: Suggestion | null;
+  } | null>(null);
   const highlight = (category: Category) => {
     if (!menu) return;
     props.onAddHighlight({ category, page: menu.page, text: menu.text });
@@ -2165,6 +2314,7 @@ export function Reader(props: ReaderProps) {
                         : undefined
                     }
                     editions={props.numbering?.editions}
+                    responding={props.responding}
                   />
                 ))}
               </ul>
@@ -2215,6 +2365,8 @@ export function Reader(props: ReaderProps) {
                       }
                       onKeep={() => props.onKeepProposed([h.id])}
                       onDismiss={() => props.onDismissProposed(h.id)}
+                      responding={props.responding}
+                      topics={props.topics}
                     />
                   ))}
               </ul>
@@ -2285,6 +2437,25 @@ export function Reader(props: ReaderProps) {
               <span className="highlight-label">{categoryLabel(category.id)}</span>
             </button>
           ))}
+          {props.responding && !props.readOnly && (
+            <button
+              type="button"
+              aria-label={categoryLabel("response")}
+              title={categoryLabel("response")}
+              onClick={(event) => {
+                setAnswering({
+                  anchor: event.currentTarget.getBoundingClientRect(),
+                  text: menu.text,
+                  page: menu.page,
+                  suggestion: props.responding!.suggest(menu.text),
+                });
+                setMenu(null);
+              }}
+            >
+              <span className="category-dot dot-response" />
+              <span className="highlight-label">{categoryLabel("response")}</span>
+            </button>
+          )}
           {props.onQuote && !props.readOnly && (
             <button
               type="button"
@@ -2331,6 +2502,30 @@ export function Reader(props: ReaderProps) {
             </button>
           )}
         </div>
+      )}
+      {answering && props.responding && (
+        <ResponseDialog
+          anchor={answering.anchor}
+          from={props.responding.from}
+          text={answering.text}
+          citation={props.responding.citation(answering.page)}
+          response={null}
+          topics={[]}
+          works={props.responding.works}
+          allTopics={props.topics}
+          suggestion={answering.suggestion}
+          onSave={({ response, topics }) => {
+            props.onAddHighlight({
+              category: "response",
+              page: answering.page,
+              text: answering.text,
+              response,
+              ...(topics.length ? { topics } : {}),
+            });
+            window.getSelection()?.removeAllRanges();
+          }}
+          onClose={() => setAnswering(null)}
+        />
       )}
       {topicFor && (
         <TopicPicker

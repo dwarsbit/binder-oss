@@ -15,7 +15,12 @@ import { Select } from "@scholarkit/editor/components/Select";
 import { cn } from "@scholarkit/editor/lib/cn";
 import { PlaceMark } from "./PlaceMark";
 import { authorsShort, kindLabel, type Item } from "@/lib/binder";
-import { CATEGORIES, unitOf, type Category, type Highlight } from "@/lib/highlights";
+import {
+  ALL_CATEGORIES,
+  unitOf,
+  type Category,
+  type Highlight,
+} from "@/lib/highlights";
 import type { TopicContents, TopicFile } from "@/lib/topics";
 import { ListName } from "./FilterBar";
 import { KindIcon } from "./KindIcon";
@@ -158,7 +163,7 @@ function TopicCard({
   onTopics: (topics: string[]) => void;
   onOpenTopic: (topic: string) => void;
 }) {
-  const category = CATEGORIES.find((entry) => entry.id === highlight.category);
+  const category = ALL_CATEGORIES.find((entry) => entry.id === highlight.category);
   return (
     <li className={cn("highlight-card !cursor-default", `card-${highlight.category}`)}>
       <div className="flex items-center gap-1 text-2xs text-muted-foreground">
@@ -308,7 +313,7 @@ export function TopicPage(props: TopicPageProps) {
     />
   );
 
-  const byCategory = CATEGORIES.map((category) => ({
+  const byCategory = ALL_CATEGORIES.map((category) => ({
     category: category.id as Category,
     label: category.label,
     cards: contents.sources.flatMap(({ item, highlights }) =>

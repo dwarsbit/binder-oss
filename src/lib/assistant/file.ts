@@ -35,7 +35,13 @@ export interface Proposal {
 }
 
 export type PartId =
-  "summary" | "read-closely" | "outline" | "highlights" | "events" | "names";
+  | "summary"
+  | "read-closely"
+  | "outline"
+  | "highlights"
+  | "events"
+  | "names"
+  | "responses";
 
 export const PARTS: Array<{ id: PartId; heading: string }> = [
   { id: "summary", heading: msg("Summary") },
@@ -44,10 +50,11 @@ export const PARTS: Array<{ id: PartId; heading: string }> = [
   { id: "highlights", heading: msg("Proposed highlights") },
   { id: "events", heading: msg("Proposed events") },
   { id: "names", heading: msg("Names") },
+  { id: "responses", heading: msg("Proposed responses") },
 ];
 
 /** Parts you keep or dismiss line by line, not take over. */
-export const PROPOSAL_PARTS: PartId[] = ["highlights", "events", "names"];
+export const PROPOSAL_PARTS: PartId[] = ["highlights", "events", "names", "responses"];
 
 export interface Part {
   /** Null for a part Binder doesn't know, kept as written. */
@@ -67,6 +74,8 @@ export interface AssistantNote {
   dismissed?: string[];
   /** When the assistant last looked for events in the source, as `YYYY-MM-DD`. */
   eventsRead?: string;
+  /** When it last looked for responses to the binder's other works, as `YYYY-MM-DD`. */
+  responsesRead?: string;
 }
 
 const PROPOSED = ["kind", "title", "authors", "year", "tags"] as const;
@@ -126,6 +135,7 @@ export function readAssistant(source: string): AssistantNote {
 
   const dismissed = listOf(properties, "dismissed") ?? [];
   const eventsRead = textOf(properties, "events-read");
+  const responsesRead = textOf(properties, "responses-read");
   return {
     model: textOf(properties, "model"),
     provider: textOf(properties, "provider"),
@@ -134,6 +144,7 @@ export function readAssistant(source: string): AssistantNote {
     parts: parts.filter((p) => p.markdown),
     ...(dismissed.length ? { dismissed } : {}),
     ...(eventsRead ? { eventsRead } : {}),
+    ...(responsesRead ? { responsesRead } : {}),
   };
 }
 
@@ -154,6 +165,7 @@ export function writeAssistant(
               "provider",
               "written",
               "events-read",
+              "responses-read",
               "dismissed",
             ].includes(p.key) || p.key.startsWith("proposed-")
           ),
@@ -181,6 +193,9 @@ export function writeAssistant(
     ...(note.eventsRead
       ? [{ kind: "date" as const, key: "events-read", value: note.eventsRead }]
       : []),
+    ...(note.responsesRead
+      ? [{ kind: "date" as const, key: "responses-read", value: note.responsesRead }]
+      : []),
     ...list("dismissed", note.dismissed),
     ...kept,
   ];
@@ -205,7 +220,7 @@ export const isSpent = (note: AssistantNote) =>
 
 /** Whether the file can go: nothing is left in it, and nothing it remembers. */
 export const isEmpty = (note: AssistantNote) =>
-  isSpent(note) && !note.dismissed?.length && !note.eventsRead;
+  isSpent(note) && !note.dismissed?.length && !note.eventsRead && !note.responsesRead;
 
 /** The note, remembering that you dismissed these. */
 export const withDismissed = (note: AssistantNote, keys: string[]): AssistantNote => ({
@@ -231,6 +246,20 @@ export const proposedEvents = (note: AssistantNote): Highlight[] =>
   readHighlightLines(partOf(note, "events")?.markdown ?? "").highlights.filter(
     (h) => h.date,
   );
+
+/** The responses the assistant proposes: passages with what they do with another work. */
+export const proposedResponses = (note: AssistantNote): Highlight[] =>
+  readHighlightLines(partOf(note, "responses")?.markdown ?? "").highlights.filter(
+    (h) => h.response,
+  );
+
+/** The note with proposed responses, as their lines. */
+export const withProposedResponses = (
+  note: AssistantNote,
+  responses: Highlight[],
+  unit: Unit = "page",
+) =>
+  withPart(note, "responses", responses.map((h) => highlightLine(h, unit)).join("\n"));
 
 /** What it says about the names on its events. */
 export const nameNotes = (note: AssistantNote): NameNote[] =>

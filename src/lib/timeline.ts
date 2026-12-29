@@ -157,7 +157,8 @@ export function entryCitation(entry: TimelineEntry): string {
   });
 }
 
-const cell = (value: string) =>
+/** A cell of a CSV file, in quotes where it needs them. */
+export const cell = (value: string) =>
   /[",\n\r]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
 
 /**

@@ -11,8 +11,9 @@ import { formatTime, isTranscriptPath, parseTime } from "./transcript";
  */
 
 export type Category =
-  "claim" | "definition" | "method" | "finding" | "quote" | "event";
+  "claim" | "definition" | "method" | "finding" | "quote" | "event" | "response";
 
+/** The categories a passage gets with one click; a response also says what it does, and to what. */
 export const CATEGORIES: Array<{ id: Category; label: string }> = [
   { id: "claim", label: msg("Claim") },
   { id: "definition", label: msg("Definition") },
@@ -21,13 +22,40 @@ export const CATEGORIES: Array<{ id: Category; label: string }> = [
   { id: "quote", label: msg("Quote") },
   { id: "event", label: msg("Event") },
 ];
+export const RESPONSE: { id: Category; label: string } = {
+  id: "response",
+  label: msg("Response"),
+};
+export const ALL_CATEGORIES = [...CATEGORIES, RESPONSE];
 
 /** The category's name in the file: English, whatever the interface language. */
-const fileLabel = (category: Category) =>
-  CATEGORIES.find((entry) => entry.id === category)?.label ?? "Quote";
+export const fileLabel = (category: Category) =>
+  ALL_CATEGORIES.find((entry) => entry.id === category)?.label ?? "Quote";
 
 /** The category's name as the interface shows it. */
 export const categoryLabel = (category: Category) => t(fileLabel(category));
+
+/** What a response does with the work it answers. */
+export type Does = "objects" | "agrees" | "builds" | "discusses";
+
+/** What a response can do: as the interface says it, and as the file does, in English. */
+export const DOES: Array<{ id: Does; label: string; file: string }> = [
+  { id: "objects", label: msg("Objects to"), file: "objects to" },
+  { id: "agrees", label: msg("Agrees with"), file: "agrees with" },
+  { id: "builds", label: msg("Builds on"), file: "builds on" },
+  { id: "discusses", label: msg("Discusses"), file: "discusses" },
+];
+export const doesLabel = (does: Does) =>
+  t(DOES.find((entry) => entry.id === does)!.label);
+
+/** What a passage does with another work of the binder. */
+export interface Response {
+  does: Does;
+  /** The work it answers, by the name a link gives it: `items/Pragmatism`. Empty when not said. */
+  to: string;
+  /** What it says, in a few words of yours. */
+  short?: string;
+}
 
 export interface Highlight {
   id: string;
@@ -54,6 +82,8 @@ export interface Highlight {
   date?: string;
   /** What happened, in a few words: the event's title on the timeline. */
   event?: string;
+  /** What it does with another work; only on a response. */
+  response?: Response;
 }
 
 /** The highlights file next to an item, and whether a path is one. */
@@ -66,6 +96,9 @@ export const itemPathOfHighlights = (path: string) =>
 
 const LINE =
   /^[-*] \*\*([A-Za-z]+)\*\*(?: · (?:(?:p|ch)\. (\d+)|t\. (\d{1,2}:\d{2}(?::\d{2})?)))?(?: · ref\. ([^·“”]+?))?(?: · ((?:-?\d{4}|\.\.)[\dX?~%./-]*))?(?: · ([^“·\s][^“·]*?))? · “(.*)”(?: · ((?:\[\[[^\]]+\]\][ \t]*)+))? \^([A-Za-z0-9]+)\s*$/;
+
+const RESPONSE_LINE =
+  /^[-*] \*\*Response\*\*(?: · (?:(?:p|ch)\. (\d+)|t\. (\d{1,2}:\d{2}(?::\d{2})?)))?(?: · ref\. ([^·“”]+?))?(?: · ((?:-?\d{4}|\.\.)[\dX?~%./-]*)(?: · ([^“·\s][^“·]*?))?)? · (objects to|agrees with|builds on|discusses)(?: \[\[([^[\]|\n]+)(?:\|[^\]\n]*)?\]\])?(?: · ([^“·\s][^“·]*?))? · “(.*)”(?: · ((?:\[\[[^\]]+\]\][ \t]*)+))? \^([A-Za-z0-9]+)\s*$/i;
 
 /** The folders of people and places, as links name them: `[[people/Louis de Boisot]]`. */
 export const PEOPLE = "people";
@@ -122,6 +155,31 @@ export function readHighlights(source: string | undefined): {
   return readHighlightLines(readPage(source).markdown);
 }
 
+/** A response's line, read; null for any other line. */
+function readResponseLine(line: string): Highlight | null {
+  const found = RESPONSE_LINE.exec(line);
+  if (!found) return null;
+  const { topics, people, places } = namesOfLinks(found[10]);
+  const short = found[8]?.trim();
+  return {
+    id: found[11],
+    category: "response",
+    page: found[1] ? Number(found[1]) : found[2] ? parseTime(found[2]) : null,
+    text: found[9],
+    ...(topics.length ? { topics } : {}),
+    ...(people.length ? { people } : {}),
+    ...(places.length ? { places } : {}),
+    ...(found[3] ? { ref: found[3].trim() } : {}),
+    ...(found[4] ? { date: found[4] } : {}),
+    ...(found[5] ? { event: found[5].trim() } : {}),
+    response: {
+      does: DOES.find((entry) => entry.file === found[6].toLowerCase())!.id,
+      to: found[7]?.trim() ?? "",
+      ...(short ? { short } : {}),
+    },
+  };
+}
+
 /** The highlight lines of a list in Markdown, and its other lines. */
 export function readHighlightLines(markdown: string): {
   highlights: Highlight[];
@@ -130,6 +188,11 @@ export function readHighlightLines(markdown: string): {
   const highlights: Highlight[] = [];
   const other: string[] = [];
   for (const line of markdown.split("\n")) {
+    const response = readResponseLine(line);
+    if (response) {
+      highlights.push(response);
+      continue;
+    }
     const found = LINE.exec(line);
     const category = found?.[1].toLowerCase() as Category | undefined;
     if (found && category && CATEGORIES.some((entry) => entry.id === category)) {
@@ -160,8 +223,20 @@ export const hasPlace = (n: number | null | undefined, unit: Unit): n is number 
 /** An event's title as a line can hold it: one line, without `·` or `“`. */
 export const eventTitle = (text: string) => oneLine(text.replace(/[·“”]/g, " "));
 
+/** What a response says in short, as a line can hold it. */
+export const shortText = eventTitle;
+
 /** A passage as a line can hold it: one line, without `·` or `“`. */
 const refText = (text: string) => oneLine(text.replace(/[·“”]/g, " "));
+
+/** What a response does, to which work and in short, as its line has it. */
+function responseText({ does, to, short }: Response): string {
+  const link = oneLine(to.replace(/[[\]|]/g, " "));
+  const words = short ? shortText(short) : "";
+  return `${DOES.find((entry) => entry.id === does)!.file}${link ? ` [[${link}]]` : ""}${
+    words ? ` · ${words}` : ""
+  }`;
+}
 
 /** A highlight as a line of its file. */
 export function highlightLine(h: Highlight, unit: Unit = "page"): string {
@@ -170,13 +245,17 @@ export function highlightLine(h: Highlight, unit: Unit = "page"): string {
     ...(h.people ?? []).map((name) => `${PEOPLE}/${name}`),
     ...(h.places ?? []).map((name) => `${PLACES}/${name}`),
   ].map((name) => `[[${name}]]`);
+  const { response } = h;
+  // A response without what it does would be read as nothing: it's written as a quote.
+  const category = h.category === "response" && !response ? "quote" : h.category;
+  const answers = category === "response" ? responseText(response!) : "";
   const date = h.date?.trim();
   const event = date && h.event ? eventTitle(h.event) : "";
-  return `- **${fileLabel(h.category)}**${hasPlace(h.page, unit) ? ` · ${placeMark(unit, h.page)}` : ""}${
+  return `- **${fileLabel(category)}**${hasPlace(h.page, unit) ? ` · ${placeMark(unit, h.page)}` : ""}${
     h.ref && refText(h.ref) ? ` · ref. ${refText(h.ref)}` : ""
-  }${
-    date ? ` · ${date}` : ""
-  }${event ? ` · ${event}` : ""} · “${oneLine(h.text)}”${links.length ? ` · ${links.join(" ")}` : ""} ^${h.id}`;
+  }${date ? ` · ${date}` : ""}${event ? ` · ${event}` : ""}${
+    answers ? ` · ${answers}` : ""
+  } · “${oneLine(h.text)}”${links.length ? ` · ${links.join(" ")}` : ""} ^${h.id}`;
 }
 
 /** The highlights file for an item, keeping the lines Binder doesn't read. */

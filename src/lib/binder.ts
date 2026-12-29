@@ -16,7 +16,7 @@ import { highlightsPathOf, readHighlights } from "./highlights";
  */
 
 /** The newest version of the format this Binder reads and writes. */
-export const FORMAT = 7;
+export const FORMAT = 8;
 /**
  * The version a binder keeps until it gets its first topic: Binder 0.9
  * and older read it, and can't read the highlights of version 2.
@@ -34,6 +34,8 @@ export const TIMELINE_FORMAT = 5;
 export const PASSAGES_FORMAT = 6;
 /** The version that brought concepts: a term followed through the sources. */
 export const CONCEPTS_FORMAT = 7;
+/** The version that brought responses: what a passage does with another work. */
+export const RESPONSES_FORMAT = 8;
 /** The file that makes a folder a binder and holds its research question. */
 export const BINDER_FILE = "binder.md";
 /** The folder new items are written to. */

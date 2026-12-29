@@ -199,15 +199,22 @@ export class BinderChat {
     if (subject)
       chips.push({
         id: "subject",
-        label: subject.kind === "timeline" ? t("Timeline") : subject.name,
+        label:
+          subject.kind === "timeline"
+            ? t("Timeline")
+            : subject.kind === "debate"
+              ? t("Debate")
+              : subject.name,
         icon:
           subject.kind === "timeline"
             ? "calendar-range"
-            : subject.kind === "person"
-              ? "user"
-              : subject.kind === "concept"
-                ? "text-search"
-                : "map-pin",
+            : subject.kind === "debate"
+              ? "messages-square"
+              : subject.kind === "person"
+                ? "user"
+                : subject.kind === "concept"
+                  ? "text-search"
+                  : "map-pin",
       });
     if (selection)
       chips.push({
@@ -298,11 +305,13 @@ export class BinderChat {
     await this.ask(
       subject.kind === "timeline"
         ? t("What happened when, according to my sources?")
-        : subject.kind === "concept"
-          ? t("How does the use of “{name}” change over time in my sources?", {
-              name: subject.name,
-            })
-          : t("What do my sources say about {name}?", { name: subject.name }),
+        : subject.kind === "debate"
+          ? t("Who disagrees with whom in my sources, and about what?")
+          : subject.kind === "concept"
+            ? t("How does the use of “{name}” change over time in my sources?", {
+                name: subject.name,
+              })
+            : t("What do my sources say about {name}?", { name: subject.name }),
     );
   }
 

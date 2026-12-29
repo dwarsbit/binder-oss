@@ -633,7 +633,11 @@ export function Sidebar(props: SidebarProps) {
               icon={<UserPen className={ICON} aria-hidden />}
               label={t("Authors")}
               count={props.authors || undefined}
-              active={active === "authors" || active.startsWith("author:")}
+              active={
+                active === "authors" ||
+                active === "debate" ||
+                active.startsWith("author:")
+              }
               onClick={() => props.onView({ kind: "authors" })}
             />
           )}

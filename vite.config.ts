@@ -48,6 +48,7 @@ export default defineConfig(({ mode, command }) => ({
     __MOLECULE__: inBuild("molecule", command),
     __LINKED_SOURCES__: inBuild("linked-sources", command),
     __CONCEPT_AUTHORS__: inBuild("concept-authors", command),
+    __DEBATE__: inBuild("debate", command),
   },
   resolve: {
     alias: [

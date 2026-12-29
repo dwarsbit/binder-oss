@@ -17,7 +17,7 @@ import {
 } from "./binder";
 import { exportReferences } from "./export";
 import {
-  CATEGORIES,
+  ALL_CATEGORIES,
   highlightsPathOf,
   placeText,
   readHighlights,
@@ -368,7 +368,7 @@ export function topicWrites(
 }
 
 const categoryName = (h: Highlight) =>
-  CATEGORIES.find((entry) => entry.id === h.category)?.label ?? "Quote";
+  ALL_CATEGORIES.find((entry) => entry.id === h.category)?.label ?? "Quote";
 
 /** A topic as one Markdown file: your notes, the highlights by source, your notes and thoughts, the works cited. */
 export function topicMarkdown(

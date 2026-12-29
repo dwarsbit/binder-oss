@@ -32,6 +32,14 @@ import {
   quoteWords,
   type Passage,
 } from "./passages";
+import {
+  checkResponses,
+  rawResponses,
+  responseKey,
+  type AnsweredWork,
+  type RawResponse,
+  type ResponsesFound,
+} from "./responses";
 import type { ChatMessage, Complete } from "./transport";
 import { t } from "@scholarkit/i18n";
 
@@ -251,6 +259,18 @@ const EVENTS_TASK = `Find the events in this part of the source. Answer with thi
   "events": [${EVENT}]
 }
 ${EVENTS_RULE} Up to 12.`;
+
+const RESPONSE = `{"to": "W2", "does": "objects", "in_short": "...", "passage": 9, "quote": "words copied from passage 9"}`;
+const RESPONSES_TASK = `Find where this source responds to one of the works in the list. Answer with this JSON object:
+{
+  "responses": [${RESPONSE}]
+}
+- to: the id of a work in the list. When the source answers an author without naming a work, take the work of theirs it speaks about.
+- does: "objects" when the author of this source rejects or criticizes what the work says, "agrees" when they take its side, "builds" when they use or extend it, "discusses" when they weigh it without taking a side.
+- Only what the author of this source says in their own name. Leave out where they report what someone else thinks of the work, and where they only name or describe it.
+- in_short: what they say to it, in at most 12 words.
+- quote: the words that show it, 5 to 40 words from one passage.
+- At most 5 for each work, the clearest ones. An empty list is a good answer.`;
 
 function closingTask(): string {
   return `You read the whole source in parts; your points from it are below, with the passages they rest on and the passages that matter most for the research question. Answer with this JSON object:
@@ -505,6 +525,51 @@ export async function findEvents(input: ReadingInput): Promise<EventsReading> {
     known: input.known ?? { person: [], place: [] },
     ids: input.highlights.map((h) => h.id),
     taken: new Set(input.highlights.map((h) => normalize(h.text).toLowerCase())),
+    dismissed: new Set(input.dismissed ?? []),
+  });
+}
+
+export interface ResponsesInput extends ReadingInput {
+  /** The works it may answer. */
+  works: AnsweredWork[];
+  /** Whether a passage names one of their authors, or a title. */
+  names: (text: string) => boolean;
+}
+
+/**
+ * Looks for responses to the binder's other works in a source. The model
+ * gets the passages that name their authors, each with the ones around it.
+ */
+export async function findResponses(input: ResponsesInput): Promise<ResponsesFound> {
+  const passages = passagesOf(input.pages, input.pdf);
+  if (!passages.length)
+    throw new Error(t("This source has no text the assistant can read."));
+  const named = passages.map((passage) => input.names(passage.text));
+  const read = passages.filter((_, i) => named[i - 1] || named[i] || named[i + 1]);
+  if (!read.length || !input.works.length) return { responses: [], unchecked: 0 };
+  const runs = partsOf(read, Math.max(input.budget - OVERHEAD, 2000));
+  const works = input.works.map(({ id, label }) => `${id}: ${label}`).join("\n");
+  const raw: RawResponse[] = [];
+  for (const [i, run] of runs.entries()) {
+    input.progress?.(
+      runs.length > 1
+        ? t("Looking for responses in part {part} of {parts}", {
+            part: i + 1,
+            parts: runs.length,
+          })
+        : t("Looking for responses"),
+    );
+    const answer = await ask(
+      input,
+      `${aboutItem(input)}\n\nThe works it may respond to:\n${works}\n\n${RESPONSES_TASK}\n\nThe passages of the source that name their authors, with the ones around them${runs.length > 1 ? `, part ${i + 1} of ${runs.length}` : ""}:\n\n${passageList(run, input.unit)}`,
+    );
+    raw.push(...rawResponses(answer.responses));
+  }
+  return checkResponses(raw, {
+    passages,
+    works: input.works,
+    ids: input.highlights.map((h) => h.id),
+    taken: new Set(input.highlights.filter((h) => h.response).map(responseKey)),
     dismissed: new Set(input.dismissed ?? []),
   });
 }

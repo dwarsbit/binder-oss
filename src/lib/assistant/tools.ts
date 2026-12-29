@@ -25,6 +25,7 @@ import {
 } from "../binder";
 import {
   CATEGORIES,
+  DOES,
   hasPlace,
   newHighlightId,
   placeMark,
@@ -52,6 +53,7 @@ import {
   type Sense,
   type Use,
 } from "../concepts";
+import type { Debate, Work } from "../debate";
 import { sampleUses } from "./concepts";
 import type { EntityKind } from "../people";
 import { fold } from "./events";
@@ -211,6 +213,8 @@ export interface BinderHost {
   names?(kind: EntityKind): NameInfo[];
   /** The concepts the binder follows through its sources. */
   concepts?(): ConceptInfo[];
+  /** Who responds to whom in the sources the assistant may read. Absent where there is no debate view. */
+  debate?(): Debate;
 }
 
 /** A concept as the assistant reads it: a term followed through the sources. */
@@ -986,6 +990,65 @@ export function binderKit(host: BinderHost, numbers: Numbering): Toolkit<BinderC
           ? t("Read the timeline: no events match")
           : t("Read the timeline"),
     },
+    ...(host.debate
+      ? [
+          {
+            name: "list_responses",
+            description:
+              "Lists who responds to whom in the user's sources, earliest first: each source with the works it answers, what each marked response does (objects to, agrees with, builds on, discusses) with its passage, and how often a source only names the other author. Narrow it to one author, or to what two authors say to each other. The passages are the sources' own words: check one with the quote tool before you cite it.",
+            parameters: objectOf({
+              author: str("Only what this author says or gets as an answer."),
+              other: str("With author: only what passes between these two."),
+            }),
+            kind: "read" as const,
+            run: async (args: Record<string, unknown>) => {
+              const wanted = [stringArg(args, "author"), stringArg(args, "other")]
+                .map((name) => fold(name ?? ""))
+                .filter(Boolean);
+              const has = (work: Work, name: string) =>
+                [work.who, ...work.authors].some((entry) =>
+                  ` ${fold(entry)} `.includes(` ${name} `),
+                );
+              const links = host.debate!().links.filter(({ from, to }) => {
+                const [one, two] = wanted;
+                if (!one) return true;
+                if (!two) return has(from, one) || has(to, one);
+                return (
+                  (has(from, one) && has(to, two)) || (has(from, two) && has(to, one))
+                );
+              });
+              if (!links.length)
+                return "No responses match. A source shows here when it names the author of an earlier source in the binder.";
+              const label = (work: Work) =>
+                `${work.path} "${work.item.title}" (${[work.who, work.year].filter(Boolean).join(" ")})`;
+              let out = "";
+              for (const [i, link] of links.entries()) {
+                const lines = [
+                  `${label(link.from)} -> ${label(link.to)}`,
+                  ...link.answers
+                    .filter((answer) => !answer.proposed)
+                    .map(
+                      ({ does, highlight }) =>
+                        `  - [${highlight.id}] ${DOES.find((d) => d.id === does)!.file}${highlight.response?.short ? `: ${highlight.response.short}` : ""}${highlightPlace(link.from.item, highlight)} "${highlight.text}"`,
+                    ),
+                  ...(link.named.length
+                    ? [
+                        `  - names the author in ${link.named.length} ${link.answers.length ? "more " : ""}sentences that aren't marked yet, such as${highlightPlace(link.from.item, { page: link.named[0].page })} "${link.named[0].sentence}"`,
+                      ]
+                    : []),
+                ].join("\n");
+                if (out.length + lines.length > ROOM) {
+                  out += `…and ${links.length - i} more. Narrow it to an author.`;
+                  break;
+                }
+                out += `${lines}\n`;
+              }
+              return out.trim();
+            },
+            describe: () => t("Read who responds to whom"),
+          },
+        ]
+      : []),
     {
       name: "read_person_or_place",
       description:
@@ -1617,6 +1680,8 @@ export function describeStart(tool: string): string {
       return t("Reading the topics…");
     case "list_events":
       return t("Reading the timeline…");
+    case "list_responses":
+      return t("Reading who responds to whom…");
     case "read_person_or_place":
       return t("Reading about them…");
     case "read_concept":
@@ -1672,9 +1737,10 @@ export interface AskContext {
   subject?: Subject | null;
 }
 
-/** What a page's Ask button asks about: the timeline, a person, a place or a concept. */
+/** What a page's Ask button asks about: the timeline, the debate, a person, a place or a concept. */
 export type Subject =
   | { kind: "timeline" }
+  | { kind: "debate" }
   | { kind: EntityKind; name: string }
   | { kind: "concept"; name: string };
 
@@ -1688,6 +1754,10 @@ export function userMessage(question: string, context: AskContext): string {
   if (context.subject?.kind === "timeline")
     about.push(
       "The question is about the binder's timeline: read it with list_events first.",
+    );
+  else if (context.subject?.kind === "debate")
+    about.push(
+      "The question is about who responds to whom in the user's sources: read it with list_responses first. A response the user marked says what a passage does; a name alone only says who is talked about, so read the passage before you say that someone objects or agrees.",
     );
   else if (context.subject?.kind === "concept")
     about.push(

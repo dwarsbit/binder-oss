@@ -191,7 +191,8 @@ export function fold(word: string): string {
   return value;
 }
 
-const WORD = /[\p{L}\p{N}][\p{L}\p{N}\p{M}]*/gu;
+/** A word in a text. */
+export const WORD = /[\p{L}\p{N}][\p{L}\p{N}\p{M}]*/gu;
 
 /** A form's words as they are compared, with spaces between: its key. */
 function foldPhrase(form: string): string {
@@ -223,7 +224,8 @@ export interface Matcher {
   hint: RegExp | null;
 }
 
-const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+export const escapeRegExp = (text: string) =>
+  text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 export function matcherOf(forms: string[], leaveOut: string[] = []): Matcher {
   const patterns = (list: string[]) =>
@@ -277,13 +279,14 @@ export function sentencesOf(text: string): string[] {
 /** The longest sentence a use shows; a longer one is cut around the form. */
 const LONGEST = 360;
 
-interface Token {
+export interface Token {
   word: string;
   start: number;
   end: number;
 }
 
-function tokensOf(sentence: string): Token[] {
+/** The words of a sentence as they are compared, with where they stand. */
+export function tokensOf(sentence: string): Token[] {
   const tokens: Token[] = [];
   for (const match of sentence.matchAll(WORD))
     tokens.push({
@@ -327,7 +330,10 @@ export interface Found {
 }
 
 /** Cuts a long sentence to the words around the form. */
-function around(sentence: string, mark: [number, number]): [string, [number, number]] {
+export function around(
+  sentence: string,
+  mark: [number, number],
+): [string, [number, number]] {
   if (sentence.length <= LONGEST) return [sentence, mark];
   const room = LONGEST - (mark[1] - mark[0]);
   let from = Math.max(0, mark[0] - Math.floor(room / 2));
@@ -403,7 +409,7 @@ export function findUses(pages: string[], paged: boolean, matcher: Matcher): Fou
 }
 
 /** A whole text folded at once, to see quickly whether a form may be in it. */
-const foldText = (text: string) =>
+export const foldText = (text: string) =>
   unbreak(text)
     .normalize("NFKD")
     .replace(/\p{M}+/gu, "")

@@ -37,6 +37,7 @@ export type View =
   | { kind: "concepts" }
   | { kind: "concept"; name: string }
   | { kind: "authors" }
+  | { kind: "debate" }
   | { kind: "author"; name: string };
 
 /** The statuses on the reading list, in the order of its board's columns. */
@@ -66,7 +67,12 @@ export function viewOfKey(key: string | null): View {
   if (key?.startsWith("concept:")) return { kind: "concept", name: key.slice(8) };
   if (key === "timeline" || key === "people" || key === "places") return { kind: key };
   if (key?.startsWith("author:")) return { kind: "author", name: key.slice(7) };
-  if (key === "concepts" || key === "references" || key === "authors")
+  if (
+    key === "concepts" ||
+    key === "references" ||
+    key === "authors" ||
+    key === "debate"
+  )
     return { kind: key };
   return { kind: "inbox" };
 }
@@ -88,7 +94,7 @@ export const viewTitle = (view: View) =>
               ? t("Timeline")
               : view.kind === "concepts"
                 ? t("Concepts")
-                : view.kind === "authors"
+                : view.kind === "authors" || view.kind === "debate"
                   ? t("Authors")
                   : view.kind === "references"
                     ? t("Reference check")
@@ -127,6 +133,7 @@ export function inView(item: Item, view: View, lists: SavedList[] = []): boolean
     case "concepts":
     case "concept":
     case "authors":
+    case "debate":
     case "author":
       return false;
   }

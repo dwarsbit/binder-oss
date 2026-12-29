@@ -48,7 +48,7 @@ import { ShowAs } from "@/components/ShowAs";
 import { SortItems } from "@/components/SortItems";
 import { ItemView } from "@/components/ItemView";
 import { MoveDialog, type ItemMover, type MoveTarget } from "@/components/MoveDialog";
-import { Reader, type ReaderTarget } from "@/components/Reader";
+import { Reader, type ReaderTarget, type Responding } from "@/components/Reader";
 import { excerptWords, FindBar, SearchIconOf } from "@/components/Search";
 import {
   SearchDialog,
@@ -227,6 +227,7 @@ import {
   INTERVIEWS_FORMAT,
   CONCEPTS_FORMAT,
   PASSAGES_FORMAT,
+  RESPONSES_FORMAT,
   TIMELINE_FORMAT,
   writeBinderAssistant,
   writeBinderFormat,
@@ -260,7 +261,7 @@ import {
 import type { Elsewhere } from "@/lib/elsewhere";
 import { startYear } from "@/lib/dates";
 import { itemOfBinderSource, keysOf, readPlace } from "@/lib/outside";
-import { authorsOf, NO_AUTHORS, sameSpelling } from "@/lib/authors";
+import { authorsOf, isOwnPage, NO_AUTHORS, sameSpelling } from "@/lib/authors";
 import {
   authorSummaries,
   columnsOf,
@@ -271,6 +272,39 @@ import {
   shownColumns,
 } from "@/lib/by-author";
 import { hasConceptAuthors } from "@/lib/concept-authors";
+import {
+  asResponse,
+  asWritten,
+  debateOf,
+  linkTo,
+  NO_DEBATE,
+  partnersOf,
+  shortNames,
+  suggestWork,
+  workFinder,
+  worksAnswered,
+  worksOf,
+  type Debate,
+} from "@/lib/debate";
+import { debateCsv, debateMarkdown, exchangeMaps } from "@/lib/debate-export";
+import { findNames, nameIndexOf } from "@/lib/debate-names";
+import { hasDebate } from "@/lib/has-debate";
+import { responseKey } from "@/lib/assistant/responses";
+import { useDebate } from "@/lib/use-debate";
+import { AuthorPartners } from "@/components/AuthorPartners";
+import {
+  AuthorTabs,
+  DebatePage,
+  FIRST_SHOWN,
+  type DebateShown,
+  type ResponseFinder,
+} from "@/components/DebatePage";
+import {
+  doesTo,
+  namedTimes,
+  type DebateActions,
+  type ResponseChanges,
+} from "@/components/DebateParts";
 import { languageCode, languageOfPages } from "@/lib/text-language";
 import { AuthorDialog, type AuthorChanges } from "@/components/AuthorDialog";
 import { AuthorsPage } from "@/components/AuthorsPage";
@@ -377,11 +411,13 @@ import {
   partOf,
   PARTS,
   proposedEvents,
+  proposedResponses,
   proposedHighlights,
   readAssistant,
   withDismissed,
   withNameNotes,
   withProposedEvents,
+  withProposedResponses,
   withProposedHighlights,
   withPart,
   writeAssistant,
@@ -403,7 +439,12 @@ import {
   subscribeAssistant,
   type AssistantSettings,
 } from "@/lib/assistant/providers";
-import { budgetFor, findEvents, readWithAssistant } from "@/lib/assistant/reading";
+import {
+  budgetFor,
+  findEvents,
+  findResponses,
+  readWithAssistant,
+} from "@/lib/assistant/reading";
 import {
   differentKey,
   joinNotes,
@@ -514,6 +555,7 @@ const ACTIVATION_ITEMS = 5;
 
 /** A run that only looks for events: the item's path after this, in the assistant's queue. */
 const EVENTS_RUN = "events:";
+const RESPONSES_RUN = "responses:";
 const CONCEPT_RUN = "concept:";
 const NO_CONCEPT_SOURCES: ConceptSource[] = [];
 const NO_FORMS: string[] = [];
@@ -1119,9 +1161,21 @@ export default function App({
     view.kind === "concepts" ||
       view.kind === "concept" ||
       view.kind === "authors" ||
+      (hasDebate && view.kind === "debate") ||
       author !== null ||
       tracking !== null,
   );
+  /** Who responds to whom, on the Debate tab and an author's page. */
+  const debateNow = useDebate(
+    project,
+    items,
+    authors,
+    peopleNames,
+    conceptSourcesNow,
+    hasDebate && (view.kind === "debate" || author !== null),
+  );
+  const authorShorts = useMemo(() => shortNames(authors), [authors]);
+  const [debateShown, setDebateShown] = useState<DebateShown>(FIRST_SHOWN);
   const conceptPath = concept?.path ?? null;
   const usesSource = conceptPath ? project?.pages[usesPathOf(conceptPath)] : undefined;
   const decided = useMemo(
@@ -1204,7 +1258,10 @@ export default function App({
       saveView("authors");
     }
     // Where authors aren't shown, a view of them kept from before opens the inbox.
-    if (!hasConceptAuthors && (view.kind === "authors" || view.kind === "author")) {
+    if (
+      (!hasConceptAuthors && (view.kind === "authors" || view.kind === "author")) ||
+      (!hasDebate && view.kind === "debate")
+    ) {
       setView({ kind: "inbox" });
       saveView("inbox");
     }
@@ -2504,6 +2561,7 @@ export default function App({
       : null;
     const next = change(readHighlights(before).highlights);
     if (next.some((h) => h.ref)) markFormat(PASSAGES_FORMAT);
+    if (next.some((h) => h.response)) markFormat(RESPONSES_FORMAT);
     writeSource(path, writeHighlights(itemPath, next, before, unitOf(file)));
   };
 
@@ -2603,6 +2661,8 @@ export default function App({
   const startReading: Start = async (key, signal, progress) => {
     if (key.startsWith(EVENTS_RUN))
       return startFindingEvents(key.slice(EVENTS_RUN.length), signal, progress);
+    if (key.startsWith(RESPONSES_RUN))
+      return startFindingResponses(key.slice(RESPONSES_RUN.length), signal, progress);
     if (key.startsWith(CONCEPT_RUN))
       return startConceptRun(key.slice(CONCEPT_RUN.length), signal, progress);
     const path = key;
@@ -2653,13 +2713,17 @@ export default function App({
     const target = assistantPathOf(now);
     const previous = latest.pages[target];
     const last = previous === undefined ? null : readAssistant(previous);
-    const kept = last ? last.parts.filter((part) => !part.id) : [];
+    // Reading a source again doesn't look for responses: the ones proposed stay.
+    const kept = last
+      ? last.parts.filter((part) => !part.id || part.id === "responses")
+      : [];
     let text = writeAssistant(
       now,
       {
         ...note,
         parts: [...note.parts, ...kept],
         ...(last?.dismissed ? { dismissed: last.dismissed } : {}),
+        ...(last?.responsesRead ? { responsesRead: last.responsesRead } : {}),
       },
       previous,
     );
@@ -2672,6 +2736,115 @@ export default function App({
       unchecked,
       "{count} statement was left out: its passage isn't in the source.",
       "{count} statements were left out: their passage isn't in the source.",
+    );
+  };
+  /**
+   * The assistant looks for responses to the binder's other works in a
+   * source: its proposals join what it wrote about the item.
+   */
+  const startFindingResponses: Start = async (path, signal, progress) => {
+    const current = fresh.current;
+    if (!current || !(path in current.pages)) throw new Error(t("The item is gone."));
+    const entry = readItem(path, current.pages[path]);
+    if (!entry.file || !isReadable(entry.file))
+      throw new Error(t("It has no PDF or kept page to read."));
+    const settings = assistantSnapshot();
+    const send = modelFor(settings);
+    if (!send) throw new Error(t("Set up the assistant in Settings first."));
+    const ours = sourceOf(settings, signedIn) === "scholarkit";
+    const file = entry.file;
+    progress(t("Reading the text"));
+    const pages = indexed.current?.[file]?.pages.length
+      ? indexed.current[file].pages
+      : await readText(store, file);
+    const all = itemsOf(current);
+    const everyone = authorsOf(current, all);
+    const works = worksOf(all, everyone);
+    const from = works.find((work) => work.path === path);
+    if (!from) throw new Error(t("Fill in who wrote it first."));
+    const index = nameIndexOf(
+      everyone,
+      entitiesIn(current, all, "person").map(({ name }) => name),
+    );
+    const answered = worksAnswered(from, works, index, pages);
+    const earlier = current.pages[assistantPathOf(path)];
+    const before = earlier === undefined ? null : readAssistant(earlier);
+    const highlights = readHighlights(current.pages[highlightsPathOf(path)]).highlights;
+    const paged = isPaged(file);
+    const { responses, unchecked } = await findResponses({
+      item: entry,
+      about: readBinderInfo(current),
+      // Pages someone else wrote, such as a translator's introduction, say nothing for the author.
+      pages: pages.map((text, i) =>
+        isOwnPage(entry, paged ? i + 1 : null) ? text : "",
+      ),
+      pdf: paged,
+      unit: unitOf(file),
+      tags: [],
+      highlights: [
+        ...highlights,
+        ...(before ? proposedHighlights(before) : []),
+        ...(before ? proposedEvents(before) : []),
+        ...(before ? proposedResponses(before) : []),
+      ],
+      works: answered.map((work, i) => ({
+        id: `W${i + 1}`,
+        link: linkTo(work.path),
+        label: [work.authors.join(" and "), work.item.title, work.year]
+          .filter(Boolean)
+          .join(", "),
+      })),
+      names: (text) =>
+        findNames([text], false, index).uses.some(
+          (use) =>
+            !from.authors.includes(use.who) &&
+            answered.some((work) => work.authors.includes(use.who)),
+        ),
+      dismissed: before?.dismissed,
+      linkTo: ({ page, text }) =>
+        placeHref(parentOf(path), { file, page, highlight: null, text }),
+      complete: completeWith(send),
+      model: ours ? OUR_MODEL : settings.model,
+      provider: providerLabel(settings, signedIn),
+      budget: budgetFor(!ours && isLocalUrl(settings.baseUrl)),
+      written: today(),
+      signal,
+      progress,
+    });
+    const latest = fresh.current;
+    const now = pathNow(path);
+    if (!latest || !(now in latest.pages)) throw new Error(t("The item is gone."));
+    const target = assistantPathOf(now);
+    const previous = latest.pages[target];
+    const note: AssistantNote = previous
+      ? readAssistant(previous)
+      : {
+          model: ours ? OUR_MODEL : settings.model,
+          provider: providerLabel(settings, signedIn),
+          written: today(),
+          proposal: {},
+          parts: [],
+        };
+    writeSource(
+      target,
+      writeAssistant(
+        now,
+        {
+          ...withProposedResponses(
+            note,
+            [...proposedResponses(note), ...responses],
+            unitOf(file),
+          ),
+          responsesRead: today(),
+        },
+        previous,
+      ),
+    );
+    if (!unchecked) return null;
+    return tn(
+      unchecked,
+      "{count} response was left out: its passage isn't in the source.",
+      "{count} responses were left out: their passage isn't in the source.",
     );
   };
   /**
@@ -2922,6 +3095,7 @@ export default function App({
   const runs = useAssistantRuns(startReading);
   /** How many sources the assistant was asked to look in for events, for “3 of 12”. */
   const [eventBatch, setEventBatch] = useState(0);
+  const [responseBatch, setResponseBatch] = useState(0);
 
   // The assistant's conversation: one per open binder, with its tools on the binder.
   const chatHost = useRef<ChatHost | null>(null);
@@ -3049,6 +3223,26 @@ export default function App({
           },
         }));
       },
+      ...(hasDebate
+        ? {
+            debate: () => {
+              const now = fresh.current;
+              if (!now) return NO_DEBATE;
+              const open = itemsOf(now).filter((entry) => mayRead(entry, now));
+              const everyone = authorsOf(now, itemsOf(now));
+              return debateOf(
+                now,
+                open,
+                everyone,
+                conceptSources(now, open, indexed.current),
+                nameIndexOf(
+                  everyone,
+                  entitiesIn(now, open, "person").map(({ name }) => name),
+                ),
+              );
+            },
+          }
+        : {}),
       keepHighlights: (path, kept) =>
         changeHighlights(path, (list) => {
           const taken = list.map((h) => h.id);
@@ -3199,18 +3393,27 @@ export default function App({
   };
 
   /**
-   * Keeps highlights and events the assistant proposed, or all of them:
-   * they move to the highlights file. The other names the source uses for
+   * Keeps highlights, events and responses the assistant proposed, or all of
+   * them: they move to the highlights file, as `changed` makes them. The other names the source uses for
    * the people and places on a kept event join their files.
    */
-  const keepProposed = (entry: Item, ids: string[] | "all") => {
+  const keepProposed = (
+    entry: Item,
+    ids: string[] | "all",
+    changed: (h: Highlight) => Highlight = (h) => h,
+  ) => {
     const written = fresh.current?.pages[assistantPathOf(entry.path)];
     if (written === undefined) return;
     const note = readAssistant(written);
     const wanted = (h: Highlight) => ids === "all" || ids.includes(h.id);
     const highlights = proposedHighlights(note);
     const events = proposedEvents(note);
-    const keep = [...highlights.filter(wanted), ...events.filter(wanted)];
+    const responses = proposedResponses(note);
+    const keep = [
+      ...highlights.filter(wanted),
+      ...events.filter(wanted),
+      ...responses.filter(wanted),
+    ].map(changed);
     if (!keep.length) return;
     const keptEvents = events.filter(wanted);
     if (keptEvents.length) markFormat(TIMELINE_FORMAT);
@@ -3240,13 +3443,17 @@ export default function App({
     const unit = unitOf(entry.file);
     changeAssistant(entry.path, (before) =>
       withNameNotes(
-        withProposedEvents(
-          withProposedHighlights(
-            before,
-            highlights.filter((h) => !wanted(h)),
+        withProposedResponses(
+          withProposedEvents(
+            withProposedHighlights(
+              before,
+              highlights.filter((h) => !wanted(h)),
+              unit,
+            ),
+            events.filter((h) => !wanted(h)),
             unit,
           ),
-          events.filter((h) => !wanted(h)),
+          responses.filter((h) => !wanted(h)),
           unit,
         ),
         left,
@@ -3254,10 +3461,20 @@ export default function App({
     );
   };
 
-  /** Dismisses a highlight or an event the assistant proposed: reading again doesn't bring it back. */
+  /** Dismisses a highlight, an event or a response the assistant proposed: reading again doesn't bring it back. */
   const dismissProposed = (entry: Item, id: string) => {
     const unit = unitOf(entry.file);
     changeAssistant(entry.path, (note) => {
+      const response = proposedResponses(note).find((h) => h.id === id);
+      if (response)
+        return withDismissed(
+          withProposedResponses(
+            note,
+            proposedResponses(note).filter((h) => h.id !== id),
+            unit,
+          ),
+          [responseKey(response)],
+        );
       const gone = [...proposedHighlights(note), ...proposedEvents(note)].find(
         (h) => h.id === id,
       );
@@ -4064,6 +4281,34 @@ export default function App({
     );
   };
 
+  /** Says what a highlight does with another work, or corrects it. */
+  const changeResponse = (itemPath: string, id: string, changes: ResponseChanges) => {
+    if (changes.topics.length) markTopicsFormat();
+    changeHighlights(itemPath, (list) =>
+      list.map((h) => (h.id === id ? asResponse(h, changes) : h)),
+    );
+  };
+
+  /** Saves the debate, as filtered, as Markdown or CSV. */
+  const exportDebate = (kind: "markdown" | "csv", shown: Debate) => {
+    const current = fresh.current;
+    if (!current) return;
+    const saved =
+      kind === "csv"
+        ? saveTextFile(`${current.name} debate.csv`, CSV, debateCsv(shown))
+        : saveTextFile(
+            `${current.name} debate.md`,
+            MARKDOWN,
+            debateMarkdown(shown, {
+              title: t("Debate in {name}", { name: current.name }),
+              does: (answer) => doesTo(answer.does, answer.to.who, answer.inPart),
+              named: (link) =>
+                `${t("Names {name}", { name: link.to.who })} · ${namedTimes(link.named.length)}`,
+            }),
+          );
+    saved.catch((error: unknown) => setProblem(messageOf(error)));
+  };
+
   /** Saves the whole timeline as CSV. */
   const exportTimeline = () => {
     const current = fresh.current;
@@ -4558,6 +4803,12 @@ export default function App({
       current = false;
     };
   }, [store, picturePath, filesVersion]);
+  /** The highlights of an item, for the debate. */
+  const highlightsOf = useCallback(
+    (path: string) => readHighlights(pages?.[highlightsPathOf(path)]).highlights,
+    [pages],
+  );
+
   const marksSource =
     readingItem && project
       ? project.pages[highlightsPathOf(readingItem.path)]
@@ -4598,7 +4849,11 @@ export default function App({
   const readingProposed = useMemo(() => {
     if (!proposedSource) return [];
     const note = readAssistant(proposedSource);
-    return [...proposedHighlights(note), ...proposedEvents(note)];
+    return [
+      ...proposedHighlights(note),
+      ...proposedEvents(note),
+      ...(hasDebate ? proposedResponses(note) : []),
+    ];
   }, [proposedSource]);
   // A transcript is a Markdown file of the binder: the reader gets its text as bytes.
   const transcriptSource =
@@ -5158,6 +5413,33 @@ export default function App({
     />
   );
 
+  /** What the reader needs to mark responses: found when it is asked for, in the open source only. */
+  const responding: Responding | undefined = (() => {
+    if (!hasDebate || !project || !readingItem) return undefined;
+    const works = worksOf(items, authors);
+    const from = works.find((work) => work.path === readingItem.path) ?? null;
+    return {
+      from,
+      works,
+      find: workFinder(project, works),
+      suggest: (text) =>
+        from &&
+        suggestWork(
+          conceptSources(project, [readingItem], textIndex)[0] ?? null,
+          from,
+          works,
+          nameIndexOf(authors, peopleNames),
+          text,
+        ),
+      citation: (page, ref) => citedPlace(readingItem, { page, ref }),
+      onChange: (id, changes) => changeResponse(readingItem.path, id, changes),
+      onKeepAs: (id, changes) => {
+        if (changes.topics.length) markTopicsFormat();
+        keepProposed(readingItem, [id], (h) => asResponse(h, changes));
+      },
+    };
+  })();
+
   const readingNotice = readingItem && notices.marked(readingItem);
   const readingBinders = readingItem ? links.binders(readingItem) : [];
   const reader = readingItem && readingItem.file && reading && (
@@ -5179,9 +5461,16 @@ export default function App({
       }
       onChangeHighlight={(id, category) =>
         changeHighlights(readingItem.path, (list) =>
-          list.map((h) => (h.id === id ? { ...h, category } : h)),
+          list.map((h) => {
+            if (h.id !== id) return h;
+            // What it does with another work goes with the category.
+            const { response: _response, ...rest } = h;
+            void _response;
+            return { ...rest, category };
+          }),
         )
       }
+      responding={responding}
       onRemoveHighlight={(id) =>
         changeHighlights(readingItem.path, (list) => list.filter((h) => h.id !== id))
       }
@@ -5966,6 +6255,8 @@ export default function App({
       changeUses(concept.path, (file) => withAuthor(file, name, { forms }));
     setChangingAuthor(null);
   };
+  const showAuthorsTab = (tab: "list" | "debate") =>
+    showView({ kind: tab === "list" ? "authors" : "debate" });
   const authorsPage = hasConceptAuthors && view.kind === "authors" && (
     <AuthorsPage
       binder={project?.name ?? ""}
@@ -6005,6 +6296,11 @@ export default function App({
             }))
       }
       onOpen={(name) => showView({ kind: "author", name })}
+      tabs={
+        hasDebate && authors.list.length > 0 ? (
+          <AuthorTabs tab="list" onTab={showAuthorsTab} />
+        ) : undefined
+      }
       start={menuButton}
       end={
         <>
@@ -6014,6 +6310,167 @@ export default function App({
       }
     />
   );
+  const readAt = (
+    path: string,
+    place: { page: number | null; highlight?: string; passage?: string },
+  ) => {
+    const file = items.find((entry) => entry.path === path)?.file;
+    if (file && opensInReader(file) && fileSet.has(file))
+      readSource(path, {
+        page: place.page,
+        highlight: place.highlight ?? null,
+        find: null,
+        passage: place.passage ?? null,
+      });
+    else showItem(path);
+  };
+  const debateActions: DebateActions = {
+    readOnly: Boolean(readOnly),
+    works: debateNow.debate.works,
+    topics: topicNames,
+    onOpenAnswer: ({ from, highlight }) =>
+      readAt(from.path, { page: highlight.page, highlight: highlight.id }),
+    onOpenNamed: (from, use) =>
+      readAt(from.path, { page: use.page, passage: quoteWords(use.sentence) }),
+    onOpenWork: (work) => showItem(work.path),
+    onMark: (from, use, changes) => {
+      const text = debateNow.sources.find((entry) => entry.item.path === from.path);
+      if (changes.topics.length) markTopicsFormat();
+      changeHighlights(from.path, (list) => [
+        ...list,
+        asResponse(
+          {
+            id: newHighlightId(list.map((h) => h.id)),
+            category: "response",
+            page: use.page,
+            text: asWritten(text?.pages[(use.page ?? 1) - 1], use.sentence),
+          },
+          changes,
+        ),
+      ]);
+    },
+    onChange: ({ from, highlight, proposed }, changes) => {
+      if (!proposed) return changeResponse(from.path, highlight.id, changes);
+      if (changes.topics.length) markTopicsFormat();
+      keepProposed(from.item, [highlight.id], (h) => asResponse(h, changes));
+    },
+    onKeep: ({ from, highlight }) => keepProposed(from.item, [highlight.id]),
+    onDismiss: ({ from, highlight }) => dismissProposed(from.item, highlight.id),
+  };
+  /** Sources that name an earlier author, which the assistant may read and hasn't for this yet. */
+  const responsesPending =
+    project && !readOnly && hasDebate && view.kind === "debate" && debateNow.ready
+      ? debateNow.sources.filter(({ item: entry }) => {
+          if (!mayRead(entry, project)) return false;
+          if (!debateNow.debate.links.some((link) => link.from.path === entry.path))
+            return false;
+          const written = project.pages[assistantPathOf(entry.path)];
+          const read =
+            written === undefined ? "" : readAssistant(written).responsesRead;
+          // A work that came in since can be answered too.
+          return (
+            !read ||
+            debateNow.debate.links.some(
+              (link) => link.from.path === entry.path && link.to.item.added > read,
+            )
+          );
+        })
+      : [];
+  const responsesLeft =
+    runs.state.queued.filter((key) => key.startsWith(RESPONSES_RUN)).length +
+    (runs.state.running?.path.startsWith(RESPONSES_RUN) ? 1 : 0);
+  const responseFinder: ResponseFinder | undefined =
+    project &&
+    !readOnly &&
+    readBinderInfo(project).assistant &&
+    canRun(assistant, signedIn)
+      ? {
+          pending: responsesPending.length,
+          running: responsesLeft
+            ? {
+                done: Math.max(0, responseBatch - responsesLeft),
+                total: Math.max(responseBatch, responsesLeft),
+              }
+            : null,
+          receiver: receiverOf(assistant, signedIn),
+          onFind: () => {
+            setResponseBatch(responsesPending.length);
+            runs.ask(
+              responsesPending.map(({ item: entry }) => RESPONSES_RUN + entry.path),
+            );
+          },
+          onStop: runs.stop,
+        }
+      : undefined;
+  /** Keeps every response the assistant proposes, in every source. */
+  const keepAllResponses = () => {
+    const bySource = new Map<Item, string[]>();
+    for (const { answers } of debateNow.debate.links)
+      for (const { from, highlight, proposed } of answers)
+        if (proposed)
+          bySource.set(from.item, [...(bySource.get(from.item) ?? []), highlight.id]);
+    for (const [entry, ids] of bySource) keepProposed(entry, ids);
+  };
+  const debatePage = hasDebate && view.kind === "debate" && (
+    <DebatePage
+      debate={debateNow.debate}
+      shown={debateShown}
+      onShown={setDebateShown}
+      names={authorShorts}
+      topics={topicNames}
+      looking={
+        readable.length > Object.keys(textIndex ?? {}).length
+          ? t("Reading the text of {done} of {count} files…", {
+              done: Object.keys(textIndex ?? {}).length,
+              count: readable.length,
+            })
+          : debateNow.ready
+            ? null
+            : t("Looking through your sources…")
+      }
+      silent={
+        debateNow.sources.filter(
+          ({ item: entry }) =>
+            !debateNow.debate.links.some((link) => link.from.path === entry.path),
+        ).length
+      }
+      withoutText={debateNow.debate.works.length - debateNow.sources.length}
+      actions={debateActions}
+      highlightsOf={highlightsOf}
+      onOpenClaim={(path, highlight, page) => readAt(path, { page, highlight })}
+      onTab={showAuthorsTab}
+      onExport={exportDebate}
+      finder={responseFinder}
+      onKeepAll={readOnly ? undefined : keepAllResponses}
+      onAsk={() => void chat.askAbout({ kind: "debate" }, docked)}
+      onMap={
+        readOnly
+          ? undefined
+          : (exchange, left, right) =>
+              void addNote(
+                t("{author} and {other}", {
+                  author: authorShorts.get(left) ?? left,
+                  other: authorShorts.get(right) ?? right,
+                }),
+                exchangeMaps(exchange),
+              )
+      }
+      start={menuButton}
+      end={
+        <>
+          {share}
+          {account}
+        </>
+      }
+    />
+  );
+  const partners =
+    author && hasDebate ? partnersOf(debateNow.debate, author.name) : null;
+  /** Opens the debate with an author, or with what they and another say to each other. */
+  const openDebate = (name: string, other = "") => {
+    setDebateShown({ ...FIRST_SHOWN, author: name, other });
+    showView({ kind: "debate" });
+  };
   const entityFile =
     entityShown && entityKind && entityShown.path && project
       ? (entityFiles(
@@ -6096,14 +6553,25 @@ export default function App({
                 />
               ),
               works: (
-                <AuthorWorks
-                  author={author}
-                  languageOf={(entry) => {
-                    const source = textsOfItems.get(entry.path);
-                    return entry.language || (source ? languageOf(source) : "");
-                  }}
-                  onOpen={showItem}
-                />
+                <>
+                  <AuthorWorks
+                    author={author}
+                    languageOf={(entry) => {
+                      const source = textsOfItems.get(entry.path);
+                      return entry.language || (source ? languageOf(source) : "");
+                    }}
+                    onOpen={showItem}
+                  />
+                  {partners && (
+                    <AuthorPartners
+                      short={author.short}
+                      {...partners}
+                      names={authorShorts}
+                      onOpen={(name) => openDebate(author.name, name)}
+                      onOpenDebate={() => openDebate(author.name)}
+                    />
+                  )}
+                </>
               ),
               onOpenList: () => showView({ kind: "authors" }),
               onSources: () => setChangingAuthor(author.name),
@@ -6247,6 +6715,7 @@ export default function App({
           conceptsPage ||
           conceptPage ||
           authorsPage ||
+          debatePage ||
           entityPage || (
             <>
               <header

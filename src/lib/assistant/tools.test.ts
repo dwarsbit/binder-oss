@@ -8,6 +8,7 @@ import {
   sourceDate,
   type ConceptSource,
 } from "../concepts";
+import type { Answer, Debate, DebateLink, Work } from "../debate";
 import type { Highlight } from "../highlights";
 import {
   binderKit,
@@ -565,6 +566,83 @@ describe("Binder's tools", () => {
         subject: { kind: "concept", name: "Virtue" },
       }),
     ).toContain('the concept "Virtue"');
+  });
+});
+
+describe("who responds to whom", () => {
+  const work = (who: string, title: string, year: number): Work => ({
+    path: `items/${title}.md`,
+    item: readItem(
+      `items/${title}.md`,
+      `---\ntitle: ${title}\nkind: book\nfile: ${title}.pdf\n---\n`,
+    )!,
+    authors: [who],
+    who: who.split(" ").pop()!,
+    date: null,
+    year,
+  });
+  const james = work("William James", "Pragmatism", 1907);
+  const russell = work("Bertrand Russell", "Essays", 1908);
+  const moore = work("G. E. Moore", "Studies", 1908);
+  const answer = (id: string, text: string, proposed: boolean): Answer => ({
+    key: id,
+    from: russell,
+    to: james,
+    does: "objects",
+    inPart: false,
+    highlight: {
+      id,
+      category: "response",
+      page: 3,
+      text,
+      response: { does: "objects", to: "items/Pragmatism", short: "Not the same" },
+    },
+    proposed,
+  });
+  const debate: Debate = {
+    works: [james, russell, moore],
+    links: [
+      {
+        key: "1",
+        from: russell,
+        to: james,
+        answers: [answer("a1", "It fails.", false), answer("p1", "Only maybe.", true)],
+        named: [],
+      },
+      {
+        key: "2",
+        from: moore,
+        to: james,
+        answers: [],
+        named: [
+          { page: 4, sentence: "Mr. James says so." } as DebateLink["named"][number],
+        ],
+      },
+    ],
+  };
+  const kit = binderKit(host({ debate: () => debate }), newNumbering());
+
+  it("lists what is marked, and says what is only named", async () => {
+    const { result } = await run(kit, "list_responses", {});
+    expect(result).toContain('"Essays" (Russell 1908) -> items/Pragmatism.md');
+    expect(result).toContain("[a1] objects to: Not the same");
+    expect(result).toContain('"It fails."');
+    expect(result).not.toContain("Only maybe.");
+    expect(result).toContain("names the author in 1 sentences that aren't marked yet");
+  });
+
+  it("narrows to two authors, in either direction", async () => {
+    const between = { author: "James", other: "Russell" };
+    const { result } = await run(kit, "list_responses", between);
+    expect(result).toContain("Essays");
+    expect(result).not.toContain("Studies");
+    expect((await run(kit, "list_responses", { author: "Royce" })).result).toContain(
+      "No responses match",
+    );
+  });
+
+  it("isn't there without the debate view", () => {
+    expect(binderKit(host(), newNumbering()).get("list_responses")).toBeUndefined();
   });
 });
 

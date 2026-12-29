@@ -24,6 +24,8 @@ export function AuthorsPage(props: {
   /** Names that may be the same person. */
   questions: NameQuestion[];
   onOpen: (name: string) => void;
+  /** List or Debate; absent where there is no debate view. */
+  tabs?: React.ReactNode;
   start?: React.ReactNode;
   end?: React.ReactNode;
 }) {
@@ -42,6 +44,7 @@ export function AuthorsPage(props: {
               tn(props.sources, "{count} source", "{count} sources"),
             ].join(" · ")}
         </span>
+        {props.tabs}
         {props.end}
       </header>
 

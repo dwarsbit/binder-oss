@@ -5,18 +5,19 @@ them. Binder reads and writes it, and any other tool can too: an item is
 a Markdown file with its properties in the front matter, as Cursive and
 Obsidian read them. This page says what Binder writes and what it reads.
 
-This is version 7 of the format. Version 1 has been used since Binder
+This is version 8 of the format. Version 1 has been used since Binder
 0.1; version 2 adds [topics](#topics), from Binder 0.10; version 3 adds
 [the text of a picture](#text-recognized-in-a-picture), from Binder
 0.15; version 4 adds [interviews](#an-interview) and
 [topic groups](#topics), from Binder 0.18; version 5 adds
 [people, places and dates](#people-places-and-dates), from Binder 0.23;
 version 6 adds [passages](#passages), from Binder 0.27; version 7 adds
-[concepts](#concepts), from Binder 0.27.
+[concepts](#concepts), from Binder 0.27; version 8 adds
+[responses](#responses), which no release of Binder writes yet.
 Binder writes a newer version only once a binder has what needs it: its
 first topic, its first picture's text, its first interview or topic
-group, its first person, place or date, its first passage, or its first
-concept. Until then a binder stays at the version it has, and older
+group, its first person, place or date, its first passage, its first
+concept, or its first response. Until then a binder stays at the version it has, and older
 Binders keep opening it. Nothing in a binder changes when it moves to a
 newer version. The format may still change before Binder 1.0. When it
 does, Binder brings an older
@@ -345,6 +346,10 @@ alone. These stay the same in all of them:
 Each binder has its own `status`, `tags`, `topics`, `people`, `places`,
 `added` and `added-by`, its own notes, and what the assistant wrote there.
 
+A [response](#responses) keeps the name of the work it answers. In a binder
+that doesn't have that work under the same file name, it stays a
+highlight and shows in no debate.
+
 Highlights are kept in step one by one: two made in two binders are both
 kept, and one you delete goes from every binder. When the same detail
 changes in two binders at once, the last change stays. An item's file
@@ -618,8 +623,9 @@ highlights-of: Screen or paper.md
 Each highlight is one line of a list, in the order they were made:
 
 - its category in bold: **Claim**, **Definition**, **Method**,
-  **Finding**, **Quote** or **Event** (from version 5), in English
-  whatever the interface language;
+  **Finding**, **Quote**, **Event** (from version 5) or
+  **[Response](#responses)** (from version 8), in English whatever the
+  interface language;
 - `p. N`, the page in a PDF, counted from 1 as the file counts them,
   `ch. N`, the chapter in an e-book, or `t. mm:ss`, the time of the
   turn in an interview's transcript (from version 4); a web page has
@@ -651,6 +657,32 @@ file is removed, the highlights file stays, for when a file comes back.
 
 The highlights file is not an item: Binder doesn't show it in a list. It
 moves and goes away with its item.
+
+### Responses
+
+A **Response** is a passage in which a source answers another work in the
+binder. From version 8, its line says what the passage does and to which
+work, before the quote:
+
+```markdown
+- **Response** · p. 193 · objects to [[items/Pragmatism]] · Useful to believe isn’t the same as true · “the pragmatist theory of truth is to be condemned on the ground that it does not work.” · [[Truth]] ^t7k2wd
+```
+
+- What it does, one of `objects to`, `agrees with`, `builds on` and
+  `discusses`, in English whatever the interface language.
+- The work it answers, as a link to that item's file without `.md`.
+  Binder changes the link when the item is renamed or moved.
+- What it says in short, if you wrote that, on one line and without `·`,
+  `“` or `”`.
+
+The page, the passage, the date and the event stand before these, and the
+topics after the quote, as in any highlight. One work can answer another
+several times, and agree in one passage and object in the next. A
+response to a work that isn't in the binder stays in the file and shows
+in the source, but not in the debate.
+
+Who names whom without a mark is in no file: Binder reads it from the
+text of the sources.
 
 ### A link to a page
 
@@ -775,13 +807,14 @@ dismissed: [1x9f0ka, 0c3mzq2]
 | `proposed-year`    | The year it proposes                                          |
 | `proposed-tags`    | The tags it proposes, as a list                               |
 | `events-read`      | When it last looked for events in the source, as `YYYY-MM-DD` |
+| `responses-read`   | When it last looked for responses in the source, likewise     |
 | `dismissed`        | Proposals you dismissed, as a list of keys                    |
 
 The `proposed-` properties are the assistant's proposal for the item.
 When you accept it, Binder writes the values to the item and takes the
 lines out. A proposal that matches the item has none.
 
-The body has up to six parts, each under its own heading. Binder reads
+The body has up to seven parts, each under its own heading. Binder reads
 them by their headings and keeps any other part as written. The headings
 are in English whatever the interface language.
 
@@ -800,6 +833,11 @@ are in English whatever the interface language.
   written in the passage or the one next to it, and leaves out the
   others. When you keep one, it moves to the highlights file and shows on
   the timeline.
+- **Proposed responses**: passages that answer another work in the
+  binder, in the form of the highlights file: each a
+  [**Response**](#responses) with what it does and to which work. When you
+  keep one, it moves to the highlights file. An older Binder keeps this
+  part as it is.
 - **Names**: what the assistant says about the people and places on its
   proposed events, one line each: the other names the source uses for
   them after `also:`, and after `maybe` a person or place of the binder
@@ -810,11 +848,11 @@ are in English whatever the interface language.
   proposed events becomes theirs and joins their other names; when you
   say they differ, the line loses the `maybe`.
 
-A key in `dismissed` stands for a highlight or event you dismissed, or a
+A key in `dismissed` stands for a highlight, event or response you dismissed, or a
 `maybe` you said differs: reading the source again doesn't propose it
 again. Binder works it out from the passage's words or the two names;
-other apps can leave it as it is. The file stays while it has keys or
-`events-read`, even when nothing is left to keep, and Binder shows
+other apps can leave it as it is. The file stays while it has keys,
+`events-read` or `responses-read`, even when nothing is left to keep, and Binder shows
 nothing of it.
 
 Every sentence of the summary and every line of the other parts ends in

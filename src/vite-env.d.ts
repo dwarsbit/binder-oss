@@ -10,6 +10,7 @@ declare const __MOLECULE__: boolean;
 declare const __LINKED_SOURCES__: boolean;
 /** And for authors, and concepts by author. */
 declare const __CONCEPT_AUTHORS__: boolean;
+declare const __DEBATE__: boolean;
 
 interface ImportMetaEnv {
   /** Sentry DSN for error reports; unset: none are sent (src/lib/monitoring.ts). */
