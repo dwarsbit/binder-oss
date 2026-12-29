@@ -146,6 +146,32 @@ lists:
 | `has-file`     | `true`: items with an original file. `false`: items without one.                                           |
 | `author`       | Items with an author whose name holds this text. Upper and lower case count the same.                      |
 | `published-in` | Items whose `published-in` holds this text, such as a journal's name. Upper and lower case count the same. |
+| `from`         | Where the list looks, as a list: see below. Without it, in this binder.                                    |
+
+In an account, a list can also look in your other binders and in Zotero:
+
+```markdown
+- name: On memory
+  tags: [memory, recall]
+  from:
+  - this-binder
+  - binder:clx3v9k2p0001 Reading library
+  - zotero:users/123456/collections/ABCD2345 Memory chapter
+```
+
+- `this-binder` is the binder the list is in. Without it, the list shows
+  only what is elsewhere.
+- `binder:` and the ID of another binder in your account.
+- `zotero:` and a library: `local`, the Zotero app's own library,
+  `users/<id>`, your library at zotero.org, or `groups/<id>`, a group
+  library. `/collections/<key>` after it stands for one collection.
+
+The name after the first space is for the reader of the file: Binder goes
+by the ID, and shows the name a binder has now. A list shows sources from
+elsewhere and copies nothing into the binder, until you add one. A source
+that is in this binder too shows once, as this binder's. Where Binder can't
+look elsewhere, as in a shared binder or without an account, the list shows
+this binder's items. A place Binder doesn't know is kept as written.
 
 A list without filters shows every item. A filter Binder doesn't know is
 kept as written, and the list then shows no items, so that a newer filter
@@ -282,10 +308,52 @@ it doesn't know, such as your own properties, are kept as written.
 | `dated`          | When the item itself was written or made, such as a letter or a decree, as a [date](#dates). It puts the item on the timeline. From version 5.                                                                                                                        |
 | `added`          | The date the item was added, as `YYYY-MM-DD`.                                                                                                                                                                                                                         |
 | `added-by`       | Who added the item, by their name, in a binder shared with others. Binder writes it from 0.9 on, and shows it to the others. An AI app that adds an item through Scholarkit writes its own name, such as `Claude`, and the browser extension writes `Binder Clipper`. |
+| `linked`         | The ID that the copies of a source in several of your binders share: see [In several binders](#in-several-binders).                                                                                                                                                   |
 | `assistant`      | `false` keeps the assistant away from this item: it doesn't read it or write about it.                                                                                                                                                                                |
 
 The body is your notes on the item, in Markdown, written in Binder's
 blocks. A note or a thought has no source: its body is the note.
+
+### In several binders
+
+A source can be in several binders of one account. Each binder has its
+own copy of the item and its files, so every folder is complete by
+itself, and the copies have the same `linked`:
+
+```markdown
+---
+title: Screen or paper
+kind: article
+status: reading
+file: Screen or paper.pdf
+tags: [methods]
+linked: qhzkvbtrmwpxaeydslcu
+---
+```
+
+Your account keeps the copies in step while each of the binders is yours
+alone. These stay the same in all of them:
+
+- the details, from `title` to `numbers`, without `status`
+- the original file, the text recognized in it, and an interview's
+  recording and transcript
+- the highlights, without the topics, people and places they are on
+
+Each binder has its own `status`, `tags`, `topics`, `people`, `places`,
+`added` and `added-by`, its own notes, and what the assistant wrote there.
+
+Highlights are kept in step one by one: two made in two binders are both
+kept, and one you delete goes from every binder. When the same detail
+changes in two binders at once, the last change stays. An item's file
+keeps its name in the other binders when its title changes.
+
+Deleting an item takes it from one binder: the others keep theirs. When
+you share a binder, its items lose `linked` and its lists lose `from`, so
+that nobody sees what else you have. Its items are copies on their own
+from then on.
+
+Only binders of the same account keep an item in step. Writing `linked`
+in a file by hand links nothing to someone else's binder.
 
 ### File names
 

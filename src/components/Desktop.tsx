@@ -38,6 +38,9 @@ import {
 } from "@/lib/server";
 import { writingChecks } from "@/lib/writing";
 import { desktopStore, type BinderStore } from "@/lib/store";
+import { serverElsewhere } from "@/lib/elsewhere";
+import { browserFiles } from "@/lib/server-store";
+import { ShareQuestion } from "./LinkedSource";
 import { updater } from "@/lib/updates";
 import { desktopTurn } from "@/lib/assistant/transport";
 import { t, tn } from "@scholarkit/i18n";
@@ -319,7 +322,7 @@ export function Desktop() {
   // Why signing in is asked for, when it is for something in particular; null while closed.
   const [signingIn, setSigningIn] = useState<{ note?: string } | null>(null);
   // Share: the dialog, or first a yes to syncing the binder with the account.
-  const [sharing, setSharing] = useState<"dialog" | "link" | null>(null);
+  const [sharing, setSharing] = useState<"question" | "dialog" | "link" | null>(null);
   const { others, reload } = useOthers(
     server,
     session?.info ?? null,
@@ -557,6 +560,21 @@ export function Desktop() {
     [signedIn, linkedId, openAccountBinder],
   );
 
+  const accountId = account?.id;
+  const elsewhere = useMemo(
+    () =>
+      signedIn && linkedId && accountId
+        ? serverElsewhere(server, linkedId, {
+            account: accountId,
+            local: browserFiles(),
+            bytes: (projectId, hash) =>
+              invoke<ArrayBuffer>("asset_read", { projectId, hash }).catch(() => null),
+            open: (binder) => void openAccountBinder(binder),
+          })
+        : undefined,
+    [signedIn, linkedId, accountId, openAccountBinder],
+  );
+
   // A picture made in a small app opens there, from the binder in the account.
   const workBinder = signedIn && session?.info?.writable ? linkedId : null;
   const openWork = useCallback(
@@ -575,7 +593,8 @@ export function Desktop() {
     else {
       // Sync is on but the binder isn't in the account yet: it tries again.
       if (!session?.projectId) setLinked((n) => n + 1);
-      setSharing("dialog");
+      // Sharing a binder of your own takes its sources out of step with your other binders.
+      setSharing(elsewhere && session?.info?.role === "owner" ? "question" : "dialog");
     }
   };
 
@@ -706,6 +725,7 @@ export function Desktop() {
             me={account?.name}
             shared={others.length > 0}
             mover={mover}
+            elsewhere={elsewhere}
             onOpenPage={openAccountPage}
             onOpenWork={workBinder ? openWork : undefined}
             onActivated={signedIn ? () => void server.reportActivation() : undefined}
@@ -726,6 +746,15 @@ export function Desktop() {
                   () => setSharing(null),
                 )
               }
+              onCancel={() => setSharing(null)}
+            />
+          )}
+          {sharing === "question" && elsewhere && info && (
+            <ShareQuestion
+              elsewhere={elsewhere}
+              store={session.appStore}
+              name={info.name}
+              onContinue={() => setSharing("dialog")}
               onCancel={() => setSharing(null)}
             />
           )}

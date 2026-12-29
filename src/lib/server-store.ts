@@ -119,16 +119,19 @@ export interface AssetSource {
   url(ref: AssetRef): Promise<string | null>;
 }
 
-const assetPath = (id: string, ref: AssetRef) =>
+const assetPath = (id: string, ref: Pick<AssetRef, "hash">) =>
   `/api/projects/${encodeURIComponent(id)}/assets/${ref.hash}`;
+
+/** The bytes of a file of a binder in the account, or null when they can't be had now. */
+export const readAsset = (id: string, hash: string): Promise<ArrayBuffer | null> =>
+  fetch(assetPath(id, { hash }), { credentials: "same-origin" }).then(
+    (response) => (response.ok ? response.arrayBuffer() : null),
+    () => null,
+  );
 
 /** The server's own addresses: the browser sends the session cookie with them. */
 export const sameOriginAssets = (id: string): AssetSource => ({
-  read: (ref) =>
-    fetch(assetPath(id, ref), { credentials: "same-origin" }).then(
-      (response) => (response.ok ? response.arrayBuffer() : null),
-      () => null,
-    ),
+  read: (ref) => readAsset(id, ref.hash),
   url: async (ref) => assetPath(id, ref),
 });
 

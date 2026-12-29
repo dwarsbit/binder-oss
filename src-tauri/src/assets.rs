@@ -1,7 +1,8 @@
 //! The bytes of a binder's files, such as PDFs, in the account. The server keeps each file by
 //! the SHA-256 of its bytes. The desktop app moves them between a folder and the account
 //! (`files.rs`); the phone app reads them straight into its window ([`asset_read`]), which keeps
-//! a copy on the phone (`packages/mobile/src/file-cache.ts`).
+//! a copy on the phone (`packages/mobile/src/file-cache.ts`). The desktop app reads the files of
+//! the account's other binders that way.
 
 use crate::account::{server, token_with, OsStore};
 use std::time::Duration;
@@ -47,9 +48,9 @@ pub(crate) fn client() -> Result<reqwest::Client, String> {
 
 pub(crate) const OFFLINE: &str = "The server can't be reached. Check your connection.";
 
-/// The bytes of a file of a binder in the account, checked against their hash. The phone's
-/// window can't add the account's token itself, so it asks the app.
-#[cfg(mobile)]
+/// The bytes of a file of a binder in the account, checked against their hash. The app's window
+/// can't add the account's token itself, so it asks the app: the phone for every file, and the
+/// desktop app for a source it shows from another binder.
 #[tauri::command]
 pub async fn asset_read(project_id: String, hash: String) -> Result<tauri::ipc::Response, String> {
     use crate::account::error_message;

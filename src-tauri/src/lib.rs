@@ -104,6 +104,7 @@ pub fn run() {
             links::open_in_browser,
             web::web_fetch,
             web::web_download,
+            assets::asset_read,
             assistant::assistant_key_exists,
             assistant::assistant_key_set,
             assistant::assistant_key_delete,

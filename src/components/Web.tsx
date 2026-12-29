@@ -37,7 +37,9 @@ import {
   type ServerProject,
 } from "@/lib/server";
 import { writingChecks } from "@/lib/writing";
-import { serverStore } from "@/lib/server-store";
+import { browserFiles, readAsset, serverStore } from "@/lib/server-store";
+import { serverElsewhere } from "@/lib/elsewhere";
+import { ShareQuestion } from "./LinkedSource";
 import { ShareDialog } from "@scholarkit/editor/components/ShareDialog";
 import { Mark } from "./Mark";
 import { AccountMenu } from "./AccountMenu";
@@ -269,13 +271,17 @@ function BinderAt({ id, account }: { id: string; account: Account }) {
 // comes straight back (as React does in development) keeps it.
 const closing = new WeakMap<object, ReturnType<typeof setTimeout>>();
 
+/** Opens another binder at an item. */
+const openElsewhere = (binder: string, item: string) =>
+  window.location.assign(`${ADDRESS.of(binder)}?item=${encodeURIComponent(item)}`);
+
 /** One binder of the account, open. */
 function OpenBinder({ id, account }: { id: string; account: Account }) {
   const store = useMemo(() => serverStore(server, id), [id]);
   const writing = useMemo(() => writingChecks(id, server.checkGrammar), [id]);
   const [info, setInfo] = useState<ServerProject | null>(null);
   const [saved, setSaved] = useState(true);
-  const [sharing, setSharing] = useState(false);
+  const [sharing, setSharing] = useState<"question" | "dialog" | null>(null);
   const { others, reload } = useOthers(server, info, account.id);
 
   useEffect(() => {
@@ -365,15 +371,19 @@ function OpenBinder({ id, account }: { id: string; account: Account }) {
     );
   }, [openItem, openRecording]);
 
-  const mover = useMemo(
+  const mover = useMemo(() => serverMover(server, id, openElsewhere), [id]);
+  const elsewhere = useMemo(
     () =>
-      serverMover(server, id, (binder, item) =>
-        window.location.assign(
-          `${ADDRESS.of(binder)}?item=${encodeURIComponent(item)}`,
-        ),
-      ),
-    [id],
+      serverElsewhere(server, id, {
+        account: account.id,
+        local: browserFiles(),
+        bytes: readAsset,
+        open: openElsewhere,
+      }),
+    [id, account.id],
   );
+  // Sharing a binder of your own takes its sources out of step with your other binders.
+  const asksFirst = elsewhere && info?.role === "owner";
 
   // A picture made in a small app opens there.
   const openWork = useCallback(
@@ -406,6 +416,7 @@ function OpenBinder({ id, account }: { id: string; account: Account }) {
         openRecording={openRecording}
         openAt={openAt}
         mover={mover}
+        elsewhere={elsewhere}
         onOpenPage={(page) => window.open(pageAddress(page), "_blank", "noopener")}
         onOpenWork={info?.writable ? openWork : undefined}
         onSwitchBinder={() => go(ADDRESS.list)}
@@ -414,7 +425,14 @@ function OpenBinder({ id, account }: { id: string; account: Account }) {
         switcher={switcher}
         account={accountMenu(account)}
         accountSettings={accountMenu(account, "settings")}
-        share={info && <People people={others} onShare={() => setSharing(true)} />}
+        share={
+          info && (
+            <People
+              people={others}
+              onShare={() => setSharing(asksFirst ? "question" : "dialog")}
+            />
+          )
+        }
         people={others}
         readOnly={reader ? { owner: info.owner.name } : undefined}
         me={account.name}
@@ -426,7 +444,16 @@ function OpenBinder({ id, account }: { id: string; account: Account }) {
             : undefined
         }
       />
-      {sharing && info && (
+      {sharing === "question" && elsewhere && info && (
+        <ShareQuestion
+          elsewhere={elsewhere}
+          store={store}
+          name={info.name}
+          onContinue={() => setSharing("dialog")}
+          onCancel={() => setSharing(null)}
+        />
+      )}
+      {sharing === "dialog" && info && (
         <ShareDialog
           shared="binder"
           server={server}
@@ -435,7 +462,7 @@ function OpenBinder({ id, account }: { id: string; account: Account }) {
           onLeft={() => go(ADDRESS.list)}
           openPlans={() => window.location.assign(accountPage("/account#plan"))}
           onClose={() => {
-            setSharing(false);
+            setSharing(null);
             reload();
           }}
         />

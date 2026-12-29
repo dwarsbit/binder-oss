@@ -8,6 +8,7 @@ import {
   ExternalLink,
   FileDown,
   FolderInput,
+  FolderPlus,
   Library,
   Headphones,
   Network,
@@ -397,6 +398,8 @@ export interface ItemViewProps {
   onDelete: () => void;
   /** Moves the item to another binder of the account; absent where the binder isn't in it. */
   onMove?: () => void;
+  /** Uses the source in one more binder; absent where it can't, and for notes. */
+  onAlsoUse?: () => void;
   /**
    * In the binder Rapport saves to, an interview's way on to the binder you work in: Move to the
    * binder you changed last (`latest`), or to another one.
@@ -428,6 +431,8 @@ export interface ItemViewProps {
   onOpenName?: (kind: "person" | "place", name: string) => void;
   /** What the assistant wrote about the item, between its details and the notes. */
   assistant?: React.ReactNode;
+  /** Your notes on it in your other binders, under the ones here. */
+  otherNotes?: React.ReactNode;
   backlinks: Backlink[];
   focusRef: React.RefObject<(() => void) | null>;
   focusEndRef: React.RefObject<(() => void) | null>;
@@ -624,6 +629,17 @@ export function ItemView({ focusRef, focusEndRef, titleRef, ...props }: ItemView
               <ChevronDown className="size-3.5" aria-hidden />
             </button>
           </>
+        )}
+        {props.onAlsoUse && (
+          <button
+            type="button"
+            aria-label={t("Also use in another binder")}
+            title={t("Also use in another binder")}
+            onClick={props.onAlsoUse}
+            className="grid size-6 place-items-center rounded-md hover:bg-muted hover:text-foreground"
+          >
+            <FolderPlus className="size-3.5" aria-hidden />
+          </button>
         )}
         {props.onMove && (
           <button
@@ -1104,6 +1120,7 @@ export function ItemView({ focusRef, focusEndRef, titleRef, ...props }: ItemView
             focusRef={focusRef}
             focusEndRef={focusEndRef}
           />
+          {props.otherNotes}
           <Backlinks links={props.backlinks} />
         </article>
       </div>

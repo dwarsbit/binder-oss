@@ -1,5 +1,6 @@
 import {
   FileText,
+  FolderClosed,
   Landmark,
   Library,
   Link2,
@@ -15,7 +16,14 @@ import {
   paperSearchOffer,
   useUpgrade,
 } from "@scholarkit/account-menu";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  type ComponentProps,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { DateField } from "@scholarkit/editor/components/DateField";
 import {
   BUTTON,
@@ -41,10 +49,12 @@ import {
   type Turn,
 } from "@/lib/transcript";
 import { t, tn } from "@scholarkit/i18n";
+import { BindersPanel } from "./BindersPanel";
 import { SourceTab, type SourceTabProps } from "./SourceTab";
 import { ZoteroPanel } from "./ZoteroPanel";
 
-export type AddTab = "reference" | "find" | "source" | "zotero" | "interview" | "note";
+export type AddTab =
+  "reference" | "find" | "source" | "binders" | "zotero" | "interview" | "note";
 
 /** An interview to add: its name, when it took place, and its transcript's turns. */
 export interface NewInterview {
@@ -67,6 +77,7 @@ export function lastAddTab(): AddTab {
       tab === "reference" ||
       tab === "find" ||
       tab === "source" ||
+      tab === "binders" ||
       tab === "zotero" ||
       tab === "interview" ||
       tab === "note"
@@ -116,9 +127,10 @@ function readReference(text: string, freePdfs: boolean) {
 }
 
 /**
- * Adds to the binder, in six tabs: a reference by its link, DOI, ISBN,
+ * Adds to the binder, in tabs: a reference by its link, DOI, ISBN,
  * arXiv or PubMed ID, or a file; a paper found by its title or authors;
  * an old book, newspaper, letter or picture from an open collection;
+ * sources of your other binders;
  * works from Zotero; an interview from its transcript; a thought or a note.
  */
 export function AddDialog({
@@ -135,6 +147,7 @@ export function AddDialog({
   onAddSource,
   sourceInBinder,
   onOpenLink,
+  binders,
   zoteroInBinder,
   onAddFromZotero,
   onAddInterview,
@@ -164,6 +177,8 @@ export function AddDialog({
   onAddSource: SourceTabProps["onAdd"];
   sourceInBinder: SourceTabProps["inBinder"];
   onOpenLink: SourceTabProps["onOpenLink"];
+  /** Your other binders, to add sources from; absent without an account. */
+  binders?: Omit<ComponentProps<typeof BindersPanel>, "onClose">;
   zoteroInBinder: (library: string, key: string) => boolean;
   onAddFromZotero: (
     library: ZoteroLibrary,
@@ -180,7 +195,9 @@ export function AddDialog({
   /** Whether a DOI brings a free PDF along, where there is one. */
   freePdfs?: boolean;
 }) {
-  const [tab, setTab] = useState<AddTab>(initialTab);
+  const [tab, setTab] = useState<AddTab>(
+    initialTab === "binders" && !binders ? "reference" : initialTab,
+  );
   const choose = (next: AddTab) => {
     setTab(next);
     rememberTab(next);
@@ -193,6 +210,15 @@ export function AddDialog({
       t("Find a source"),
       <Landmark key="s" className="size-3.5" aria-hidden />,
     ],
+    ...(binders
+      ? [
+          [
+            "binders",
+            t("Your binders"),
+            <FolderClosed key="b" className="size-3.5" aria-hidden />,
+          ] satisfies [AddTab, string, ReactNode],
+        ]
+      : []),
     ["zotero", t("Zotero"), <Library key="z" className="size-3.5" aria-hidden />],
     ["interview", t("Interview"), <Mic key="i" className="size-3.5" aria-hidden />],
     ["note", t("Note"), <PenLine key="n" className="size-3.5" aria-hidden />],
@@ -200,7 +226,15 @@ export function AddDialog({
 
   return (
     <Dialog title={t("Add to binder")} onClose={onClose}>
-      <div className={tab === "source" ? "dialog-source" : "dialog-wider"}>
+      <div
+        className={
+          tab === "source"
+            ? "dialog-source"
+            : tab === "binders"
+              ? "dialog-binders"
+              : "dialog-wider"
+        }
+      >
         <div
           role="tablist"
           aria-label={t("What to add")}
@@ -252,6 +286,9 @@ export function AddDialog({
               inBinder={sourceInBinder}
               onOpenLink={onOpenLink}
             />
+          )}
+          {tab === "binders" && binders && (
+            <BindersPanel {...binders} onClose={onClose} />
           )}
           {tab === "zotero" && (
             <ZoteroPanel

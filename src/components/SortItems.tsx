@@ -11,7 +11,8 @@ export function SortItems({
   compact = false,
 }: {
   byHand: boolean;
-  onByHand: (byHand: boolean) => void;
+  /** Absent for a list that looks in other binders too: it has no order of its own. */
+  onByHand?: (byHand: boolean) => void;
   /** Makes way for the other buttons next to it in a narrow window. */
   compact?: boolean;
 }) {
@@ -33,9 +34,14 @@ export function SortItems({
               {
                 label: t("Newest first"),
                 checked: !byHand,
-                onSelect: () => onByHand(false),
+                onSelect: () => onByHand?.(false),
               },
-              { label: t("By hand"), checked: byHand, onSelect: () => onByHand(true) },
+              {
+                label: t("By hand"),
+                checked: byHand,
+                disabled: !onByHand,
+                onSelect: () => onByHand?.(true),
+              },
             ],
           });
         }}

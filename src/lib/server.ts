@@ -1,13 +1,19 @@
 import type { ItemMover } from "@/components/MoveDialog";
 import { invoke } from "@tauri-apps/api/core";
 import type {
+  AddSourcesRequest,
+  AddSourcesResponse,
+  BinderLinksResponse,
+  BinderSourcesResponse,
   LookedUpPlace,
   MobileMinVersionResponse,
   OpenAccessResponse,
   PlaceLookupResponse,
+  ReadSourceResponse,
   RelatedQuery,
   RelatedResponse,
   SourceDetails,
+  SourceCopiesResponse,
   SourceDetailsResponse,
   SourceSearchQuery,
   SourceSearchResponse,
@@ -123,6 +129,47 @@ export class BinderServer extends AccountServer {
   ): Promise<{ binder: string; item: string }> {
     return this.call("POST", `/api/binders/${encodeURIComponent(binder)}/items/move`, {
       json: { item, to },
+    });
+  }
+
+  /** What a binder holds; `sources` is null when it is still the version asked with. */
+  binderSources(binder: string, version?: string): Promise<BinderSourcesResponse> {
+    const query = version ? `?version=${encodeURIComponent(version)}` : "";
+    return this.call(
+      "GET",
+      `/api/binders/${encodeURIComponent(binder)}/sources${query}`,
+    );
+  }
+
+  /** Which sources of a binder are in the account's other binders too. */
+  binderLinks(binder: string): Promise<BinderLinksResponse> {
+    return this.call("GET", `/api/binders/${encodeURIComponent(binder)}/links`);
+  }
+
+  /** The other binders a source is in, with the notes on it there. */
+  async sourceCopies(
+    binder: string,
+    item: string,
+  ): Promise<SourceCopiesResponse["copies"]> {
+    const answer = await this.call<SourceCopiesResponse>(
+      "GET",
+      `/api/binders/${encodeURIComponent(binder)}/items/copies?item=${encodeURIComponent(item)}`,
+    );
+    return answer.copies;
+  }
+
+  /** One source of a binder, to read where it is. */
+  readSource(binder: string, item: string): Promise<ReadSourceResponse> {
+    return this.call(
+      "GET",
+      `/api/binders/${encodeURIComponent(binder)}/items/source?item=${encodeURIComponent(item)}`,
+    );
+  }
+
+  /** Adds sources of another binder to this one: ADD_SOURCES_MAX at most. */
+  addSources(binder: string, request: AddSourcesRequest): Promise<AddSourcesResponse> {
+    return this.call("POST", `/api/binders/${encodeURIComponent(binder)}/items/add`, {
+      json: request,
     });
   }
 

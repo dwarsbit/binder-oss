@@ -6,6 +6,7 @@ import { messageOf } from "@scholarkit/editor/components/Dialog";
 import { KINDS, STATUSES } from "@/lib/binder";
 import type { Filters, SavedList } from "@/lib/lists";
 import { t, tn } from "@scholarkit/i18n";
+import { FromChip } from "./FromChip";
 
 /** A chip in the filter bar: one filter, or the year's two. */
 type Group =
@@ -384,6 +385,7 @@ export function FilterBar({
   onDuplicate,
   onDelete,
   sort,
+  places,
 }: {
   list: SavedList;
   /** Every tag in the binder. */
@@ -396,10 +398,12 @@ export function FilterBar({
   onDelete: () => void;
   /** The button that says how the items are sorted. */
   sort?: React.ReactNode;
+  /** Where the list can look; absent for a list that looks in this binder only. */
+  places?: Pick<React.ComponentProps<typeof FromChip>, "here" | "outside" | "onChange">;
 }) {
   const { filters } = list;
   // The chip whose box is open: shown even while it has no value yet.
-  const [open, setOpen] = useState<Group | "add" | null>(null);
+  const [open, setOpen] = useState<Group | "from" | "add" | null>(null);
   const [menu, setMenu] = useState<MenuAt | null>(null);
   const shown = GROUPS.filter((group) => isSet(filters, group) || open === group);
   const close = () => setOpen(null);
@@ -410,6 +414,14 @@ export function FilterBar({
       role="group"
       aria-label={t("Filters")}
     >
+      {places && (
+        <FromChip
+          {...places}
+          from={list.from}
+          open={open === "from"}
+          onOpen={(opened) => setOpen(opened ? "from" : null)}
+        />
+      )}
       {shown.map((group) => (
         <span key={group} className="relative">
           <span

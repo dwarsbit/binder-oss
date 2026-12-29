@@ -6,6 +6,8 @@ declare const __APP_VERSION__: string;
 declare const __CHART__: boolean;
 /** The same for Molecule. */
 declare const __MOLECULE__: boolean;
+/** And for sources from other binders. */
+declare const __LINKED_SOURCES__: boolean;
 
 interface ImportMetaEnv {
   /** Sentry DSN for error reports; unset: none are sent (src/lib/monitoring.ts). */

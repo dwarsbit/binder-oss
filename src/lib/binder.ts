@@ -148,6 +148,8 @@ export interface Item {
   added: string;
   /** Who added it, in a shared binder: their name. Empty otherwise. */
   addedBy: string;
+  /** What its copies in your other binders share: they stay in step. Empty without any. */
+  linked: string;
   /** When an interview took place, `YYYY-MM-DD`; empty for other kinds. */
   recorded: string;
   /** Who speaks in an interview, the interviewer first; empty for other kinds. */
@@ -193,6 +195,7 @@ const KEYS = [
   "places",
   "added",
   "added-by",
+  "linked",
   "assistant",
 ] as const;
 type Key = (typeof KEYS)[number];
@@ -273,6 +276,7 @@ export function readItem(path: string, source: string): Item {
     dated: text(properties, "dated"),
     added: text(properties, "added"),
     addedBy: text(properties, "added-by"),
+    linked: text(properties, "linked"),
     recorded: text(properties, "recorded"),
     // Two speakers merged in Rapport by giving them one name, before it listed names once.
     speakers: [...new Set(list(properties, "speakers"))],

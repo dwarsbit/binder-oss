@@ -1,5 +1,5 @@
 import { NoticePill, type PaperNotice } from "@scholarkit/assistant";
-import { Sparkles } from "lucide-react";
+import { Check, FolderClosed, Library, Link2, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@scholarkit/editor/lib/cn";
@@ -17,6 +17,17 @@ import { KindIcon } from "./KindIcon";
 import { OrderedRows } from "./OrderedRows";
 import { t } from "@scholarkit/i18n";
 
+/** Where an item of a list is that looks in other binders and Zotero too. */
+export interface Whereabouts {
+  /** The binders it is in, or Zotero, in one line; empty for this binder. */
+  names: string;
+  zotero: boolean;
+  /** Adds it to this binder; absent when it is there, or when the binder can't change. */
+  onAdd?: () => void;
+  /** It is on its way to this binder. */
+  adding: boolean;
+}
+
 /** Opens an item's right-click menu. */
 export type ItemMenu = (event: React.MouseEvent, item: Item) => void;
 
@@ -27,6 +38,8 @@ function Row({
   proposal,
   reading,
   notice,
+  alsoIn,
+  where,
   onOpen,
   onMenu,
 }: {
@@ -39,10 +52,14 @@ function Row({
   reading: boolean;
   /** The paper was retracted, or its journal warns about it. */
   notice: PaperNotice | null;
+  /** Your other binders the source is in; empty for most. */
+  alsoIn: string;
+  /** Where it is, in a list that looks further than this binder. */
+  where: Whereabouts | null;
   onOpen: (path: string) => void;
   onMenu?: ItemMenu;
 }) {
-  return (
+  const row = (
     <button
       type="button"
       className="item-row"
@@ -61,6 +78,25 @@ function Row({
         {notice && (
           <span className="mt-1 flex">
             <NoticePill notice={notice} />
+          </span>
+        )}
+        {where && (
+          <span
+            className={cn(
+              "mt-0.5 flex min-w-0 items-center gap-1 text-2xs",
+              // The place of the Add button, which lies over the row.
+              where.onAdd && "pr-14",
+              where.names ? "text-muted-foreground" : "text-tint-foreground",
+            )}
+          >
+            {!where.names ? (
+              <Check className="size-3 flex-none" aria-hidden />
+            ) : where.zotero ? (
+              <Library className="size-3 flex-none" aria-hidden />
+            ) : (
+              <FolderClosed className="size-3 flex-none" aria-hidden />
+            )}
+            <span className="truncate">{where.names || t("In this binder")}</span>
           </span>
         )}
       </span>
@@ -82,13 +118,41 @@ function Row({
           }
         />
       )}
-      {showStatus && item.status && (
+      {alsoIn && !where?.names && (
+        <Link2
+          className="mt-1 size-3.5 flex-none text-muted-foreground"
+          aria-label={t("Also in {binders}", { binders: alsoIn })}
+          data-tooltip={t("Also in {binders}", { binders: alsoIn })}
+        />
+      )}
+      {/* The status of a source elsewhere is that binder's. */}
+      {showStatus && item.status && !where?.names && (
         <span
           className={cn("status-dot mt-1.5", `status-${item.status}`)}
           title={statusLabel(item.status)}
         />
       )}
     </button>
+  );
+  if (!where?.onAdd) return row;
+  return (
+    <div className="group relative">
+      {row}
+      <button
+        type="button"
+        className={cn(
+          "absolute right-2.5 bottom-1.5 inline-flex h-6 items-center rounded-[5px] border bg-background px-2 text-2xs font-medium enabled:hover:bg-accent disabled:text-muted-foreground",
+          !selected &&
+            !where.adding &&
+            "[@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 group-has-[:focus-visible]:opacity-100",
+        )}
+        aria-label={t("Add “{title}” to this binder", { title: item.title })}
+        disabled={where.adding}
+        onClick={where.onAdd}
+      >
+        {where.adding ? t("Adding…") : t("Add")}
+      </button>
+    </div>
   );
 }
 
@@ -108,6 +172,8 @@ export function ItemList({
   proposals,
   reading = null,
   noticeOf,
+  alsoIn,
+  whereOf,
   onOrder,
 }: {
   items: Item[];
@@ -124,6 +190,10 @@ export function ItemList({
   reading?: string | null;
   /** The retraction or concern to mark an item with. */
   noticeOf?: (item: Item) => PaperNotice | null;
+  /** The names of your other binders an item is in, in one line. */
+  alsoIn?: (item: Item) => string;
+  /** Where an item is, in a list that looks further than this binder. */
+  whereOf?: (item: Item) => Whereabouts;
   /** Puts these items, all of the list or of one group, in this order, by their paths. */
   onOrder?: (paths: string[]) => void;
 }) {
@@ -143,6 +213,8 @@ export function ItemList({
           proposal={proposals?.has(item.path) ?? false}
           reading={item.path === reading}
           notice={noticeOf?.(item) ?? null}
+          alsoIn={alsoIn?.(item) ?? ""}
+          where={whereOf?.(item) ?? null}
           onOpen={onOpen}
           onMenu={onMenu}
         />

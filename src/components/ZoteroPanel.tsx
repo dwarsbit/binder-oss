@@ -14,34 +14,12 @@ import {
   searchZotero,
   zoteroCollectionItems,
   zoteroYear,
-  type ZoteroCollection,
   type ZoteroItem,
   type ZoteroLibrary,
 } from "@scholarkit/editor/references/zotero";
 import { t, tn } from "@scholarkit/i18n";
 import { loadZoteroFiles, saveZoteroFiles } from "@/lib/prefs";
-
-/** A collection with how deep it sits, for a list that reads as a tree. */
-interface Shelf extends ZoteroCollection {
-  depth: number;
-}
-
-/** Collections in tree order: each under the one it sits in. */
-function shelves(collections: ZoteroCollection[]): Shelf[] {
-  const keys = new Set(collections.map((c) => c.key));
-  const out: Shelf[] = [];
-  const walk = (parent: string | null, depth: number) => {
-    for (const collection of collections) {
-      const top = collection.parent === null || !keys.has(collection.parent);
-      if (parent === null ? top : collection.parent === parent) {
-        out.push({ ...collection, depth });
-        walk(collection.key, depth + 1);
-      }
-    }
-  };
-  walk(null, 0);
-  return out;
-}
+import { shelves, type Shelf } from "@/lib/zotero-shelves";
 
 const creators = (item: ZoteroItem) => {
   const names = (item.creators ?? [])

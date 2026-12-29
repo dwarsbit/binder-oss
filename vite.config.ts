@@ -46,6 +46,7 @@ export default defineConfig(({ mode, command }) => ({
     __CHART__: inBuild("chart", command),
     __CHART_TESTS__: inBuild("chart-tests", command),
     __MOLECULE__: inBuild("molecule", command),
+    __LINKED_SOURCES__: inBuild("linked-sources", command),
   },
   resolve: {
     alias: [

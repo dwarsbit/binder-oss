@@ -5,6 +5,7 @@ import {
   type Property,
 } from "@scholarkit/editor/lib/properties";
 import { FIRST_FORMAT, type Item, type Kind, type Status } from "./binder";
+import { readFrom, writeFrom, type From } from "./from";
 import { t } from "@scholarkit/i18n";
 
 /**
@@ -61,6 +62,8 @@ const KEYS: Record<Filter, string> = {
 
 export interface SavedList {
   name: string;
+  /** Where it looks; absent for this binder only. */
+  from?: From[];
   filters: Filters;
   /** Lines of the list this Binder doesn't know, kept as written. */
   unknown: Property[];
@@ -211,9 +214,11 @@ function readList(lines: string[]): SavedList | null {
   };
   for (const filter of FILTERS)
     if (filters[filter] === undefined) delete filters[filter];
-  const known = new Set(["name", ...Object.values(KEYS)]);
+  const known = new Set(["name", "from", ...Object.values(KEYS)]);
+  const from = readFrom(words(get("from")));
   return {
     name,
+    ...(from ? { from } : {}),
     filters,
     unknown: properties.filter((p) => p.kind === "raw" || !known.has(p.key)),
   };
@@ -235,6 +240,8 @@ export function readLists(source: string | undefined, interviews = false): Saved
 function propertiesOf(list: SavedList): Property[] {
   const { filters } = list;
   const properties: Property[] = [{ kind: "text", key: "name", value: list.name }];
+  const from = writeFrom(list.from);
+  if (from.length) properties.push({ kind: "list", key: "from", value: from });
   for (const filter of FILTERS) {
     const value = filters[filter];
     const key = KEYS[filter];
@@ -263,7 +270,10 @@ const day = (date: Date) =>
 const holds = (haystack: string, needle: string) =>
   haystack.toLocaleLowerCase().includes(needle.trim().toLocaleLowerCase());
 
-/** Whether an item passes a list's filters. A list with a filter Binder doesn't know shows nothing. */
+/**
+ * Whether an item passes a list's filters, wherever it is (`outside.ts` looks in other binders).
+ * A list with a filter Binder doesn't know shows nothing.
+ */
 export function inList(item: Item, list: SavedList, today = new Date()): boolean {
   const f = list.filters;
   if (list.unknown.some((p) => p.kind !== "raw")) return false;
@@ -296,6 +306,12 @@ export function inList(item: Item, list: SavedList, today = new Date()): boolean
   if (f.publishedIn && !holds(item.publishedIn, f.publishedIn)) return false;
   return true;
 }
+
+/** The names of the lists in `binder.md` that look outside the binder. */
+export const listsElsewhere = (source: string | undefined): string[] =>
+  readLists(source)
+    .filter((list) => list.from)
+    .map((list) => list.name);
 
 /** A name no other list has: the one wanted, or with a number after it. */
 export function freeListName(

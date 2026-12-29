@@ -43,7 +43,7 @@ import {
 } from "@/components/AddDialog";
 import { AssistantPanel } from "@/components/AssistantPanel";
 import { ExportDialog } from "@/components/ExportDialog";
-import { Board, ItemList } from "@/components/ItemList";
+import { Board, ItemList, type Whereabouts } from "@/components/ItemList";
 import { ShowAs } from "@/components/ShowAs";
 import { SortItems } from "@/components/SortItems";
 import { ItemView } from "@/components/ItemView";
@@ -131,7 +131,6 @@ import {
   readEntries,
   readLists,
   writeLists,
-  type Filters,
   type SavedList,
 } from "@/lib/lists";
 import {
@@ -257,6 +256,23 @@ import {
   viewTitle,
   type View,
 } from "@/lib/items";
+import type { Elsewhere } from "@/lib/elsewhere";
+import { itemOfBinderSource, keysOf, readPlace } from "@/lib/outside";
+import { useLinks } from "@/lib/use-links";
+import { useOutside } from "@/lib/use-outside";
+import {
+  AddHere,
+  CheckedLine,
+  ElsewhereReader,
+  ElsewhereView,
+  type OutsideSource,
+} from "@/components/ElsewhereView";
+import {
+  AlsoUseDialog,
+  LinkedBanner,
+  OtherNotes,
+  StaysElsewhere,
+} from "@/components/LinkedSource";
 import { isOpenRights, itemOfSource, rightsOf, sourceIdOf } from "@/lib/sources";
 import { madeIn } from "@scholarkit/account-menu/work";
 import { testedIn, type ChartFiles } from "@scholarkit/chart-editor/host";
@@ -461,7 +477,7 @@ import {
   suggestionSources,
   writeHiddenSuggestion,
 } from "@/lib/suggestions";
-import { t, tn } from "@scholarkit/i18n";
+import { formatList, t, tn } from "@scholarkit/i18n";
 import type { WritingChecks } from "@scholarkit/writing";
 import { openContextMenu, type MenuItem } from "@scholarkit/menu";
 import { copyCitation, isExportable } from "@/lib/export";
@@ -623,6 +639,21 @@ const stemOf = (path: string) => baseName(path).replace(/\.[^.]*$/, "");
 const argumentHref = (source: string) =>
   /^\[[^\]]*\]\(([^)\s]+)\)$/.exec(source)?.[1] ?? null;
 
+/** A source on its way here from another binder. */
+interface Arriving {
+  /** Its place in the list that found it; null when Add to binder brought it. */
+  from: string | null;
+  /** Its path here, once known. */
+  path: string | null;
+  /** Where it shows once it is here. */
+  show: "in-list" | "inbox";
+}
+
+/** How long a source may take to arrive, in milliseconds. */
+const ARRIVES_WITHIN = 60_000;
+
+const byName = (a: string, b: string) => a.localeCompare(b);
+
 export default function App({
   store: given,
   onSwitchBinder,
@@ -644,6 +675,7 @@ export default function App({
   openRef,
   openRecording,
   mover,
+  elsewhere,
   onOpenPage,
   onOpenWork,
   onActivated,
@@ -690,6 +722,8 @@ export default function App({
   openRecording?: string;
   /** Moves items to the account's other binders, where this binder is in the account. */
   mover?: ItemMover;
+  /** The account's other binders, to add sources from and to look in. */
+  elsewhere?: Elsewhere;
   /** Opens a page of Scholarkit elsewhere, such as an interview in Rapport. */
   onOpenPage?: (page: string) => void;
   /** Opens a picture of the binder in the small app it was made in, such as Automata. */
@@ -776,6 +810,12 @@ export default function App({
       live = false;
     };
   }, [mover, readOnly]);
+  /** The source about to be used in one more binder. */
+  const [alsoUsing, setAlsoUsing] = useState<Item | null>(null);
+  /** A source of another binder being read. */
+  const [readingOutside, setReadingOutside] = useState<OutsideSource | null>(null);
+  /** Sources on their way here from another binder: they arrive by sync. */
+  const [arriving, setArriving] = useState<Arriving[]>([]);
   /** The saved list waiting on a yes before it goes. */
   const [deletingList, setDeletingList] = useState<string | null>(null);
   /** Whether the shown list's name is being typed. */
@@ -879,7 +919,7 @@ export default function App({
       const { project: next, writes } = applyChanges(current, changes);
       commit(next);
       for (const [path, source] of writes) void persist(store.writePage(path, source));
-      if (!selected) return;
+      if (!selected || readPlace(selected)) return;
       if (!(selected in next.pages)) {
         setSelected(null);
         setOpened((n) => n + 1);
@@ -944,15 +984,40 @@ export default function App({
       ? (lists.find((entry) => entry.name === view.name) ?? null)
       : null;
   const orders = useMemo(() => readItemOrders(project?.pages[BINDER_FILE]), [project]);
+  const openItemNow = useMemo(
+    () => items.find((entry) => entry.path === selected) ?? null,
+    [items, selected],
+  );
+  const links = useLinks(elsewhere, items, openItemNow);
+  // Others can't open your other binders, so in a shared binder lists look in it only.
+  const outside = useOutside(
+    shared || links.shared || readOnly ? undefined : elsewhere,
+    lists,
+    list,
+    items,
+  );
+  const looked = list ? (outside?.look(list) ?? null) : null;
   const shown = useMemo(
     () =>
+      looked?.items ??
       orderedIn(
         view,
         items.filter((item) => inView(item, view, lists)),
         orders,
       ),
-    [items, view, lists, orders],
+    [looked, items, view, lists, orders],
   );
+  /** This binder's items by what they are known by, to tell which sources are here already. */
+  const ownByKey = useMemo(() => {
+    const all = new Map<string, Item>();
+    if (elsewhere)
+      for (const entry of items) for (const key of keysOf(entry)) all.set(key, entry);
+    return all;
+  }, [elsewhere, items]);
+  const ownOf = (entry: Item) =>
+    keysOf(entry)
+      .map((key) => ownByKey.get(key))
+      .find(Boolean);
   const counts = useMemo(() => viewCounts(items), [items]);
   const tags = useMemo(() => tagCounts(items), [items]);
   const topics = useMemo(
@@ -1038,6 +1103,11 @@ export default function App({
     () => (selected && source !== null ? readItem(selected, source) : null),
     [selected, source],
   );
+  /** The open source, when it is in another binder or in Zotero. */
+  const outsideItem =
+    (selected && looked?.where.has(selected)
+      ? looked.items.find((entry) => entry.path === selected)
+      : null) ?? null;
   const board = view.kind === "reading" && layout === "board";
   const charted = hasChart && list !== null && listLayout === "chart";
   /** An item takes the place of what is shown, and doesn't open next to it. */
@@ -1256,6 +1326,7 @@ export default function App({
 
   const open = (path: string | null) => {
     setReading(null);
+    setReadingOutside(null);
     setMissing(null);
     if (path !== selected) {
       syncFileName();
@@ -1379,6 +1450,33 @@ export default function App({
 
   /** An item's right-click menu, in a list or on the board. */
   const itemMenu = (event: React.MouseEvent, item: Item) => {
+    const place = readPlace(item.path);
+    if (place) {
+      const here = ownOf(item);
+      openContextMenu(event, [
+        { label: t("Open"), onSelect: () => open(item.path) },
+        here
+          ? { label: t("Open it here"), onSelect: () => showItem(here.path) }
+          : {
+              label: t("Add to binder"),
+              disabled: isArriving(item.path),
+              onSelect: () => void addOutside(item),
+            },
+        "separator",
+        place.kind === "binder"
+          ? {
+              label: t("Open in {app}", {
+                app: looked?.where.get(item.path)?.[0] ?? t("Another binder"),
+              }),
+              onSelect: () => elsewhere?.open(place.id, place.path),
+            }
+          : {
+              label: t("Open in {app}", { app: "Zotero" }),
+              onSelect: () => openExternal(item.zotero),
+            },
+      ]);
+      return;
+    }
     const edit = !readOnly;
     const toggleTopic = (name: string) =>
       changeItem(item.path, {
@@ -1460,6 +1558,12 @@ export default function App({
     }
     if (edit) {
       entries.push("separator");
+      if (mover && elsewhere && !isOwnWriting(item.kind)) {
+        entries.push({
+          label: t("Also use in another binder…"),
+          onSelect: () => setAlsoUsing(item),
+        });
+      }
       if (mover) {
         entries.push({
           label: t("Move to another binder…"),
@@ -1650,6 +1754,69 @@ export default function App({
     setSelected(path);
     setOpened((n) => n + 1);
   };
+
+  const isArriving = (path: string) => arriving.some((entry) => entry.from === path);
+  const expect = (entry: Arriving) => {
+    setArriving((all) => [...all, entry]);
+    // Without a connection it comes later, and shows up like any change from elsewhere.
+    setTimeout(
+      () => setArriving((all) => all.filter((other) => other !== entry)),
+      ARRIVES_WITHIN,
+    );
+  };
+
+  /** Adds a source that a list found in another binder or in Zotero. The list stays open. */
+  const addOutside = async (entry: Item) => {
+    const place = readPlace(entry.path);
+    if (!place || !elsewhere || isArriving(entry.path)) return;
+    const coming: Arriving = { from: entry.path, path: null, show: "in-list" };
+    setArriving((all) => [...all, coming]);
+    try {
+      if (place.kind === "zotero") {
+        const found = outside?.workOf(entry.path);
+        if (!found)
+          throw new Error(t("Zotero can't be reached. Check that it is open."));
+        await addFromZotero(found.library, [found.work], { files: true, stay: true });
+        const here = itemsOf(fresh.current!).find(
+          (other) => other.zotero === entry.zotero,
+        );
+        if (here) arrived({ ...coming, path: here.path });
+      } else {
+        const { items: answers } = await elsewhere.add(place.id, [place.path], {
+          highlights: false,
+        });
+        const path = answers[0]?.path;
+        if (!path)
+          throw new Error(
+            t("“{title}” is no longer in that binder.", { title: entry.title }),
+          );
+        expect({ ...coming, path });
+      }
+      setProblem(null);
+    } catch (error) {
+      setProblem(
+        t("“{title}” wasn't added. {problem}", {
+          title: entry.title,
+          problem: messageOf(error),
+        }),
+      );
+    } finally {
+      setArriving((all) => all.filter((other) => other !== coming));
+    }
+  };
+
+  /** Shows a source that came from another binder, once it is here. */
+  const arrived = (entry: Arriving) => {
+    setArriving((all) => all.filter((other) => other !== entry));
+    if (entry.show === "inbox") showAdded(entry.path);
+    else if (selected === entry.from) open(entry.path);
+  };
+  const here = arriving.find((entry) => entry.path && project?.pages[entry.path]);
+  useEffect(() => {
+    if (here) arrived(here);
+    // Only when one is here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [here]);
 
   /** Adds an interview from its transcript, with the transcript next to it, and shows it. */
   const addInterview = async (interview: NewInterview) => {
@@ -3079,7 +3246,7 @@ export default function App({
   const addFromZotero = async (
     library: ZoteroLibrary,
     works: ZoteroItem[],
-    options: { files: boolean },
+    options: { files: boolean; stay?: boolean },
   ): Promise<{ added: number; withoutFile: number }> => {
     let added = 0;
     let withoutFile = 0;
@@ -3100,7 +3267,7 @@ export default function App({
       added += 1;
       if (options.files && !file) withoutFile += 1;
     }
-    if (added && view.kind !== "inbox") showView({ kind: "inbox" });
+    if (added && !options.stay && view.kind !== "inbox") showView({ kind: "inbox" });
     return { added, withoutFile };
   };
 
@@ -3250,9 +3417,12 @@ export default function App({
     shown.length > 1 ? (
       <SortItems
         compact={view.kind === "reading"}
-        byHand={isByHand(orders, view)}
-        onByHand={(byHand) =>
-          changeOrder((source) => setByHand(source, view, byHand, shown))
+        byHand={!looked && isByHand(orders, view)}
+        onByHand={
+          looked
+            ? undefined
+            : (byHand) =>
+                changeOrder((source) => setByHand(source, view, byHand, shown))
         }
       />
     ) : null;
@@ -3268,13 +3438,23 @@ export default function App({
     setRenamingList(true);
   };
 
-  /** Changes a list's filters. An open item they leave out makes way for the list's first. */
-  const setFilters = (name: string, filters: Filters) => {
+  /**
+   * Changes a list's filters, or where it looks. An open item that is no longer in it makes way
+   * for the list's first.
+   */
+  const changeList = (
+    name: string,
+    changes: Partial<Pick<SavedList, "filters" | "from">>,
+  ) => {
     changeLists((current) =>
-      current.map((entry) => (entry.name === name ? { ...entry, filters } : entry)),
+      current.map((entry) => (entry.name === name ? { ...entry, ...changes } : entry)),
     );
-    const open = items.find((entry) => entry.path === selected);
-    if (open && !inList(open, { name, filters, unknown: [] })) {
+    const list = lists.find((entry) => entry.name === name);
+    if (!selected || !list) return;
+    const next = { ...list, ...changes };
+    const now =
+      outside?.look(next)?.items ?? items.filter((entry) => inList(entry, next));
+    if (!now.some((entry) => entry.path === selected)) {
       setSelected(null);
       setOpened((n) => n + 1);
     }
@@ -4450,6 +4630,25 @@ export default function App({
     );
   }
 
+  const whereOf = (entry: Item): Whereabouts => {
+    const names = looked?.where.get(entry.path);
+    const mine = names && ownOf(entry);
+    return {
+      names: names && !mine ? formatList(names) : "",
+      zotero: readPlace(entry.path)?.kind === "zotero",
+      onAdd: names && !mine ? () => void addOutside(entry) : undefined,
+      adding: isArriving(entry.path),
+    };
+  };
+  // A list that looks further offers the tags and topics of every place it looks in.
+  const lookedItems = list && looked && outside ? outside.itemsOf(list) : null;
+  const allOf = (own: string[], more: (entry: Item) => string[]) =>
+    lookedItems && [...new Set([...own, ...lookedItems.flatMap(more)])].sort(byName);
+  const outsideTags = allOf(
+    tags.map((entry) => entry.tag),
+    (entry) => entry.tags,
+  );
+  const outsideTopics = allOf(topicNames, (entry) => entry.topics);
   const position = (() => {
     if (!item) return null;
     const at = shown.findIndex((entry) => entry.path === item.path);
@@ -4556,6 +4755,12 @@ export default function App({
       ? readTranscript(project.pages[transcriptPathOf(item.path)]).rapport
       : undefined;
   const itemNotice = item && notices.marked(item);
+  const itemBinders = item ? links.binders(item) : [];
+  const backLabel = board
+    ? t("Back to the board")
+    : charted
+      ? t("Back to the chart")
+      : t("Back to {title}", { title });
   const itemView = item && source !== null && (
     <div className="contents" onClickCapture={(event) => followPlace(event, item.path)}>
       <ItemView
@@ -4567,13 +4772,7 @@ export default function App({
         onNext={step(1)}
         onBack={() => open(null)}
         alone={charted}
-        backLabel={
-          board
-            ? t("Back to the board")
-            : charted
-              ? t("Back to the chart")
-              : t("Back to {title}", { title })
-        }
+        backLabel={backLabel}
         onTitle={(next) => {
           const latestSource = fresh.current?.pages[item.path];
           if (latestSource === undefined) return;
@@ -4655,15 +4854,34 @@ export default function App({
             : undefined
         }
         notice={
-          itemNotice && (
-            <div className="mb-3.5">
-              <NoticeBanner
-                notice={itemNotice}
-                onKnown={() => notices.setKnown(itemNotice, true)}
-                onOpen={openExternal}
-              />
-            </div>
+          <>
+            {itemNotice && (
+              <div className="mb-3.5">
+                <NoticeBanner
+                  notice={itemNotice}
+                  onKnown={() => notices.setKnown(itemNotice, true)}
+                  onOpen={openExternal}
+                />
+              </div>
+            )}
+            {itemBinders.length > 0 && <LinkedBanner binders={itemBinders} />}
+          </>
+        }
+        otherNotes={
+          elsewhere &&
+          itemBinders.length > 0 && (
+            <OtherNotes
+              key={`notes:${item.path}`}
+              elsewhere={elsewhere}
+              item={item}
+              binders={itemBinders}
+            />
           )
+        }
+        onAlsoUse={
+          mover && elsewhere && !readOnly && !isOwnWriting(item.kind)
+            ? () => setAlsoUsing(item)
+            : undefined
         }
         onDelete={() => setDeleting(item)}
         onMove={mover && !readOnly ? () => setMoving({ item }) : undefined}
@@ -4707,6 +4925,53 @@ export default function App({
     </div>
   );
 
+  const outsideNames = (outsideItem && looked?.where.get(outsideItem.path)) ?? [];
+  const outsidePlace = outsideItem && readPlace(outsideItem.path);
+  const outsideHere = outsideItem && ownOf(outsideItem);
+  const outsideView = outsideItem && elsewhere && (
+    <ElsewhereView
+      item={outsideItem}
+      names={outsideNames}
+      shared={
+        outsidePlace?.kind === "binder" &&
+        Boolean(
+          outside?.binders?.find((binder) => binder.id === outsidePlace.id)?.sharedBy,
+        )
+      }
+      elsewhere={elsewhere}
+      adding={isArriving(outsideItem.path)}
+      onAdd={() => void addOutside(outsideItem)}
+      onOpenHere={outsideHere ? () => showItem(outsideHere.path) : undefined}
+      onRead={setReadingOutside}
+      onOpenLink={openExternal}
+      onBack={() => open(null)}
+      backLabel={backLabel}
+      alone={charted}
+    />
+  );
+  const outsideReader = readingOutside &&
+    elsewhere &&
+    readingOutside.path === outsideItem?.path && (
+      <ElsewhereReader
+        source={readingOutside}
+        title={outsideItem.title}
+        name={outsideNames[0] ?? ""}
+        elsewhere={elsewhere}
+        actions={
+          <AddHere
+            adding={isArriving(outsideItem.path)}
+            onAdd={() => void addOutside(outsideItem)}
+            onOpenHere={outsideHere ? () => showItem(outsideHere.path) : undefined}
+          />
+        }
+        onBack={() => setReadingOutside(null)}
+      />
+    );
+
+  const checkedLine = list && looked && outside && !readingOutside && !reading && (
+    <CheckedLine checked={outside.checked(list)} />
+  );
+
   const assistantProps: AssistantProps = {
     chat,
     openItem: readingItem ?? item,
@@ -4737,6 +5002,7 @@ export default function App({
   );
 
   const readingNotice = readingItem && notices.marked(readingItem);
+  const readingBinders = readingItem ? links.binders(readingItem) : [];
   const reader = readingItem && readingItem.file && reading && (
     <Reader
       key={readingItem.file}
@@ -4850,6 +5116,14 @@ export default function App({
       }
       onBack={() => setReading(null)}
       backLabel={t("Back to the item")}
+      highlightsNote={
+        readingBinders.length > 0
+          ? t(
+              "Highlights stay the same in {binders} too. The topics on them are this binder's own.",
+              { binders: formatList(readingBinders.map((binder) => binder.name)) },
+            )
+          : undefined
+      }
       notes={
         <div
           className="reader-notes-page"
@@ -5479,7 +5753,9 @@ export default function App({
         tags={tags}
         lists={lists.map((entry) => ({
           name: entry.name,
-          count: items.filter((other) => inList(other, entry)).length,
+          count:
+            outside?.look(entry)?.items.length ??
+            items.filter((other) => inList(other, entry)).length,
         }))}
         onNewList={readOnly ? undefined : newList}
         onOrderLists={readOnly ? undefined : reorderLists}
@@ -5568,6 +5844,7 @@ export default function App({
 
       <main className="relative flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[10px] bg-card shadow-[0_1px_2px_oklch(14.5%_0.008_326/5%),0_0_0_1px_var(--border)]">
         {reader ||
+          outsideReader ||
           topicPage ||
           overview ||
           suggestionsPage ||
@@ -5602,7 +5879,14 @@ export default function App({
                   <h1 className="truncate text-sm font-semibold">{title}</h1>
                 )}
                 <span className="flex-1 truncate text-muted-foreground tabular-nums">
-                  {tn(shown.length, "{count} item", "{count} items")}
+                  {looked && shown.length > 1
+                    ? tn(
+                        shown.length,
+                        "{count} item, {here} of them in this binder",
+                        "{count} items, {here} of them in this binder",
+                        { here: looked.here },
+                      )
+                    : tn(shown.length, "{count} item", "{count} items")}
                 </span>
                 {view.kind !== "notes" && (
                   <button
@@ -5677,9 +5961,16 @@ export default function App({
                   <FilterBar
                     key={list.name}
                     list={list}
-                    tags={tags.map((entry) => entry.tag)}
-                    topics={topicNames}
-                    onChange={(filters) => setFilters(list.name, filters)}
+                    tags={outsideTags ?? tags.map((entry) => entry.tag)}
+                    topics={outsideTopics ?? topicNames}
+                    places={
+                      outside && {
+                        here: items.length,
+                        outside,
+                        onChange: (from) => changeList(list.name, { from }),
+                      }
+                    }
+                    onChange={(filters) => changeList(list.name, { filters })}
                     onRename={() => setRenamingList(true)}
                     onDuplicate={() => duplicateList(list.name)}
                     onDelete={() => setDeletingList(list.name)}
@@ -5713,10 +6004,11 @@ export default function App({
                     )}
                   </div>
                 )
-              ) : shown.length === 0 && !itemView ? (
+              ) : shown.length === 0 && !itemView && !outsideView ? (
                 emptyView
               ) : charted ? (
-                itemView || (
+                itemView ||
+                outsideView || (
                   <Suspense fallback={null}>
                     <ListChart
                       key={list.name}
@@ -5734,7 +6026,7 @@ export default function App({
                   </Suspense>
                 )
               ) : (
-                <div className={cn("split", item && "has-item")}>
+                <div className={cn("split", (item || outsideItem) && "has-item")}>
                   <div className="list-pane" aria-label={title}>
                     <ItemList
                       items={shown}
@@ -5747,15 +6039,19 @@ export default function App({
                       proposals={proposals}
                       reading={runs.state.running?.path ?? null}
                       noticeOf={notices.marked}
+                      alsoIn={(entry) =>
+                        formatList(links.binders(entry).map((binder) => binder.name))
+                      }
+                      whereOf={looked ? whereOf : undefined}
                       onOrder={
-                        !readOnly && (list || view.kind === "reading")
+                        !readOnly && !looked && (list || view.kind === "reading")
                           ? orderItems
                           : undefined
                       }
                     />
                   </div>
                   <div className="item-pane">
-                    {itemView || (
+                    {itemView || outsideView || (
                       <div className="grid flex-1 place-items-center p-6 text-center text-[13px] text-muted-foreground">
                         {shown.length ? t("Pick an item to see it here.") : ""}
                       </div>
@@ -5784,7 +6080,7 @@ export default function App({
           <span
             className={cn(
               "inline-flex min-w-0 items-center gap-1.5 transition-opacity duration-500",
-              savedFaded && "opacity-0",
+              savedFaded && (checkedLine ? "hidden" : "opacity-0"),
             )}
             role="status"
           >
@@ -5794,9 +6090,10 @@ export default function App({
             />
             <span className="truncate">{statusText}</span>
           </span>
+          {checkedLine}
           {/* The file's path helps where the binder is a folder on this computer. */}
-          {selected && !topicPage && store.place === "disk" && (
-            <span className="path truncate font-mono">{selected}</span>
+          {item && !topicPage && store.place === "disk" && (
+            <span className="path truncate font-mono">{item.path}</span>
           )}
           {topicPage && topic?.path && store.place === "disk" && (
             <span className="path truncate font-mono">{topic.path}</span>
@@ -5855,6 +6152,20 @@ export default function App({
           zoteroInBinder={inBinder}
           onAddFromZotero={addFromZotero}
           onAddInterview={addInterview}
+          binders={
+            elsewhere && !readOnly
+              ? {
+                  elsewhere,
+                  inBinder: (source) =>
+                    ownOf(itemOfBinderSource("", source)) !== undefined,
+                  shared: shared || links.shared,
+                  people: (people ?? []).map((person) => person.name),
+                  binderName: project.name,
+                  onAdded: ([path]) =>
+                    path && expect({ from: null, path, show: "inbox" }),
+                }
+              : undefined
+          }
           onSettings={(section) => {
             setAdding(null);
             setSettings(section);
@@ -5869,7 +6180,7 @@ export default function App({
         <ExportDialog
           binderName={project.name}
           listName={title}
-          listItems={shown}
+          listItems={looked ? shown.filter((entry) => !readPlace(entry.path)) : shown}
           allItems={items}
           coded={{ project, topics, pagesOf: textPagesOf }}
           onClose={() => setExporting(false)}
@@ -6020,6 +6331,16 @@ export default function App({
           onClose={() => setMoving(null)}
         />
       )}
+      {alsoUsing && mover && elsewhere && (
+        <AlsoUseDialog
+          item={alsoUsing}
+          elsewhere={elsewhere}
+          mover={mover}
+          shared={shared || links.shared}
+          onAdded={links.refresh}
+          onClose={() => setAlsoUsing(null)}
+        />
+      )}
       {deleting && (
         <ConfirmDialog
           title={t("Delete “{title}”?", { title: deleting.title })}
@@ -6030,7 +6351,16 @@ export default function App({
             remove(deleting);
             setDeleting(null);
           }}
-        />
+        >
+          {links.binders(deleting).length > 0 && (
+            <StaysElsewhere
+              binders={links.binders(deleting)}
+              here={project.name}
+              file={Boolean(deleting.file)}
+              notes={Boolean(deleting.markdown.trim())}
+            />
+          )}
+        </ConfirmDialog>
       )}
       {settings !== null && (
         <SettingsDialog

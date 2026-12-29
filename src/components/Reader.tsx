@@ -1481,6 +1481,8 @@ export interface ReaderProps {
   onPlace?: (page: number) => void;
   onBack: () => void;
   backLabel: string;
+  /** A line under the highlights, such as whose the topics on them are. */
+  highlightsNote?: string;
   /** The notes on the item, shown next to the source. */
   notes: React.ReactNode;
   /** Saves the source with recognized text in it; without it, a scan is only read. */
@@ -2173,6 +2175,11 @@ export function Reader(props: ReaderProps) {
                   : t(
                       "Select text in the source to highlight it as a claim, definition, method, finding or quote.",
                     )}
+              </p>
+            )}
+            {props.highlightsNote && (
+              <p className="px-4 pt-1 pb-3 text-2xs leading-[1.5] text-muted-foreground">
+                {props.highlightsNote}
               </p>
             )}
           </section>

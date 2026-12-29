@@ -785,6 +785,10 @@ textarea.page-title {
 .confirm:has(.dialog-source) {
   width: min(54rem, calc(100vw - 2rem));
 }
+/* Your binders: the binders and what the open one holds next to each other. */
+.confirm:has(.dialog-binders) {
+  width: min(47.5rem, calc(100vw - 2rem));
+}
 .accept-bar {
   display: flex;
   flex-wrap: wrap;
