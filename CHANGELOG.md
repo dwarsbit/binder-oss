@@ -5,6 +5,9 @@
 - **Concepts**: the assistant no longer reads a source you keep it away from when it proposes senses, sorts uses or describes how the use changes.
 - **Concepts**: a sentence of the assistant's note stays in it when the passage it rests on has parentheses.
 - **Reader**: the menu to change a highlight's category shows the categories in your language.
+- **Notes**: the `/` menu no longer lists the tutorial blocks, such as **Quiz** and **Learning goals**, which are for the learners of a published Cursive page. Notes that have one keep it.
+- **Fixed**: a window stays open when you cancel choosing a file, such as a PDF in **Add to binder**.
+- **Fixed**: menus have a thin border again, not a double one.
 
 ## 0.35.3 (2026-12-28)
 

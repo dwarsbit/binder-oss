@@ -134,6 +134,8 @@ export function ChartDialog({
       className="cht-dialog"
       aria-labelledby={titleId}
       onCancel={(event) => {
+        // Closing a file picker without a file sends a cancel of its own through here.
+        if (event.target !== event.currentTarget) return;
         event.preventDefault();
         cancel();
       }}

@@ -1262,7 +1262,9 @@ textarea.page-title {
   -webkit-line-clamp: 4;
 }
 .category-select {
+  height: auto;
   gap: 4px;
+  border: 0;
   border-radius: 4px;
   background: transparent;
   padding: 0 2px;
@@ -2072,7 +2074,11 @@ button.turn-time:hover {
   color: var(--muted-foreground);
 }
 .scan-language .select-trigger {
+  height: auto;
+  padding: 0;
+  border: 0;
   background: transparent;
+  font-size: inherit;
   color: var(--foreground);
   outline: none;
 }
