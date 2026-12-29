@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.36.1 (unreleased)
+## 0.36.1 (2026-12-29)
 
 - **Opening Binder in the browser**: the list of your binders shows the Scholarkit loader while it opens, as a binder does. It showed only a line of text.
 
