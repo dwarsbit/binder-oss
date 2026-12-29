@@ -102,6 +102,8 @@ export interface BinderStore {
   suggestions?(request: SuggestionsRequest): Promise<SuggestionsResponse>;
   /** What this device keeps its own notes about the binder under: its folder, or its ID. */
   deviceKey?: string;
+  /** The binder's ID in the account, when it is in one: its notifications get no card here. */
+  accountProject?: string;
   /**
    * Retractions and expressions of concern of the papers whose hash starts like one of these:
    * the reference check. Only with a Scholarkit account.

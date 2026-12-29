@@ -356,6 +356,7 @@ export function serverStore(
     related: (query) => server.related(query),
     suggestions: (request) => server.suggestions(request),
     deviceKey: id,
+    accountProject: id,
     paperNotices: (prefixes) => server.paperNotices(prefixes),
     findReferences: (question) => server.findReferences(question),
     paperSearchAccess: () => server.paperSearchAccess(),

@@ -7,6 +7,7 @@ import {
   useSyncExternalStore,
   type ComponentProps,
 } from "react";
+import { connectNotifications } from "@scholarkit/account-menu";
 import { Library } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -417,6 +418,8 @@ function OpenBinder({
 }) {
   const store = useMemo(() => binderStore(id), [id]);
   const kept = useMemo(() => phoneFiles(store), [store]);
+  // The account's notifications, under the bell beside the avatar.
+  useEffect(() => connectNotifications(server.tasks(false)), []);
   const [saved, setSaved] = useState(true);
   const online = useSyncExternalStore(subscribeOnline, isOnline);
   const [writable, setWritable] = useState(true);

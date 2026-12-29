@@ -52,9 +52,11 @@ pub fn run() {
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
+        .plugin(scholarkit_tauri::notify::plugin())
         .manage(std::sync::Arc::new(search_index::Indexes::default()))
         .manage(assistant::Requests::default())
         .invoke_handler(tauri::generate_handler![
+            scholarkit_tauri::notify::system_notify,
             search::search_index_hashes,
             ocr::ocr_read,
             search::search_index_update,

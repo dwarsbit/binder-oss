@@ -5,6 +5,7 @@ import {
   referenceRows,
   toLookAt,
   type TeamAi,
+  noticesToFile,
   useNotices,
   useVersions,
 } from "@scholarkit/assistant";
@@ -327,6 +328,7 @@ import {
   StaysElsewhere,
 } from "@/components/LinkedSource";
 import { isOpenRights, itemOfSource, rightsOf, sourceIdOf } from "@/lib/sources";
+import { fileNotification, setOpenProject } from "@scholarkit/account-menu";
 import { madeIn } from "@scholarkit/account-menu/work";
 import { testedIn, type ChartFiles } from "@scholarkit/chart-editor/host";
 import { hasChart, ListChart, useChartHere } from "@/lib/chart";
@@ -1032,8 +1034,20 @@ export default function App({
   const items = useMemo(() => (project ? sortItems(itemsOf(project)) : []), [project]);
   // The reference check: which of the binder's works were retracted.
   const works = useMemo(() => checkedWorks(items), [items]);
-  const notices = useNotices(store.deviceKey ?? "", works, store.paperNotices);
+  const notices = useNotices(
+    store.deviceKey ?? "",
+    works,
+    store.paperNotices,
+    (fresh) =>
+      // Also into the account's notifications, for a binder that is in the account.
+      noticesToFile(fresh, works).forEach(fileNotification),
+  );
   const versions = useVersions(store.deviceKey ?? "", works, store.findReferences);
+  const accountProject = store.accountProject ?? null;
+  useEffect(() => {
+    setOpenProject(accountProject);
+    return () => setOpenProject(null);
+  }, [accountProject]);
   useGrowthGoal(
     project ? items.length : null,
     ACTIVATION_ITEMS,

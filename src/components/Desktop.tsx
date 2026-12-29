@@ -2,6 +2,7 @@ import {
   AppSwitcher,
   connectTasks,
   FeedbackProvider,
+  setSystemNotifier,
   SupportProvider,
   systemDetails,
   TaskTray,
@@ -229,6 +230,7 @@ async function openSession(
   }
   if (!link) return session;
   session.projectId = link.projectId;
+  session.appStore.accountProject = link.projectId;
   if (!signedIn) return session;
   // A linked binder takes the vectors the server made for it, so they're made once.
   const linkedId = link.projectId;
@@ -378,6 +380,14 @@ export function Desktop() {
   useEffect(
     () => (signedIn ? connectTasks(server.tasks(false)) : undefined),
     [signedIn],
+  );
+  // What arrives in the account's notifications while the window is in the background.
+  useEffect(
+    () =>
+      setSystemNotifier((title, body) => {
+        void invoke("system_notify", { title, body }).catch(() => {});
+      }),
+    [],
   );
 
   useEffect(() => {
