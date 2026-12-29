@@ -1,8 +1,10 @@
 import {
   AppSwitcher,
+  connectTasks,
   FeedbackProvider,
   SupportProvider,
   systemDetails,
+  TaskTray,
   UpgradeProvider,
 } from "@scholarkit/account-menu";
 import { contactSupportSignedOut } from "@scholarkit/editor/lib/account";
@@ -372,6 +374,11 @@ export function Desktop() {
   useEffect(() => {
     invoke<boolean>("account_signed_in").then(setSignedIn, () => setSignedIn(false));
   }, []);
+
+  useEffect(
+    () => (signedIn ? connectTasks(server.tasks(false)) : undefined),
+    [signedIn],
+  );
 
   useEffect(() => {
     if (!signedIn) return;
@@ -772,6 +779,7 @@ export function Desktop() {
               }}
             />
           )}
+          <TaskTray app="binder" openPage={openAccountPage} />
         </FeedbackProvider>
       </SupportProvider>
     </UpgradeProvider>

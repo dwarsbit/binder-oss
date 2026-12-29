@@ -1,7 +1,8 @@
 # Changelog
 
-## 0.35.4 (unreleased)
+## 0.36.0 (unreleased)
 
+- **Work in the background**: a button at the bottom right shows the work of your other Scholarkit apps, such as a transcription in Rapport, and a card says when it's ready.
 - **Concepts**: the assistant no longer reads a source you keep it away from when it proposes senses, sorts uses or describes how the use changes.
 - **Concepts**: a sentence of the assistant's note stays in it when the passage it rests on has parentheses.
 - **Reader**: the menu to change a highlight's category shows the categories in your language.

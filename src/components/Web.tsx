@@ -1,10 +1,12 @@
 import {
   AppSwitcher,
+  connectTasks,
   FeedbackProvider,
   onAccountChange,
   ProjectsPage,
   SupportProvider,
   systemDetails,
+  TaskTray,
   UpgradeProvider,
 } from "@scholarkit/account-menu";
 import {
@@ -513,6 +515,12 @@ export function Web() {
   const [account, setAccount] = useState<Account | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
+  const signedIn = account !== null;
+  useEffect(
+    () => (signedIn ? connectTasks(server.tasks(true)) : undefined),
+    [signedIn],
+  );
+
   useEffect(() => {
     server.me().then(
       (me) => {
@@ -577,6 +585,7 @@ export function Web() {
           ) : (
             <Binders account={account} />
           )}
+          <TaskTray app="binder" />
         </FeedbackProvider>
       </SupportProvider>
     </UpgradeProvider>
