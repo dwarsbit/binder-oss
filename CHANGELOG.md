@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.38.0 (unreleased)
+
+- **App list**: the list behind Binder's icon has **Courses**, for the courses you teach or take and their students.
+
 ## 0.37.1 (2026-12-31)
 
 - **Notifications on your phone**: the gear in the list of notifications opens their settings on your account page, and a notification opens the page it is about. In the phone app neither did anything.
