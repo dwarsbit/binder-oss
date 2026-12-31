@@ -7,7 +7,7 @@ import {
   useSyncExternalStore,
   type ComponentProps,
 } from "react";
-import { connectNotifications } from "@scholarkit/account-menu";
+import { connectNotifications, setPageOpener } from "@scholarkit/account-menu";
 import { Library } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -420,6 +420,9 @@ function OpenBinder({
   const kept = useMemo(() => phoneFiles(store), [store]);
   // The account's notifications, under the bell beside the avatar.
   useEffect(() => connectNotifications(server.tasks(false)), []);
+  // Its gear and its rows open pages of the account as the rest of this app does. Without
+  // this the list would ask the web view for a new window, which a phone app doesn't have.
+  useEffect(() => setPageOpener(openAccountPage), []);
   const [saved, setSaved] = useState(true);
   const online = useSyncExternalStore(subscribeOnline, isOnline);
   const [writable, setWritable] = useState(true);

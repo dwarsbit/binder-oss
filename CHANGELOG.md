@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.37.1 (unreleased)
+
+- **Notifications on your phone**: the gear in the list of notifications opens their settings on your account page, and a notification opens the page it is about. In the phone app neither did anything.
+
 ## 0.37.0 (2026-12-29)
 
 - **Notifications**: a bell beside your account lists what happened in your binders and your account: an invite to a binder or a team, a source that was retracted or got a notice of concern, a payment that failed. Accept or decline an invite right in the list. A card at the bottom right says what arrives while you work, and the desktop app shows a notification of your computer while its window is in the background. Choose what comes in the apps, on your phone and by email under **Notifications** on your account page.
