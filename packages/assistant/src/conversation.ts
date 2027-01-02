@@ -11,6 +11,7 @@ import { runAgent, type RunOutcome, type Step } from "./agent";
 import {
   memoryPrompt,
   NO_MEMORY,
+  PRIVATE_PROMPT,
   REMEMBER_TOOL,
   rememberTool,
   type AssistantMemory,
@@ -84,6 +85,11 @@ export class Conversation<A = never> {
   private nextId = 1;
   /** The kit for this conversation: the app's, with `remember` while memory is on. */
   private kit: Toolkit<A> | null = null;
+  /** The app's own system message of this conversation, without what memory adds to it. */
+  private system = "";
+  private privately = false;
+  private memoryOn = false;
+  private checking: Promise<void> | null = null;
 
   constructor(private options: ConversationOptions<A>) {}
 
@@ -96,7 +102,16 @@ export class Conversation<A = never> {
   private withMemory(on: boolean): Toolkit<A> {
     const { kit, memory } = this.options;
     if (!on || !memory) return kit;
-    const remember = rememberTool<A>(memory);
+    const remember = rememberTool<A>({
+      appName: memory.appName,
+      project: memory.project,
+      load: () => memory.load(),
+      // Turned private while an answer is on its way: that answer keeps nothing either.
+      remember: (level, note, replaces) =>
+        this.privately
+          ? Promise.reject(new Error("Private mode is on: nothing is remembered."))
+          : memory.remember(level, note, replaces),
+    });
     return {
       specs: [
         ...kit.specs,
@@ -116,18 +131,73 @@ export class Conversation<A = never> {
   /** The system message, with the notes when memory is on; loading them never stops a question. */
   private async start(): Promise<string> {
     const system = this.options.system();
+    this.system = system;
     const memory = this.options.memory;
     let context = NO_MEMORY;
-    if (memory)
+    if (memory && !this.privately)
       try {
         context = await memory.load();
+        this.memoryOn = context.on;
       } catch {
         // Memory is a help, not a need: without it the assistant still answers.
       }
+    // Also when it was turned on while the notes were loading.
+    if (this.privately) {
+      this.kit = this.withMemory(false);
+      return `${system}\n\n${PRIVATE_PROMPT}`;
+    }
     this.kit = this.withMemory(context.on);
     return context.on && memory
       ? `${system}\n\n${memoryPrompt(context, memory)}`
       : system;
+  }
+
+  /** Private mode: the assistant reads none of its notes and keeps none. */
+  get isPrivate(): boolean {
+    return this.privately;
+  }
+
+  /** Whether there is a memory to be private from: it is on here, as far as is known. */
+  get remembers(): boolean {
+    return this.memoryOn;
+  }
+
+  /** Asks the account whether memory is on here, for the button of private mode. */
+  checkMemory(): Promise<void> {
+    const settings = this.options.memory?.settings;
+    if (!settings) return Promise.resolve();
+    this.checking ??= settings()
+      .then(
+        ({ on }) => {
+          if (on === this.memoryOn) return;
+          this.memoryOn = on;
+          this.emit();
+        },
+        // Offline or signed out: what was known stands.
+        () => {},
+      )
+      .finally(() => {
+        this.checking = null;
+      });
+    return this.checking;
+  }
+
+  /**
+   * Turns private mode on or off. On, from here on nothing is kept and the notes are gone from
+   * what the model reads. Off, it starts a new conversation, so what was said in private can't
+   * become a note later. It stays as it is through `reset`.
+   */
+  setPrivate(on: boolean) {
+    if (on === this.privately) return;
+    this.privately = on;
+    if (!on && this.entries.length > 0) return this.reset();
+    if (on && this.kit) this.kit = this.withMemory(false);
+    if (on && this.history[0]?.role === "system")
+      this.history[0] = {
+        role: "system",
+        content: `${this.system}\n\n${PRIVATE_PROMPT}`,
+      };
+    this.emit();
   }
 
   get working(): boolean {
@@ -273,7 +343,7 @@ export class Conversation<A = never> {
     this.controller?.abort();
   }
 
-  /** Starts over: a new conversation. */
+  /** Starts over: a new conversation, private when this one was. */
   reset() {
     this.stop();
     this.history = [];

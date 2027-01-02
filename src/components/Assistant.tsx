@@ -30,6 +30,7 @@ import {
   ConversationView,
   EmptyState,
   PaperCard,
+  PrivateButton,
   SelectionMenu,
   SourceQuote,
   Suggestions,
@@ -607,6 +608,16 @@ function useFocusRequests(chat: BinderChat) {
   return input;
 }
 
+/** Private mode's button, the same in the bar, the composer and on the phone. */
+function PrivateToggle({ chat }: { chat: BinderChat }) {
+  return (
+    <PrivateButton
+      conversation={chat.conversation}
+      onChange={(on) => chat.setPrivate(on)}
+    />
+  );
+}
+
 /** The draft and sending it, shared by the bar and the composer. */
 function useDraft(chat: BinderChat) {
   const [draft, setDraft] = useState("");
@@ -750,6 +761,8 @@ export function AssistantFloatingLayer(props: AssistantProps) {
               model={source.label}
               onPickModel={props.onSettings}
               disabled={source.blocked !== null}
+              isPrivate={chat.conversation.isPrivate}
+              extra={<PrivateToggle chat={chat} />}
               inputRef={input}
             />
           </>
@@ -802,6 +815,8 @@ export function AssistantDock(props: AssistantProps) {
               model={source.label}
               onPickModel={props.onSettings}
               disabled={source.blocked !== null}
+              isPrivate={chat.conversation.isPrivate}
+              extra={<PrivateToggle chat={chat} />}
               inputRef={input}
             />
           </>
@@ -911,6 +926,8 @@ export function AssistantPhone(
           onRemoveChip={(id) => chat.removeChip(id)}
           model={source.label}
           disabled={source.blocked !== null}
+          isPrivate={chat.conversation.isPrivate}
+          extra={<PrivateToggle chat={chat} />}
           inputRef={input}
         />
         {source.usage && <UsageLine source={source.usage} />}

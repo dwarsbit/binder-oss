@@ -39,6 +39,7 @@ export {
   memoryOf,
   memoryPrompt,
   NO_MEMORY,
+  PRIVATE_PROMPT,
   REMEMBER_TOOL,
   rememberTool,
   type AssistantMemory,
@@ -66,6 +67,7 @@ export {
   type UsageSource,
 } from "./parts";
 export { shortcutLabel, useAskShortcut, useConversation } from "./react";
+export { PrivateButton, type PrivateButtonProps } from "./PrivateButton";
 export {
   SelectionMenu,
   type MenuGroup,

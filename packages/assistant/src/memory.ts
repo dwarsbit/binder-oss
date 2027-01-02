@@ -5,7 +5,8 @@
  * them once per conversation and they go into the system message, marked
  * as notes and not instructions; the `remember` tool saves a new one.
  * Nothing in the panel lists the notes: a saved note shows only as
- * "Memory updated".
+ * "Memory updated". In private mode (`Conversation.setPrivate`) the notes
+ * are neither read nor kept.
  *
  * The app passes how to reach the server (`AssistantMemory`), so the web,
  * the desktop shells and tests each bring their own.
@@ -42,12 +43,20 @@ export interface AssistantMemory {
   project: boolean;
   /** The notes for this place; `on` false when memory is off here or the plan has none. */
   load(): Promise<MemoryContext>;
+  /** Whether memory is on here, without the notes: private mode is offered only where it is. */
+  settings?(): Promise<{ on: boolean }>;
   /** Saves a note, or replaces the one with that id. Throws with the server's message. */
   remember(level: MemoryLevel, note: string, replaces?: string): Promise<void>;
 }
 
 /** Nothing remembered: memory off. */
 export const NO_MEMORY: MemoryContext = { on: false, you: [], app: [], project: [] };
+
+/** The part of the system message in private mode, so the model doesn't promise to remember. */
+export const PRIVATE_PROMPT = [
+  "## Private mode",
+  "The person turned on private mode: you have no notes from earlier conversations here, and nothing of this one is remembered. When they ask you to remember something, say that private mode is on.",
+].join("\n");
 
 const list = (notes: MemoryNote[]) =>
   notes.length === 0
@@ -148,6 +157,7 @@ export function memoryOf(
       started = current();
       return started ? started.load() : Promise.resolve(NO_MEMORY);
     },
+    settings: () => current()?.settings?.() ?? Promise.resolve({ on: false }),
     remember(level, note, replaces) {
       if (!started) return Promise.reject(new Error("Memory is off here."));
       return started.remember(level, note, replaces);

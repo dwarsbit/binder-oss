@@ -5,11 +5,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { DiffCard, PaperCard } from "./cards";
 import { AskBar, AssistantFloating } from "./Floating";
 import { Composer } from "./Composer";
-import type { Entry } from "./conversation";
+import { Conversation, type Entry } from "./conversation";
 import { lineDiff } from "./diff";
 import { AssistantPanel } from "./Panel";
 import { AskButton, ConversationView, UsageLine } from "./parts";
+import { PrivateButton } from "./PrivateButton";
 import { SelectionMenu } from "./SelectionMenu";
+import { toolkit } from "./tools";
 import { AssistantError } from "./transport";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -512,5 +514,65 @@ describe("the floating layout", () => {
     );
     act(() => button("Float over the page").click());
     expect(onFloat).toHaveBeenCalled();
+  });
+});
+
+describe("PrivateButton", () => {
+  const conversation = (on: boolean) =>
+    new Conversation<never>({
+      send: async () => ({ role: "assistant", content: "Hi." }),
+      kit: toolkit<never>([]),
+      system: () => "sys",
+      memory: {
+        appName: "Cursive",
+        project: false,
+        load: async () => ({ on, you: [], app: [], project: [] }),
+        settings: async () => ({ on }),
+        remember: async () => {},
+      },
+    });
+  const button = () => host!.querySelector<HTMLButtonElement>(".assistant-private");
+
+  it("shows only where memory is on", async () => {
+    render(<PrivateButton conversation={conversation(false)} onChange={() => {}} />);
+    await act(async () => {});
+    expect(button()).toBeNull();
+  });
+
+  it("turns private mode on, which the bar shows", async () => {
+    const c = conversation(true);
+    function Bar() {
+      const [, draw] = useState(0);
+      return (
+        <AskBar
+          value=""
+          onChange={() => {}}
+          onSend={() => {}}
+          onStop={() => {}}
+          working={false}
+          placeholder="Ask about your writing"
+          isPrivate={c.isPrivate}
+          extra={
+            <PrivateButton
+              conversation={c}
+              onChange={(on) => {
+                c.setPrivate(on);
+                draw((n) => n + 1);
+              }}
+            />
+          }
+        />
+      );
+    }
+    render(<Bar />);
+    await act(async () => {});
+    expect(button()!.getAttribute("aria-pressed")).toBe("false");
+    expect(host!.querySelector("textarea")!.placeholder).toBe("Ask about your writing");
+    act(() => button()!.click());
+    expect(button()!.getAttribute("aria-pressed")).toBe("true");
+    expect(host!.querySelector("[data-private]")).not.toBeNull();
+    expect(host!.querySelector("textarea")!.placeholder).toBe(
+      "Ask in private: nothing is remembered",
+    );
   });
 });

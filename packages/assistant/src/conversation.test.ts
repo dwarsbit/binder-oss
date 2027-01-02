@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { Conversation, type AssistantEntry } from "./conversation";
-import type { AssistantMemory, MemoryContext, MemoryLevel } from "./memory";
+import {
+  PRIVATE_PROMPT,
+  type AssistantMemory,
+  type MemoryContext,
+  type MemoryLevel,
+} from "./memory";
 import { toolkit } from "./tools";
 import type { AssistantReply, SendTurn } from "./types";
 
@@ -235,6 +240,126 @@ describe("Conversation", () => {
         expect(c.messages[0].content).toBe("sys");
         expect(specs).not.toContain("remember");
       }
+    });
+
+    describe("in private mode", () => {
+      /** A conversation with memory on, and what went to the model and the account. */
+      function watched(replies: AssistantReply[] = []) {
+        const seen = { loads: 0, tools: [] as string[][], systems: [] as string[] };
+        const mem = memory(on);
+        const answer = model([
+          ...replies,
+          { role: "assistant", content: "One." },
+          { role: "assistant", content: "Two." },
+        ]);
+        const c = new Conversation<string>({
+          send: async (messages, specs, ...rest) => {
+            seen.systems.push(String(messages[0].content));
+            seen.tools.push(specs.map((s) => s.function.name));
+            return answer(messages, specs, ...rest);
+          },
+          kit,
+          system: () => "sys",
+          memory: { ...mem, load: () => (seen.loads++, mem.load()) },
+        });
+        return { c, seen };
+      }
+
+      it("reads no notes and can keep none", async () => {
+        const { c, seen } = watched();
+        c.setPrivate(true);
+        await c.ask({ text: "Hi" });
+        expect(seen.loads).toBe(0);
+        expect(seen.tools).toEqual([["search", "compile"]]);
+        expect(seen.systems[0]).toBe(`sys\n\n${PRIVATE_PROMPT}`);
+      });
+
+      it("drops the notes and the tool when it is turned on halfway", async () => {
+        const { c, seen } = watched();
+        await c.ask({ text: "One" });
+        expect(seen.systems[0]).toContain("Writes in British English.");
+        c.setPrivate(true);
+        await c.ask({ text: "Two" });
+        expect(seen.systems[1]).toBe(`sys\n\n${PRIVATE_PROMPT}`);
+        expect(seen.tools[1]).toEqual(["search", "compile"]);
+        expect(c.entries).toHaveLength(4);
+        // The app hands it its latest tools on every render.
+        c.configure({ send: model([]), kit, system: () => "sys", memory: memory(on) });
+        expect(c.isPrivate).toBe(true);
+      });
+
+      it("keeps nothing of an answer that is on its way", async () => {
+        remembered.length = 0;
+        const answer = model([
+          rememberCall({ level: "you", note: "Is behind on the thesis." }),
+          { role: "assistant", content: "Right." },
+        ]);
+        const c = new Conversation<string>({
+          send: async (...args) => {
+            c.setPrivate(true);
+            return answer(...args);
+          },
+          kit,
+          system: () => "sys",
+          memory: memory(on),
+        });
+        await c.ask({ text: "I'm behind." });
+        expect(remembered).toEqual([]);
+        expect(last(c)).toMatchObject({ remembered: false });
+      });
+
+      it("reads no notes when it is turned on while they load", async () => {
+        const seen: string[] = [];
+        const mem = memory(on);
+        const c = new Conversation<string>({
+          send: async (messages) => {
+            seen.push(String(messages[0].content));
+            return { role: "assistant", content: "Hi." };
+          },
+          kit,
+          system: () => "sys",
+          memory: {
+            ...mem,
+            load: () => {
+              c.setPrivate(true);
+              return mem.load();
+            },
+          },
+        });
+        await c.ask({ text: "Hi" });
+        expect(seen).toEqual([`sys\n\n${PRIVATE_PROMPT}`]);
+      });
+
+      it("stays on in a new conversation, and starts one when turned off", async () => {
+        const { c, seen } = watched();
+        c.setPrivate(true);
+        await c.ask({ text: "One" });
+        c.reset();
+        expect(c.isPrivate).toBe(true);
+        await c.ask({ text: "Two" });
+        expect(seen.loads).toBe(0);
+        c.setPrivate(false);
+        expect(c.entries).toEqual([]);
+        expect(c.messages).toEqual([]);
+        await c.ask({ text: "Three" });
+        expect(seen.loads).toBe(1);
+      });
+
+      it("knows whether memory is on here", async () => {
+        let here = true;
+        const c = new Conversation<string>({
+          send: model([]),
+          kit,
+          system: () => "sys",
+          memory: { ...memory(on), settings: async () => ({ on: here }) },
+        });
+        expect(c.remembers).toBe(false);
+        await c.checkMemory();
+        expect(c.remembers).toBe(true);
+        here = false;
+        await c.checkMemory();
+        expect(c.remembers).toBe(false);
+      });
     });
 
     it("saves a note and says only that memory was updated", async () => {

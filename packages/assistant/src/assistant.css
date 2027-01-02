@@ -562,6 +562,49 @@ button.assistant-chip:hover {
 button.assistant-model:hover {
   background: var(--accent, var(--muted));
 }
+/* Private mode: the button beside Send, and a dashed edge around where the person types. */
+.assistant-private {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.assistant-private:hover {
+  background: var(--accent, var(--muted));
+}
+.assistant-private[aria-pressed="true"] {
+  padding-right: 9px;
+  background: var(--tint-soft);
+  color: var(--tint-foreground, var(--tint));
+}
+/* In a narrow bar, such as over Polemic's editor, the room is for the question: the icon in
+   color, the dashed edge and the placeholder say that it's private. */
+@container assistant-bar (max-width: 480px) {
+  .assistant-private[aria-pressed="true"] {
+    padding-right: 7px;
+  }
+  .assistant-private span {
+    display: none;
+  }
+}
+.assistant-composer[data-private],
+.assistant-bar[data-private]:not([data-working]) {
+  outline: 1.5px dashed color-mix(in oklch, var(--tint) 55%, transparent);
+  outline-offset: -1px;
+}
+.assistant-composer[data-private] {
+  border-color: transparent;
+}
+
 .assistant-send {
   display: grid;
   flex: none;
@@ -961,6 +1004,7 @@ button.assistant-model:hover {
   box-shadow: var(--assistant-float-shadow);
 }
 .assistant-bar {
+  container: assistant-bar / inline-size;
   position: relative;
   display: flex;
   align-items: center;

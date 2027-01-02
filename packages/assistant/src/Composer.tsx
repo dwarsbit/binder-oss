@@ -23,6 +23,10 @@ export interface ComposerProps {
   /** Which model answers, such as "Scholarkit AI" or a local model; opens the choice. */
   model?: ReactNode;
   onPickModel?: () => void;
+  /** The app's own control before Send, such as the button of private mode. */
+  extra?: ReactNode;
+  /** Private mode is on: the composer shows it, and says so where the person types. */
+  isPrivate?: boolean;
   disabled?: boolean;
   /** For the app's shortcut (Cmd+J) to put the cursor in the composer. */
   inputRef?: RefObject<HTMLTextAreaElement | null>;
@@ -40,7 +44,7 @@ export function Composer(props: ComposerProps) {
   }, [props.value, input]);
   const canSend = !props.disabled && props.value.trim() !== "";
   return (
-    <div className="assistant-composer">
+    <div className="assistant-composer" data-private={props.isPrivate || undefined}>
       {props.chips && props.chips.length > 0 && (
         <div className="assistant-chips">
           {props.chips.map((chip) => (
@@ -58,7 +62,11 @@ export function Composer(props: ComposerProps) {
         ref={input}
         rows={1}
         value={props.value}
-        placeholder={props.placeholder}
+        placeholder={
+          props.isPrivate && !props.disabled
+            ? t("Ask in private: nothing is remembered")
+            : props.placeholder
+        }
         aria-label={t("Ask the assistant")}
         disabled={props.disabled}
         onChange={(e) => props.onChange(e.target.value)}
@@ -114,6 +122,7 @@ export function Composer(props: ComposerProps) {
           ) : (
             <span className="assistant-model">{props.model}</span>
           ))}
+        {props.extra}
         {props.working ? (
           <button
             type="button"

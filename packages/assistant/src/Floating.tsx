@@ -35,6 +35,8 @@ export interface AskBarProps {
   onPickModel?: () => void;
   /** The app's own control before Send, such as Polemic's mode menu. */
   extra?: ReactNode;
+  /** Private mode is on: the bar shows it, and says so where the person types. */
+  isPrivate?: boolean;
   disabled?: boolean;
   /** For the app's shortcut (Cmd+J) to put the cursor in the bar. */
   inputRef?: RefObject<HTMLTextAreaElement | null>;
@@ -52,7 +54,11 @@ export function AskBar(props: AskBarProps) {
   }, [props.value, input]);
   const canSend = !props.disabled && props.value.trim() !== "";
   return (
-    <div className="assistant-bar" data-working={props.working || undefined}>
+    <div
+      className="assistant-bar"
+      data-working={props.working || undefined}
+      data-private={props.isPrivate || undefined}
+    >
       <AssistantMark />
       <div className="assistant-bar-input">
         {props.chips?.map((chip) => (
@@ -68,7 +74,11 @@ export function AskBar(props: AskBarProps) {
           ref={input}
           rows={1}
           value={props.value}
-          placeholder={props.placeholder}
+          placeholder={
+            props.isPrivate && !props.disabled
+              ? t("Ask in private: nothing is remembered")
+              : props.placeholder
+          }
           aria-label={t("Ask the assistant")}
           disabled={props.disabled}
           onChange={(e) => props.onChange(e.target.value)}
