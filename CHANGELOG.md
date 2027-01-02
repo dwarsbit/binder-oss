@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.38.0 (unreleased)
+## 0.38.0 (2027-01-02)
 
 - **App list**: the list behind Binder's icon has **Courses**, for the courses you teach or take and their students.
 
