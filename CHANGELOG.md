@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.39.0 (unreleased)
+## 0.39.0 (2027-01-02)
 
 - **Private mode for the assistant**: with memory on, a button beside **Send** lets you ask without the assistant remembering anything or using what it remembers. It stays on until you turn it off or close the binder.
 
